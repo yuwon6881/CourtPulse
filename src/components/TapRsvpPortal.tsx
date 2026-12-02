@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -395,6 +395,9 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
   );
   const [confirmTapOutOpen, setConfirmTapOutOpen] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
+  const [sessionActionsOpen, setSessionActionsOpen] = useState(false);
+  const sessionActionsId = useId();
+  const [openPaymentActionsId, setOpenPaymentActionsId] = useState<string | null>(null);
   const [showPaymentInfoModal, setShowPaymentInfoModal] = useState<boolean>(
     Boolean(initialOpenPayInfo)
   );
@@ -1133,6 +1136,8 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
   };
 
   const handleChangeSession = (nextId: string) => {
+    setSessionActionsOpen(false);
+    setOpenPaymentActionsId(null);
     onSelectSession(nextId);
     setPayingTargetRsvpId(null);
     setPaymentSubmittedBanner(null);
@@ -1728,7 +1733,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                     handleChangeSession(navSessions[activeSessionIndex - 1].id);
                   }
                 }}
-                className="h-9 w-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 disabled:opacity-40 cursor-pointer shrink-0 shadow-2xs"
+                className="hidden sm:flex h-9 w-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 items-center justify-center text-slate-700 dark:text-slate-200 disabled:opacity-40 cursor-pointer shrink-0 shadow-2xs"
                 aria-label="Previous session"
                 title="Previous session"
               >
@@ -1739,7 +1744,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                   aria-label="Switch session"
                   value={session.id}
                   onChange={(e) => handleChangeSession(e.target.value)}
-                  className="h-9 text-xs"
+                  className="h-11 sm:h-9 text-xs"
                 >
                   {navSessions.map((s) => {
                     const d = getSessionDateDisplay(s.sessionDate);
@@ -1768,7 +1773,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                     handleChangeSession(navSessions[activeSessionIndex + 1].id);
                   }
                 }}
-                className="h-9 w-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 disabled:opacity-40 cursor-pointer shrink-0 shadow-2xs"
+                className="hidden sm:flex h-9 w-9 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 items-center justify-center text-slate-700 dark:text-slate-200 disabled:opacity-40 cursor-pointer shrink-0 shadow-2xs"
                 aria-label="Next session"
                 title="Next session"
               >
@@ -1808,50 +1813,69 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
               <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
                 ·
               </span>
-              <span>Organized by {session.organizerName}</span>
+              <span><span className="hidden sm:inline">Organized by </span>{session.organizerName}</span>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0 w-full md:w-auto">
-            {canManageClub && onEditSessionDetails && (
-              <button
-                type="button"
-                onClick={() => {
-                  setEditSessTitle(session.title);
-                  setEditSessVenue(session.venue);
-                  setEditSessCourts(session.courtNumbers);
-                  setEditSessDate(session.sessionDate);
-                  setEditSessStartTime(session.startTime);
-                  setEditSessEndTime(session.endTime);
-                  setEditSessStatus(session.bookingStatus);
-                  setEditSessCourtFee(session.courtFee);
-                  setEditSessMaxPlayers(session.maxPlayers);
-                  setEditSessPaymentTiming(normalizePaymentTiming(session.paymentTiming));
-                  setEditSessionError(null);
-                  setShowEditSessionModal(true);
-                }}
-                className="h-10 sm:h-9 px-3 sm:px-3.5 text-xs font-semibold rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
+          <div className="flex flex-wrap max-sm:justify-end items-center gap-2 shrink-0 w-full md:w-auto">
+            {((canManageClub && onEditSessionDetails) ||
+              (permissionTier === 'admin' && (isPastOrCompleted || isSessionTimePast) && canDeleteCurrentSession)) && (
+              <Button
+                size="lg"
+                className="sm:hidden"
+                aria-expanded={sessionActionsOpen}
+                aria-controls={sessionActionsId}
+                onClick={() => setSessionActionsOpen((open) => !open)}
               >
-                <Edit3 className="w-3.5 h-3.5 text-slate-600 dark:text-slate-400 shrink-0" />
-                <span>Edit</span>
-              </button>
+                More
+                <ChevronDown aria-hidden="true" className={`h-4 w-4 ${sessionActionsOpen ? 'rotate-180' : ''}`} />
+              </Button>
             )}
-
-            {permissionTier === 'admin' &&
-              (isPastOrCompleted || isSessionTimePast) &&
-              canDeleteCurrentSession && (
+            <div
+              id={sessionActionsId}
+              className={`order-last w-full justify-end gap-2 sm:contents ${sessionActionsOpen ? 'flex flex-wrap' : 'hidden'}`}
+            >
+              {canManageClub && onEditSessionDetails && (
                 <button
                   type="button"
                   onClick={() => {
-                    setDeleteSessionError(null);
-                    setConfirmDeleteSessionOpen(true);
+                    setEditSessTitle(session.title);
+                    setEditSessVenue(session.venue);
+                    setEditSessCourts(session.courtNumbers);
+                    setEditSessDate(session.sessionDate);
+                    setEditSessStartTime(session.startTime);
+                    setEditSessEndTime(session.endTime);
+                    setEditSessStatus(session.bookingStatus);
+                    setEditSessCourtFee(session.courtFee);
+                    setEditSessMaxPlayers(session.maxPlayers);
+                    setEditSessPaymentTiming(normalizePaymentTiming(session.paymentTiming));
+                    setEditSessionError(null);
+                    setShowEditSessionModal(true);
                   }}
-                  className="h-10 sm:h-9 px-3 sm:px-3.5 text-xs font-semibold rounded-xl bg-rose-50/80 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 hover:bg-rose-100 dark:hover:bg-rose-950/80 text-rose-700 dark:text-rose-400 inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
+                  aria-label="Edit session"
+                  className="h-11 sm:h-9 px-3 sm:px-3.5 text-xs font-semibold rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
                 >
-                  <Trash2 className="w-3.5 h-3.5 shrink-0" />
-                  <span>Remove</span>
+                  <Edit3 className="w-3.5 h-3.5 text-slate-600 dark:text-slate-400 shrink-0" />
+                  <span>Edit</span>
                 </button>
               )}
+
+              {permissionTier === 'admin' &&
+                (isPastOrCompleted || isSessionTimePast) &&
+                canDeleteCurrentSession && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDeleteSessionError(null);
+                      setConfirmDeleteSessionOpen(true);
+                    }}
+                    className="h-10 sm:h-9 px-3 sm:px-3.5 text-xs font-semibold rounded-xl bg-rose-50/80 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 hover:bg-rose-100 dark:hover:bg-rose-950/80 text-rose-700 dark:text-rose-400 inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
+                  >
+                    <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>Remove</span>
+                  </button>
+                )}
+            </div>
 
             <button
               type="button"
@@ -1860,10 +1884,11 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                 setCopiedChat(false);
                 setShowInviteModal(true);
               }}
-              className="h-10 sm:h-9 px-3 sm:px-3.5 text-xs font-semibold rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
+              aria-label={canManageClub && isCompleted ? 'Share settlement summary' : 'Share session invite'}
+              className="h-11 max-sm:w-11 sm:h-9 px-3 sm:px-3.5 text-xs font-semibold rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
             >
               <Share2 className="w-3.5 h-3.5 text-slate-600 dark:text-slate-400 shrink-0" />
-              <span>{canManageClub && isCompleted ? 'Share & Split' : 'Share Invite'}</span>
+              <span className="hidden sm:inline">{canManageClub && isCompleted ? 'Share & Split' : 'Share Invite'}</span>
             </button>
 
             {matchHistoryEnabled && (
@@ -1877,7 +1902,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                     onOpenMatchScorerForSession(session.id);
                   }
                 }}
-                className={`h-10 sm:h-9 px-3 sm:px-3.5 text-xs font-semibold rounded-xl border inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-2xs ${
+                className={`hidden sm:inline-flex h-10 sm:h-9 px-3 sm:px-3.5 text-xs font-semibold rounded-xl border items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-2xs ${
                   sessionSubTab === 'matches'
                     ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300'
                     : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200'
@@ -1895,7 +1920,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
             <button
               type="button"
               onClick={() => setShowPaymentInfoModal(true)}
-              className={`h-10 sm:h-9 px-3.5 sm:px-4 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:hover:bg-emerald-500 text-white border border-emerald-700/20 dark:border-emerald-500/40 inline-flex items-center justify-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer shadow-[0_1px_2px_rgba(6,78,59,0.22),inset_0_1px_0_rgba(255,255,255,0.16)] dark:shadow-xs ${
+              className={`h-11 sm:h-9 px-3.5 sm:px-4 text-xs font-semibold rounded-xl max-sm:bg-white max-sm:text-slate-800 max-sm:border-slate-300 max-sm:dark:bg-slate-800 max-sm:dark:text-slate-200 max-sm:dark:border-slate-700 bg-emerald-600 hover:bg-emerald-700 dark:hover:bg-emerald-500 text-white border border-emerald-700/20 dark:border-emerald-500/40 inline-flex items-center justify-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer shadow-[0_1px_2px_rgba(6,78,59,0.22),inset_0_1px_0_rgba(255,255,255,0.16)] dark:shadow-xs ${
                 !(canManageClub && onEditSessionDetails) ? 'col-span-2 sm:col-span-1' : ''
               }`}
             >
@@ -2264,7 +2289,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                       ? 'Cancellation Locked'
                       : policy.isPenaltyWindow
                       ? `Leave (${policy.penaltyPercent}% Late Fee)`
-                      : 'Leave Session (Out)'}
+                      : <><span className="sm:hidden">Leave session</span><span className="hidden sm:inline">Leave Session (Out)</span></>}
                   </span>
                 </button>
               </>
@@ -2390,7 +2415,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                   },
                   {
                     value: 'matches',
-                    label: `Session Matches (${sessionMatches.length})`,
+                    label: <><span className="sm:hidden">{`Matches (${sessionMatches.length})`}</span><span className="hidden sm:inline">{`Session Matches (${sessionMatches.length})`}</span></>,
                   },
                 ]}
                 value={sessionSubTab}
@@ -3050,6 +3075,11 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                 const rowCovered =
                   rowCoverage !== null && rowCoverage.kind !== 'none';
                 const shownShare = rowCovered ? rowCoverage.youPay : displayShare;
+                const showPaymentDisclosure = isCompleted && canApproveClubPayments &&
+                  onAcceptOrClearSingleRsvp && !isClubOwnerRow && effectivePaidStatus !== 'paid';
+                const paymentActionsOpen = openPaymentActionsId === rsvp.id;
+                const secondaryPaymentVisibility = showPaymentDisclosure && !paymentActionsOpen ? 'max-sm:hidden' : '';
+                const compactPreview = !isCompleted && !rowCovered && !isOwnerExcluded && guestCount === 0;
 
                 const paidSubtitle = isOwnerExcluded
                   ? 'Owner Excluded'
@@ -3142,7 +3172,9 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                     </div>
 
                     {/* Right: Actions + Payment Status + Share */}
-                    <div className="flex flex-wrap sm:flex-nowrap items-center justify-between sm:justify-end gap-2.5 sm:gap-3 shrink-0 pt-2 sm:pt-0 border-t border-slate-100 dark:border-slate-800 sm:border-t-0">
+                    <div className={`flex flex-wrap sm:flex-nowrap items-center justify-between sm:justify-end gap-2.5 sm:gap-3 shrink-0 pt-2 sm:pt-0 border-t border-slate-100 dark:border-slate-800 sm:border-t-0 ${
+                      compactPreview && !canManageClub ? 'max-sm:hidden' : ''
+                    }`}>
                       {/* COLUMN 1: Interactive Action Controls */}
                       <div className="flex flex-wrap items-center justify-start sm:justify-end gap-1.5 order-2 sm:order-1">
                         {canManageClub &&
@@ -3258,13 +3290,23 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                           !isClubOwnerRow &&
                           effectivePaidStatus !== 'paid' && (
                             <>
+                              <Button
+                                size="lg"
+                                className="sm:hidden order-last"
+                                aria-label={`More payment actions for ${rsvp.playerName}`}
+                                aria-expanded={paymentActionsOpen}
+                                onClick={() => setOpenPaymentActionsId(paymentActionsOpen ? null : rsvp.id)}
+                              >
+                                More
+                                <ChevronDown aria-hidden="true" className={`w-3.5 h-3.5 ${paymentActionsOpen ? 'rotate-180' : ''}`} />
+                              </Button>
                               {effectivePaidStatus === 'pending_approval' ? (
                                 <div className="inline-flex flex-wrap items-center gap-1.5 shrink-0">
                                   {onRecordPartialPaymentForRsvp && (
                                     <button
                                       type="button"
                                       onClick={() => setPartialPayTarget(rsvp)}
-                                      className="h-8 px-2.5 text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-1 transition-all duration-150 active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer select-none shadow-2xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-950 border border-amber-200 dark:border-amber-800/80"
+                                      className={`h-11 sm:h-8 px-2.5 text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-1 transition-all duration-150 active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer select-none shadow-2xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-950 border border-amber-200 dark:border-amber-800/80 ${secondaryPaymentVisibility}`}
                                       title="Record a partial payment received"
                                     >
                                       <Coins className="w-3.5 h-3.5 shrink-0" />
@@ -3279,7 +3321,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                                         rsvp.paidMethod || 'Received'
                                       )
                                     }
-                                    className="h-8 px-3 text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-1.5 transition-all duration-150 active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer select-none shadow-2xs text-white bg-emerald-600 hover:bg-emerald-700 dark:hover:bg-emerald-500"
+                                    className="h-11 sm:h-8 max-sm:order-first px-3 text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-1.5 transition-all duration-150 active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer select-none shadow-2xs text-white bg-emerald-600 hover:bg-emerald-700 dark:hover:bg-emerald-500"
                                   >
                                     <Check className="w-3.5 h-3.5 shrink-0" />
                                     <span>Received</span>
@@ -3287,7 +3329,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => setPendingRejectRsvp(rsvp)}
-                                    className="h-8 px-3 text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-1.5 transition-all duration-150 active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer select-none shadow-2xs text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/50 hover:text-rose-700 dark:hover:text-rose-300"
+                                    className={`h-11 sm:h-8 px-3 text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-1.5 transition-all duration-150 active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer select-none shadow-2xs text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/50 hover:text-rose-700 dark:hover:text-rose-300 ${secondaryPaymentVisibility}`}
                                   >
                                     <X className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
                                     <span>Not Received</span>
@@ -3299,7 +3341,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                                     <button
                                       type="button"
                                       onClick={() => setPartialPayTarget(rsvp)}
-                                      className="h-8 px-2.5 text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-1 transition-all duration-150 active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer select-none shadow-2xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-950 border border-amber-200 dark:border-amber-800/80"
+                                      className={`h-11 sm:h-8 px-2.5 text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-1 transition-all duration-150 active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer select-none shadow-2xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-950 border border-amber-200 dark:border-amber-800/80 ${secondaryPaymentVisibility}`}
                                       title="Record a partial payment received"
                                     >
                                       <Coins className="w-3.5 h-3.5 shrink-0" />
@@ -3314,7 +3356,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                                         'Received'
                                       )
                                     }
-                                    className="h-8 px-3 text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-1.5 transition-all duration-150 active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer select-none shadow-2xs text-white dark:text-slate-900 bg-slate-900 dark:bg-white hover:bg-slate-800 dark:hover:bg-slate-200"
+                                    className="h-11 sm:h-8 max-sm:order-first px-3 text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-1.5 transition-all duration-150 active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer select-none shadow-2xs text-white dark:text-slate-900 bg-slate-900 dark:bg-white hover:bg-slate-800 dark:hover:bg-slate-200"
                                   >
                                     <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
                                     <span>Received</span>
@@ -3322,7 +3364,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => setPendingWaiveRsvp(rsvp)}
-                                    className="h-8 px-3 text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-1.5 transition-all duration-150 active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer select-none shadow-2xs text-emerald-900 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-950 border border-emerald-200 dark:border-emerald-800/80"
+                                    className={`h-11 sm:h-8 px-3 text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-1.5 transition-all duration-150 active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer select-none shadow-2xs text-emerald-900 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-950 border border-emerald-200 dark:border-emerald-800/80 ${secondaryPaymentVisibility}`}
                                     title="Waive this session fee completely"
                                   >
                                     <Gift className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
@@ -3341,11 +3383,11 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                             <button
                               type="button"
                               onClick={() => setEditOweTarget(rsvp)}
-                              className="h-8 px-2.5 text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-1 transition-all duration-150 active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer select-none shadow-2xs text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                              className={`h-11 sm:h-8 px-2.5 text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-1 transition-all duration-150 active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer select-none shadow-2xs text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 ${secondaryPaymentVisibility}`}
                               title="Edit amount owed or cash paid"
                             >
                               <Edit3 className="w-3.5 h-3.5 shrink-0" />
-                              <span>Edit Owe</span>
+                              <span><span className="sm:hidden">Edit</span><span className="hidden sm:inline">Edit Owe</span></span>
                             </button>
                           )}
 
@@ -3371,7 +3413,9 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                       </div>
 
                       {/* COLUMN 2: Vertically Aligned Payment Status Column */}
-                      <div className="order-1 sm:order-2 sm:w-40 sm:pl-3.5 sm:border-l sm:border-slate-100 dark:sm:border-slate-800 flex flex-col items-start justify-center font-sans shrink-0">
+                      <div className={`order-1 sm:order-2 sm:w-40 sm:pl-3.5 sm:border-l sm:border-slate-100 dark:sm:border-slate-800 flex flex-col items-start justify-center font-sans shrink-0 ${
+                        compactPreview ? 'max-sm:hidden' : ''
+                      }`}>
                         {!isCompleted ? (
                           <>
                             <span

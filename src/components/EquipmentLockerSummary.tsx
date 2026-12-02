@@ -16,7 +16,7 @@ export const EquipmentSyncNote: React.FC<{
     <p
       aria-live="polite"
       className={`flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 mt-1 h-4 transition-opacity duration-200 ${
-        visible ? 'opacity-100' : 'opacity-0'
+        visible ? 'opacity-100' : 'max-sm:hidden opacity-0'
       }`}
     >
       {visible && (
@@ -49,10 +49,10 @@ const StatTile: React.FC<{
     initial={{ opacity: 0 }}
     animate={{ opacity: 1 }}
     transition={{ duration: 0.18, delay: index * 0.03, ease: 'easeOut' }}
-    className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-3.5 sm:p-4 shadow-2xs flex items-center gap-3 min-w-0"
+    className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-2.5 sm:p-4 shadow-2xs flex items-center gap-2 sm:gap-3 min-w-0"
   >
     <div
-      className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${TONE_BADGE[tone]}`}
+      className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl border flex items-center justify-center shrink-0 ${TONE_BADGE[tone]}`}
     >
       {icon}
     </div>
@@ -68,7 +68,7 @@ const StatTile: React.FC<{
 export const EquipmentLockerStats: React.FC<{ summary: EquipmentIndex['summary'] }> = ({
   summary,
 }) => (
-  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+  <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
     <StatTile
       index={0}
       tone="emerald"

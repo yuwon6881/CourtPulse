@@ -604,7 +604,7 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
   return (
     <div className="space-y-6">
       {/* Clean Page Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-4 border-b border-slate-200/80 dark:border-slate-800/90">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] sm:flex sm:flex-col md:flex-row md:items-center justify-between gap-3 pb-3 sm:pb-4 border-b border-slate-200/80 dark:border-slate-800/90">
         <div className="min-w-0">
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight font-display">
             Court Sessions
@@ -616,8 +616,8 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
           </p>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-2.5">
-          <div className="w-full sm:w-auto min-w-0">
+        <div className="contents sm:flex sm:flex-row sm:items-center justify-end gap-2.5">
+          <div className="col-span-2 max-sm:row-start-2 w-full sm:w-auto min-w-0">
             <SegmentedControl
               size="sm"
               fullWidth
@@ -672,10 +672,10 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
             <button
               type="button"
               onClick={handleOpenOrganizer}
-              className="w-full sm:w-auto h-10 sm:h-9 px-4 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 dark:hover:bg-emerald-500 shadow-xs rounded-xl inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-all duration-150 active:scale-[0.97] cursor-pointer"
+              className="max-sm:col-start-2 max-sm:row-start-1 h-11 sm:h-9 px-3 sm:px-4 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 dark:hover:bg-emerald-500 shadow-xs rounded-xl inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-all duration-150 active:scale-[0.97] cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              <span>Schedule Session</span>
+              <span className="sm:hidden">New session</span><span className="hidden sm:inline">Schedule Session</span>
             </button>
           )}
         </div>
@@ -1567,7 +1567,7 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
                       </div>
 
                       {/* Row 2: Roster fill, lineup, fee, and quick utilities */}
-                      <div className="pt-3 border-t border-slate-100 dark:border-slate-800/90 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs text-slate-600 dark:text-slate-400">
+                      <div className="pt-2 sm:pt-3 border-t border-slate-100 dark:border-slate-800/90 flex flex-wrap sm:flex-nowrap sm:flex-col lg:flex-row items-center sm:items-stretch lg:items-center justify-between gap-2 sm:gap-3 text-xs text-slate-600 dark:text-slate-400">
                         <div className="flex items-center gap-3 min-w-0 flex-1">
                           <div className="w-22 shrink-0 space-y-1">
                             <span className="font-mono tabular-nums font-bold text-slate-900 dark:text-white">
@@ -1590,7 +1590,7 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
                               />
                             </div>
                           </div>
-                          <p className="min-w-0 line-clamp-2 sm:line-clamp-1 break-words text-slate-600 dark:text-slate-300">
+                          <p className="hidden sm:line-clamp-1 min-w-0 break-words text-slate-600 dark:text-slate-300">
                             {goingRsvps.length === 0
                               ? 'Be the first to join'
                               : goingRsvps
@@ -1649,19 +1649,20 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
                               onClick={(e) =>
                                 handleCopyInviteSnippet(e, session)
                               }
-                              className="h-9 sm:h-7 px-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200/90 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white font-semibold shadow-2xs inline-flex items-center gap-1 transition-all duration-150 active:scale-[0.97] cursor-pointer"
+                              aria-label={copiedId === session.id ? 'Session invite copied' : 'Copy session invite'}
+                              className="h-11 w-11 sm:w-auto sm:h-7 px-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200/90 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white font-semibold shadow-2xs inline-flex items-center gap-1 transition-all duration-150 active:scale-[0.97] cursor-pointer"
                             >
                               {copiedId === session.id ? (
                                 <>
                                   <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                                  <span className="text-emerald-700 dark:text-emerald-400">
+                                  <span className="hidden sm:inline text-emerald-700 dark:text-emerald-400">
                                     Copied
                                   </span>
                                 </>
                               ) : (
                                 <>
                                   <Copy className="w-3 h-3 text-slate-500 dark:text-slate-400" />
-                                  <span>Invite</span>
+                                  <span className="hidden sm:inline">Invite</span>
                                 </>
                               )}
                             </button>
@@ -1673,8 +1674,9 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
                                   e.stopPropagation();
                                   handleOpenCloneModal(session);
                                 }}
+                                aria-label="Clone session for next week"
                                 title="Clone session for next week (+7 days)"
-                                className="h-9 sm:h-7 px-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200/90 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white font-semibold shadow-2xs inline-flex items-center gap-1 transition-all duration-150 active:scale-[0.97] cursor-pointer"
+                                className="h-11 sm:h-7 px-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200/90 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white font-semibold shadow-2xs inline-flex items-center gap-1 transition-all duration-150 active:scale-[0.97] cursor-pointer"
                               >
                                 <Repeat
                                   className={`w-3 h-3 text-slate-500 dark:text-slate-400 ${

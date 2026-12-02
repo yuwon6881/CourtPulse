@@ -215,7 +215,7 @@ export const LeaderboardAndTierView: React.FC<LeaderboardAndTierViewProps> = ({
               {activeClubName ? `${activeClubName} · Standings` : 'Club Standings'}
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              {totalPlayers} {totalPlayers === 1 ? 'player' : 'players'} · {formatLabel}
+              {totalPlayers} {totalPlayers === 1 ? 'player' : 'players'}<span className="hidden sm:inline"> · {formatLabel}</span>
             </p>
           </div>
 
@@ -258,7 +258,7 @@ export const LeaderboardAndTierView: React.FC<LeaderboardAndTierViewProps> = ({
             <button
               type="button"
               onClick={() => setExpandedPlayerId(myRankedProfile.id)}
-              className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 whitespace-nowrap cursor-pointer shrink-0 py-1"
+              className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 whitespace-nowrap cursor-pointer shrink-0 min-h-11 sm:min-h-0 py-1"
             >
               Details →
             </button>
@@ -270,7 +270,7 @@ export const LeaderboardAndTierView: React.FC<LeaderboardAndTierViewProps> = ({
       {!searchQuery.trim() && totalPlayers >= 4 && (
         <section
           aria-label="Top and Bottom Standings Snapshot"
-          className="grid grid-cols-1 md:grid-cols-2 gap-4"
+          className="hidden sm:grid grid-cols-1 md:grid-cols-2 gap-4"
         >
           {/* Top of the Table */}
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 space-y-3 shadow-xs">

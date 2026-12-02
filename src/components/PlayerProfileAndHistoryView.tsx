@@ -985,7 +985,7 @@ export const PlayerProfileAndHistoryView: React.FC<
                   ? [
                       {
                         value: 'wallet' as const,
-                        label: 'Wallet & Fees',
+                        label: <><span className="sm:hidden">Wallet</span><span className="hidden sm:inline">Wallet &amp; Fees</span></>,
                         count:
                           selectedClubUpcomingSessions.length +
                           selectedClubPastSessionRecords.length,
@@ -1038,7 +1038,7 @@ export const PlayerProfileAndHistoryView: React.FC<
                   {targetRankedPlayer.playerTag}
                 </span>
                 {isSelf && (
-                  <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                  <span className="hidden sm:inline text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                     · Signed-In Profile
                   </span>
                 )}
@@ -1390,14 +1390,14 @@ export const PlayerProfileAndHistoryView: React.FC<
                   <div className="flex items-center justify-between">
                     <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5 font-display">
                       <Users className="w-4 h-4 text-slate-600 dark:text-slate-400" />
-                      <span>Doubles Partner Chemistry</span>
+                      <span><span className="sm:hidden">Doubles partners</span><span className="hidden sm:inline">Doubles Partner Chemistry</span></span>
                     </h3>
                     <span className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-400 font-medium">
                       {partnerRecords.length}{' '}
                       {partnerRecords.length === 1 ? 'partner' : 'partners'}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-600 dark:text-slate-400">
+                  <p className="hidden sm:block text-xs text-slate-600 dark:text-slate-400">
                     Historical doubles pairings ranked by games played together
                     and win rate.
                   </p>
@@ -1470,7 +1470,7 @@ export const PlayerProfileAndHistoryView: React.FC<
                   <div className="flex items-center justify-between">
                     <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5 font-display">
                       <BadmintonMatchIcon className="w-4 h-4 text-slate-600 dark:text-slate-400" />
-                      <span>Head-to-Head Rivals &amp; Opponents</span>
+                      <span><span className="sm:hidden">Head-to-head</span><span className="hidden sm:inline">Head-to-Head Rivals &amp; Opponents</span></span>
                     </h3>
                     <span className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-400 font-medium">
                       {rivalRecords.length}{' '}
@@ -1575,7 +1575,7 @@ export const PlayerProfileAndHistoryView: React.FC<
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               {/* Recent 5 Matches Preview */}
               {matchHistoryEnabled && (
-              <section className="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-5 space-y-4 shadow-2xs">
+              <section className="hidden sm:block lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-5 space-y-4 shadow-2xs">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white font-display">
                     Recent Match Results

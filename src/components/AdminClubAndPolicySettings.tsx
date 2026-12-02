@@ -710,15 +710,16 @@ export const AdminClubAndPolicySettings: React.FC<
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight font-display">
-              {isClubOwnerTier ? 'My Club & Policy' : 'Clubs & Memberships'}
+              <span className="sm:hidden">{isClubOwnerTier ? 'My Club' : 'Clubs'}</span>
+              <span className="hidden sm:inline">{isClubOwnerTier ? 'My Club & Policy' : 'Clubs & Memberships'}</span>
             </h1>
             {!isClubOwnerTier && (
-              <span className="text-xs font-mono font-semibold text-slate-500 dark:text-slate-400">
+              <span className="hidden sm:inline text-xs font-mono font-semibold text-slate-500 dark:text-slate-400">
                 · {userJoinedClubs.length} Joined
               </span>
             )}
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+          <p className="hidden sm:block text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
             <span className="font-semibold text-slate-900 dark:text-slate-100">
               {activeClub.name}
             </span>{' '}
@@ -730,7 +731,7 @@ export const AdminClubAndPolicySettings: React.FC<
         </div>
 
         {/* Admin / Club Owner Only Actions (Hidden when viewing a club not owned by the user) */}
-        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
+        <div className="flex flex-wrap items-center max-sm:justify-end gap-2 w-full sm:w-auto shrink-0">
           {canManageActiveClub && onUpdateClubSettings && (
             <button
               type="button"
@@ -741,10 +742,11 @@ export const AdminClubAndPolicySettings: React.FC<
                 setClubConfigTab('policy');
                 setShowClubSettingsModal(true);
               }}
-              className="flex-1 sm:flex-initial h-10 px-4 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all whitespace-nowrap cursor-pointer shadow-2xs"
+              aria-label="Club settings"
+              className="h-11 sm:h-10 px-4 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all whitespace-nowrap cursor-pointer shadow-2xs"
             >
               <Settings className="w-4 h-4 text-slate-600 dark:text-slate-300" />
-              <span>Club Settings</span>
+              <span><span className="sm:hidden">Settings</span><span className="hidden sm:inline">Club Settings</span></span>
             </button>
           )}
 
@@ -752,7 +754,7 @@ export const AdminClubAndPolicySettings: React.FC<
             <button
               type="button"
               onClick={() => setShowCreateClubModal(true)}
-              className="flex-1 sm:flex-initial h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all whitespace-nowrap cursor-pointer shadow-xs"
+              className="h-11 sm:h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all whitespace-nowrap cursor-pointer shadow-xs"
             >
               <Plus className="w-4 h-4" />
               <span>Create Club</span>
@@ -865,7 +867,7 @@ export const AdminClubAndPolicySettings: React.FC<
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <Building2 className="w-4 h-4 shrink-0 text-slate-500 dark:text-slate-400" />
-                      <h3 className="text-base font-bold text-slate-900 dark:text-white truncate font-display">
+                      <h3 className="text-base font-bold text-slate-900 dark:text-white break-words sm:truncate font-display">
                         {club.name}
                       </h3>
                     </div>
@@ -889,7 +891,7 @@ export const AdminClubAndPolicySettings: React.FC<
                     <span>·</span>
                     <span>{clubSessionCount} sessions</span>
                   </div>
-                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  <span className="hidden sm:inline text-[11px] font-medium text-slate-500 dark:text-slate-400">
                     Free cancel &gt;{club.freeCancelHours}h · Late {club.lateCancelFeePercent}%
                   </span>
                 </div>
@@ -1450,8 +1452,8 @@ export const AdminClubAndPolicySettings: React.FC<
                   onChange={setClubConfigTab}
                   options={[
                     { value: 'policy', label: 'Policy & Billing' },
-                    { value: 'payment', label: 'Payment Recipient' },
-                    { value: 'invites', label: 'Club Invites' },
+                    { value: 'payment', label: <><span className="sm:hidden">Payments</span><span className="hidden sm:inline">Payment Recipient</span></> },
+                    { value: 'invites', label: <><span className="sm:hidden">Invites</span><span className="hidden sm:inline">Club Invites</span></> },
                   ]}
                 />
 

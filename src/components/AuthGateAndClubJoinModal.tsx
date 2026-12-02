@@ -744,7 +744,7 @@ export const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
               <button
                 type="button"
                 onClick={handleForgotPassword}
-                className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                className="max-sm:min-h-11 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
               >
                 Forgot password?
               </button>

@@ -6865,7 +6865,7 @@ export default function App() {
               <span
                 className={`truncate ${
                   myUnpaidTotal > 0 || myPendingTotal > 0
-                    ? 'hidden min-[460px]:inline'
+                    ? 'hidden min-[360px]:inline sm:inline'
                     : 'inline'
                 }`}
               >
@@ -6920,8 +6920,8 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setPaymentModalOpen(true)}
-                className="h-9 px-2 sm:px-3 rounded-xl bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-950 border border-amber-300 dark:border-amber-800/80 text-amber-950 dark:text-amber-200 text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
-                title="Click to settle your unpaid session fees"
+                className="h-11 sm:h-9 px-2 sm:px-3 rounded-xl bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-950 border border-amber-300 dark:border-amber-800/80 text-amber-950 dark:text-amber-200 text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
+                title="View unpaid session fees"
               >
                 <span>
                   Owe{' '}
@@ -6934,7 +6934,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setPaymentModalOpen(true)}
-                className="h-9 px-2 sm:px-3 rounded-xl bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-950 border border-blue-200 dark:border-blue-800/80 text-blue-900 dark:text-blue-200 text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
+                className="h-11 sm:h-9 px-2 sm:px-3 rounded-xl bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-950 border border-blue-200 dark:border-blue-800/80 text-blue-900 dark:text-blue-200 text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
                 title="Payment marked as sent; waiting for Club Owner approval"
               >
                 <span>
@@ -6946,7 +6946,7 @@ export default function App() {
               </button>
             ) : null}
 
-            <ThemeToggleButton />
+            <ThemeToggleButton className="max-sm:hidden" />
 
             {/* Browser Notification Bell, Permission Popup Modal & Real-Time Activity Alerts */}
             <BrowserNotificationManager
@@ -6982,7 +6982,7 @@ export default function App() {
                     setAccountMenuOpen(false);
                   }
                 }}
-                className={`h-9 px-2 sm:px-3 text-xs font-semibold rounded-xl inline-flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 cursor-pointer border transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-emerald-500/20 ${
+                className={`h-11 sm:h-9 px-2 sm:px-3 text-xs font-semibold rounded-xl inline-flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 cursor-pointer border transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-emerald-500/20 ${
                   (activeTab === 'profile' ||
                     activeTab === 'settings' ||
                     activeTab === 'gear') &&
@@ -6992,11 +6992,12 @@ export default function App() {
                     ? 'text-slate-950 dark:text-white bg-slate-50 dark:bg-slate-800 border-emerald-600 dark:border-emerald-500 ring-3 ring-emerald-500/15 shadow-2xs'
                     : 'text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 hover:border-slate-400/90 dark:hover:border-slate-600 border-slate-300/90 dark:border-slate-700 shadow-2xs'
                 }`}
+                aria-label={`Account menu for ${activePlayer.name}`}
                 aria-haspopup="menu"
                 aria-expanded={accountMenuOpen}
               >
                 <UserIcon
-                  className={`w-3.5 h-3.5 shrink-0 hidden min-[420px]:block ${
+                  className={`w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0 ${
                     (activeTab === 'profile' ||
                       activeTab === 'settings' ||
                       activeTab === 'gear') &&
@@ -7005,7 +7006,7 @@ export default function App() {
                       : 'text-emerald-600 dark:text-emerald-400'
                   }`}
                 />
-                <span className="truncate max-w-16 min-[420px]:max-w-28 sm:max-w-36">
+                <span className="hidden sm:inline truncate max-w-36">
                   {activePlayer.name}
                 </span>
                 <ChevronDown
@@ -7049,10 +7050,10 @@ export default function App() {
                           setAccountMenuOpen(false);
                           handleOpenProfileView(activePlayer.id);
                         }}
-                        className="w-full h-9 px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl flex items-center gap-2 transition-all active:scale-[0.98] whitespace-nowrap cursor-pointer"
+                        className="w-full h-11 sm:h-9 px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl flex items-center gap-2 transition-all active:scale-[0.98] whitespace-nowrap cursor-pointer"
                       >
                         <UserIcon className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
-                        <span>Profile &amp; Preferences</span>
+                        <span><span className="sm:hidden">Profile</span><span className="hidden sm:inline">Profile &amp; Preferences</span></span>
                       </button>
 
                       <button
@@ -7062,11 +7063,43 @@ export default function App() {
                           setAccountMenuOpen(false);
                           handleOpenGearLocker();
                         }}
-                        className="w-full h-9 px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl flex items-center gap-2 transition-all active:scale-[0.98] whitespace-nowrap cursor-pointer"
+                        className="w-full h-11 sm:h-9 px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl flex items-center gap-2 transition-all active:scale-[0.98] whitespace-nowrap cursor-pointer"
                       >
                         <Briefcase className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
-                        <span>My Gear Locker</span>
+                        <span><span className="sm:hidden">Gear Locker</span><span className="hidden sm:inline">My Gear Locker</span></span>
                       </button>
+
+                      <div className="sm:hidden flex items-center justify-between pl-2.5 pr-1 text-xs font-semibold">
+                        <span>Theme</span>
+                        <ThemeToggleButton className="min-h-11 min-w-11" />
+                      </div>
+
+                      {tierOptions.length > 1 && (
+                        <div role="group" aria-label="View as" className="sm:hidden border-t border-slate-100 dark:border-slate-800 px-1 pt-2">
+                          <p className="px-1 text-xs font-semibold text-slate-600 dark:text-slate-300">View as</p>
+                          <div className="mt-1 flex gap-1">
+                            {tierOptions.map(({ value, label }) => (
+                              <button
+                                key={value}
+                                type="button"
+                                role="menuitemradio"
+                                aria-checked={effectiveTier === value}
+                                onClick={() => {
+                                  handleSetTier(value);
+                                  setAccountMenuOpen(false);
+                                }}
+                                className={`min-h-11 flex-1 rounded-lg px-1 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-emerald-500 ${
+                                  effectiveTier === value
+                                    ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                                    : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                                }`}
+                              >
+                                {label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
 
                       {IS_DEV_MODE && !user && devSession && (
                         <div className="pt-1 mt-1 border-t border-slate-100 dark:border-slate-800 space-y-1">
@@ -7113,7 +7146,7 @@ export default function App() {
                             setAccountMenuOpen(false);
                             void handleSignOutAccount();
                           }}
-                          className="w-full h-9 px-2.5 text-xs font-semibold text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-xl flex items-center gap-2 transition-all active:scale-[0.98] whitespace-nowrap cursor-pointer"
+                          className="w-full h-11 sm:h-9 px-2.5 text-xs font-semibold text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-xl flex items-center gap-2 transition-all active:scale-[0.98] whitespace-nowrap cursor-pointer"
                         >
                           <LogOut className="w-3.5 h-3.5 shrink-0" />
                           <span>Sign Out</span>
@@ -7210,7 +7243,7 @@ export default function App() {
 
       {/* Workspace Context Bar — Rendered only when actionable club filter or role switcher is present */}
       {(showTopClubSelectorOnTab || tierOptions.length > 1 || Boolean(rateLimitNotice)) && (
-        <div className="bg-slate-50/90 dark:bg-slate-900/75 border-b border-slate-200/90 dark:border-slate-800/90 px-3 sm:px-6 lg:px-8 py-2">
+        <div className={`${showTopClubSelectorOnTab ? '' : 'hidden sm:block'} bg-slate-50/90 dark:bg-slate-900/75 border-b border-slate-200/90 dark:border-slate-800/90 px-3 sm:px-6 lg:px-8 py-2`}>
           <div className="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 text-xs">
             <div className="flex items-center gap-2 min-w-0 w-full sm:w-auto flex-1 sm:flex-initial">
               {showTopClubSelectorOnTab ? (
@@ -7259,7 +7292,7 @@ export default function App() {
 
             {/* Right: 3-Tier Permission Switcher (User | Owner | Admin) */}
             {(tierOptions.length > 1 || Boolean(rateLimitNotice)) && (
-              <div className="flex items-center justify-end gap-2 w-full sm:w-auto shrink-0">
+              <div className="hidden sm:flex items-center justify-end gap-2 w-full sm:w-auto shrink-0">
                 {rateLimitNotice && (
                   <span className="hidden md:inline text-amber-700 dark:text-amber-400 font-medium">
                     {rateLimitNotice}

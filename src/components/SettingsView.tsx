@@ -119,7 +119,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight font-display">
             Settings
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="hidden sm:block text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             Theme, display name &amp; memberships
           </p>
         </div>
@@ -144,7 +144,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white font-display">
                 Appearance
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="hidden sm:block text-xs text-slate-500 dark:text-slate-400">
                 Light or dark mode
               </p>
             </div>

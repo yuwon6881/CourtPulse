@@ -145,7 +145,7 @@ export const PartialPaymentModal: React.FC<PartialPaymentModalProps> = ({
           <div className="grid grid-cols-2 gap-2.5 rounded-xl bg-slate-50/90 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 p-3 text-xs">
             <div>
               <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block">
-                Still Owed Now
+                <span className="sm:hidden">Still owed</span><span className="hidden sm:inline">Still Owed Now</span>
               </span>
               <span className="font-mono tabular-nums text-sm font-bold text-amber-700 dark:text-amber-300">
                 {money(remainingDue)}
@@ -193,10 +193,10 @@ export const PartialPaymentModal: React.FC<PartialPaymentModalProps> = ({
           />
 
           <div className="space-y-1.5">
-            <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 block">
-              Method Note
-            </span>
-            <div className="flex flex-wrap gap-1.5 pb-1">
+            <label htmlFor="partial-pay-method" className="text-xs font-semibold text-slate-700 dark:text-slate-300 block">
+              Method note
+            </label>
+            <div className="hidden sm:flex flex-wrap gap-1.5 pb-1">
               {['Cash', 'Transfer', 'PayNow', 'Partial Paid'].map((preset) => (
                 <button
                   key={preset}

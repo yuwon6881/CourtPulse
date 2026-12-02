@@ -484,7 +484,6 @@ export const BrowserNotificationManager: React.FC<BrowserNotificationManagerProp
   const [dismissedPromptForPlayerId, setDismissedPromptForPlayerId] = useState<
     string | null
   >(null);
-  const [manualPromptOpen, setManualPromptOpen] = useState<boolean>(false);
   const [bellMenuOpen, setBellMenuOpen] = useState<boolean>(false);
   const [bellAnchorRect, setBellAnchorRect] = useState<{
     top: number;
@@ -555,10 +554,9 @@ export const BrowserNotificationManager: React.FC<BrowserNotificationManagerProp
   }, []);
 
   const showPermissionPopup =
-    manualPromptOpen ||
-    (!isAllowed &&
-      dismissedPromptForPlayerId !== activePlayer.id &&
-      !isPromptSnoozed(activePlayer.id));
+    !isAllowed &&
+    dismissedPromptForPlayerId !== activePlayer.id &&
+    !isPromptSnoozed(activePlayer.id);
 
   // Close bell dropdown on Escape key (the Enable Browser Notifications modal only closes when explicitly dismissed by the user)
   useEffect(() => {
@@ -608,7 +606,6 @@ export const BrowserNotificationManager: React.FC<BrowserNotificationManagerProp
     // PWAs, iframes), so it must never gate the UI update.
     saveUserAllowedNotifications(activePlayer.id, true);
     setAllowedVersion((v) => v + 1);
-    setManualPromptOpen(false);
     setBellMenuOpen(false);
     setDismissedPromptForPlayerId(activePlayer.id);
 
@@ -631,7 +628,6 @@ export const BrowserNotificationManager: React.FC<BrowserNotificationManagerProp
 
   const handleDismissPrompt = () => {
     snoozePrompt(activePlayer.id);
-    setManualPromptOpen(false);
     setDismissedPromptForPlayerId(activePlayer.id);
   };
 
@@ -911,7 +907,8 @@ export const BrowserNotificationManager: React.FC<BrowserNotificationManagerProp
                           Notifications are paused
                         </p>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                          Turn on alerts for new club sessions, finalized fee splits, and roster updates.
+                          <span className="sm:hidden">Get alerts for new sessions and fee updates{ownsAnyClub ? ", plus host activity" : ""}.</span>
+                          <span className="hidden sm:inline">Turn on alerts for new club sessions, finalized fee splits, and roster updates.</span>
                         </p>
                       </div>
                       <button
@@ -965,7 +962,7 @@ export const BrowserNotificationManager: React.FC<BrowserNotificationManagerProp
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.16 }}
-                className="fixed inset-0 z-[100] bg-slate-950/55 dark:bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+                className="fixed inset-0 z-[100] bg-slate-950/55 dark:bg-black/75 backdrop-blur-xs hidden sm:flex items-end sm:items-center justify-center p-0 sm:p-4"
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="browser-notif-request-title"
@@ -1117,7 +1114,7 @@ export const BrowserNotificationManager: React.FC<BrowserNotificationManagerProp
               return next;
             });
           }}
-          className={`relative h-9 w-9 rounded-xl border inline-flex items-center justify-center transition-all cursor-pointer shadow-2xs active:scale-95 ${
+          className={`relative h-11 w-11 sm:h-9 sm:w-9 rounded-xl border inline-flex items-center justify-center transition-all cursor-pointer shadow-2xs active:scale-95 ${
             !isAllowed
               ? 'bg-amber-50/85 dark:bg-amber-950/60 hover:bg-amber-100/90 dark:hover:bg-amber-950 border-amber-200/95 dark:border-amber-800/80 text-amber-800 dark:text-amber-300'
               : bellMenuOpen

@@ -1,16 +1,18 @@
-import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpRight,
   Building2,
   Check,
   CheckCircle2,
   ChevronRight,
+  ChevronDown,
   Coins,
   Edit3,
   Loader2,
   Receipt,
   Search,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Ticket,
   Trash2,
@@ -48,6 +50,27 @@ import {
 } from './ui/FormControls';
 import { EditOweAmountModal, PartialPaymentModal } from './PaymentActionModals';
 import { backdropClose } from '../utils/backdropClose';
+import { Button } from './ui/Button';
+
+type FilterButtonProps = {
+  controls: string;
+  open: boolean;
+  count: number;
+  onClick: () => void;
+};
+
+const FilterButton = ({ controls, open, count, onClick }: FilterButtonProps) => (
+  <Button
+    size="lg"
+    className="sm:hidden"
+    aria-controls={controls}
+    aria-expanded={open}
+    onClick={onClick}
+  >
+    <SlidersHorizontal aria-hidden="true" className="h-4 w-4 shrink-0" />
+    Filters{count > 0 ? ` (${count})` : ''}
+  </Button>
+);
 
 interface SiteAdminUserManagementProps {
   players: Player[];
@@ -246,6 +269,12 @@ export const SiteAdminUserManagement: React.FC<
 
   const [clubSearchQuery, setClubSearchQuery] = useState('');
   const deferredClubSearchQuery = useDeferredValue(clubSearchQuery);
+
+  const [directoryFiltersOpen, setDirectoryFiltersOpen] = useState(false);
+  const [ledgerFiltersOpen, setLedgerFiltersOpen] = useState(false);
+  const directoryFiltersId = useId();
+  const [openBillActionsId, setOpenBillActionsId] = useState<string | null>(null);
+  const ledgerFiltersId = useId();
 
   // Club Owner Ledger Filters (strictly scoped to managedOwnedClub)
   const [ledgerFilter, setLedgerFilter] = useState<'all' | 'owing' | 'perks'>(
@@ -851,25 +880,26 @@ export const SiteAdminUserManagement: React.FC<
   return (
     <div className="space-y-6">
       {/* Top Page Header & Workspace Mode Switcher */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 pb-4 border-b border-slate-200/80 dark:border-slate-800">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center sm:flex sm:flex-col lg:flex-row lg:items-center sm:items-stretch justify-between gap-3 sm:gap-3.5 pb-3 sm:pb-4 border-b border-slate-200/80 dark:border-slate-800">
         <div className="space-y-0.5">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight font-display">
               {effectiveWorkspace === 'platform'
                 ? 'Users & Ownership'
-                : `${managedOwnedClub?.name || 'Club'} Balances`}
+                : <><span className="sm:hidden">Club Balances</span><span className="hidden sm:inline">{`${managedOwnedClub?.name || 'Club'} Balances`}</span></>}
             </h1>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             {effectiveWorkspace === 'platform'
               ? `${players.length} users · ${clubs.length} clubs`
-              : 'Fee settlements, approvals & wallets'}
+              : <><span className="sm:hidden">{managedOwnedClub?.name}</span><span className="hidden sm:inline">Fee settlements, approvals &amp; wallets</span></>}
           </p>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 w-full lg:w-auto shrink-0">
+        <div className="contents sm:flex sm:flex-row sm:items-center gap-2.5 w-full lg:w-auto shrink-0">
           {isSiteAdmin && myOwnedClub && (
             <SegmentedControl
+              className="max-sm:col-span-2 max-sm:row-start-2"
               size="sm"
               options={[
                 {
@@ -895,7 +925,7 @@ export const SiteAdminUserManagement: React.FC<
           <button
             type="button"
             onClick={() => setShowCreateForm(true)}
-            className="w-full sm:w-auto h-10 sm:h-9 px-3.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
+            className="max-sm:col-start-2 max-sm:row-start-1 h-11 sm:h-9 px-3 sm:px-3.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
           >
             <UserPlus className="w-3.5 h-3.5 shrink-0" />
             <span>Add User</span>
@@ -910,7 +940,7 @@ export const SiteAdminUserManagement: React.FC<
       {effectiveWorkspace === 'platform' && (
         <div className="space-y-6">
           {/* 4-Column Platform Administration KPI Strip */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+          <div className="hidden sm:grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
             <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-3.5 sm:p-4 space-y-1 shadow-2xs">
               <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
                 <span className="font-semibold">Users</span>
@@ -992,8 +1022,9 @@ export const SiteAdminUserManagement: React.FC<
           >
             {/* Workspace Control Bar */}
             <div className="p-4 sm:px-5 border-b border-slate-200/80 dark:border-slate-800 space-y-3.5 bg-white dark:bg-slate-900">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+              <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 sm:gap-3">
                 <SegmentedControl
+                  className="max-sm:flex-1"
                   size="sm"
                   options={[
                     {
@@ -1014,31 +1045,41 @@ export const SiteAdminUserManagement: React.FC<
                 />
 
                 {platformSection === 'users' && (
-                  <SegmentedControl
-                    size="sm"
-                    options={[
-                      {
-                        value: 'all',
-                        label: 'All',
-                        count: players.length,
-                      },
-                      {
-                        value: 'owners',
-                        label: 'Owners',
-                        count: totalOwnersCount,
-                      },
-                      {
-                        value: 'members',
-                        label: 'Members',
-                        count: players.length - totalOwnersCount,
-                      },
-                    ]}
-                    value={platformRoleFilter}
-                    onChange={(val) => {
-                      setPlatformRoleFilter(val);
-                      setVisibleMemberCount(30);
-                    }}
-                  />
+                  <>
+                    <FilterButton
+                      controls={`${directoryFiltersId}-options ${directoryFiltersId}`}
+                      open={directoryFiltersOpen}
+                      count={Number(platformRoleFilter !== 'all') + Number(platformClubFilter !== 'all') + Number(platformSortBy !== 'name_asc')}
+                      onClick={() => setDirectoryFiltersOpen((open) => !open)}
+                    />
+                    <div id={`${directoryFiltersId}-options`} className={`w-full sm:w-auto ${directoryFiltersOpen ? '' : 'max-sm:hidden'}`}>
+                      <SegmentedControl
+                        size="sm"
+                        options={[
+                          {
+                            value: 'all',
+                            label: 'All',
+                            count: players.length,
+                          },
+                          {
+                            value: 'owners',
+                            label: 'Owners',
+                            count: totalOwnersCount,
+                          },
+                          {
+                            value: 'members',
+                            label: 'Members',
+                            count: players.length - totalOwnersCount,
+                          },
+                        ]}
+                        value={platformRoleFilter}
+                        onChange={(val) => {
+                          setPlatformRoleFilter(val);
+                          setVisibleMemberCount(30);
+                        }}
+                      />
+                    </div>
+                  </>
                 )}
               </div>
 
@@ -1059,45 +1100,47 @@ export const SiteAdminUserManagement: React.FC<
                     placeholder="Search user name, #tag, or club..."
                   />
 
-                  <StyledSelect
-                    aria-label="Filter users by club"
-                    value={platformClubFilter}
-                    onChange={(e) => {
-                      setPlatformClubFilter(e.target.value);
-                      setVisibleMemberCount(30);
-                    }}
-                  >
-                    <option value="all">All Platform Clubs ({clubs.length})</option>
-                    {clubs.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        Club: {c.name}
-                      </option>
-                    ))}
-                  </StyledSelect>
+                  <div id={directoryFiltersId} className={`sm:contents ${directoryFiltersOpen ? 'contents' : 'hidden'}`}>
+                    <StyledSelect
+                      aria-label="Filter users by club"
+                      value={platformClubFilter}
+                      onChange={(e) => {
+                        setPlatformClubFilter(e.target.value);
+                        setVisibleMemberCount(30);
+                      }}
+                    >
+                      <option value="all">All Platform Clubs ({clubs.length})</option>
+                      {clubs.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          Club: {c.name}
+                        </option>
+                      ))}
+                    </StyledSelect>
 
-                  <StyledSelect
-                    aria-label="Sort platform users"
-                    value={platformSortBy}
-                    onChange={(e) => {
-                      setPlatformSortBy(e.target.value as PlatformUserSortKey);
-                      setVisibleMemberCount(30);
-                    }}
-                  >
-                    <option value="name_asc">Sort: Name (A → Z)</option>
-                    <option value="rating_desc">
-                      Sort: Rating Score (High → Low)
-                    </option>
-                    <option value="games_desc">
-                      Sort: Matches Played (High → Low)
-                    </option>
-                    <option value="clubs_desc">
-                      Sort: Joined Clubs (Most → Least)
-                    </option>
-                  </StyledSelect>
+                    <StyledSelect
+                      aria-label="Sort platform users"
+                      value={platformSortBy}
+                      onChange={(e) => {
+                        setPlatformSortBy(e.target.value as PlatformUserSortKey);
+                        setVisibleMemberCount(30);
+                      }}
+                    >
+                      <option value="name_asc">Sort: Name (A → Z)</option>
+                      <option value="rating_desc">
+                        Sort: Rating Score (High → Low)
+                      </option>
+                      <option value="games_desc">
+                        Sort: Matches Played (High → Low)
+                      </option>
+                      <option value="clubs_desc">
+                        Sort: Joined Clubs (Most → Least)
+                      </option>
+                    </StyledSelect>
+                  </div>
                 </div>
               ) : (
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                  <p className="text-xs text-slate-600 dark:text-slate-400">
+                  <p className="hidden sm:block text-xs text-slate-600 dark:text-slate-400">
                     Click any club row to view its members or reassign
                     club ownership.
                   </p>
@@ -1449,9 +1492,9 @@ export const SiteAdminUserManagement: React.FC<
          ===================================================================== */}
       {effectiveWorkspace === 'owned_club' && managedOwnedClub && (
         <div className="space-y-6">
-          {/* 4-Column Club-Scoped Financial & Roster KPI Strip */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-3.5 sm:p-4 space-y-1 shadow-2xs">
+          {/* Club totals */}
+          <div className="grid grid-cols-3 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3.5">
+            <div className="hidden sm:block bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-3.5 sm:p-4 space-y-1 shadow-2xs">
               <div className="flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400 min-w-0">
                 <span className="font-semibold shrink-0">Members</span>
               </div>
@@ -1468,10 +1511,10 @@ export const SiteAdminUserManagement: React.FC<
                 <span className="font-semibold">Received</span>
                 <span className="text-emerald-700 dark:text-emerald-400 font-semibold hidden sm:inline">Settled</span>
               </div>
-              <p className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+              <p className="break-words text-sm sm:text-2xl font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
                 {ledgerMoney(ownedClubLedgerData.clubReceivedTotal)}
               </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              <p className="hidden sm:block text-[11px] text-slate-500 dark:text-slate-400 truncate">
                 {ownedClubLedgerData.clubSettledSharesCount} verified
               </p>
             </div>
@@ -1483,25 +1526,25 @@ export const SiteAdminUserManagement: React.FC<
                   {ownedClubCounts.pendingOnly}
                 </span>
               </div>
-              <p className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-blue-700 dark:text-blue-300">
+              <p className="break-words text-sm sm:text-2xl font-bold font-mono tabular-nums text-blue-700 dark:text-blue-300">
                 {ledgerMoney(ownedClubLedgerData.clubPendingTotal)}
               </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              <p className="hidden sm:block text-[11px] text-slate-500 dark:text-slate-400 truncate">
                 Awaiting verify
               </p>
             </div>
 
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-3.5 sm:p-4 space-y-1 shadow-2xs">
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-2.5 sm:p-4 space-y-1 shadow-2xs">
               <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
                 <span className="font-semibold">Unpaid</span>
                 <span className="text-amber-800 dark:text-amber-300 font-semibold font-mono tabular-nums">
                   {ownedClubCounts.owingOnly}
                 </span>
               </div>
-              <p className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-amber-800 dark:text-amber-300">
+              <p className="break-words text-sm sm:text-2xl font-bold font-mono tabular-nums text-amber-800 dark:text-amber-300">
                 {ledgerMoney(ownedClubLedgerData.clubUnpaidTotal)}
               </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              <p className="hidden sm:block text-[11px] text-slate-500 dark:text-slate-400 truncate">
                 Finalized shares
               </p>
             </div>
@@ -1513,43 +1556,53 @@ export const SiteAdminUserManagement: React.FC<
             className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 overflow-hidden shadow-2xs"
           >
             <div className="p-4 sm:px-5 border-b border-slate-200/80 dark:border-slate-800 space-y-3 bg-white dark:bg-slate-900">
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="flex flex-wrap sm:flex-col lg:flex-row items-center sm:items-stretch lg:items-center justify-between gap-3">
                 <div>
                   <h2 className="text-sm font-bold text-slate-900 dark:text-white font-display">
-                    {managedOwnedClub.name} — Member Balances &amp; Wallets (
-                    {filteredOwnedClubSummaries.length})
+                    <span className="sm:hidden">Members ({filteredOwnedClubSummaries.length})</span>
+                    <span className="hidden sm:inline">
+                      {managedOwnedClub.name} — Member Balances &amp; Wallets ({filteredOwnedClubSummaries.length})
+                    </span>
                   </h2>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="hidden sm:block text-[11px] text-slate-500 dark:text-slate-400">
                     All balances, credits, free session passes, and fee waivers
                     below are scoped exclusively to {managedOwnedClub.name}.
                   </p>
                 </div>
 
-                <SegmentedControl
-                  size="sm"
-                  options={[
-                    {
-                      value: 'all',
-                      label: 'All Members',
-                      count: ownedClubMemberSummaries.length,
-                    },
-                    {
-                      value: 'owing',
-                      label: 'Due / Pending',
-                      count: ownedClubCounts.owingOrPending,
-                    },
-                    {
-                      value: 'perks',
-                      label: 'Credits & Waivers',
-                      count: ownedClubCounts.perks,
-                    },
-                  ]}
-                  value={ledgerFilter}
-                  onChange={(val) => {
-                    setLedgerFilter(val);
-                    setVisibleMemberCount(30);
-                  }}
+                <FilterButton
+                  controls={`${ledgerFiltersId}-options ${ledgerFiltersId}`}
+                  open={ledgerFiltersOpen}
+                  count={Number(ledgerFilter !== 'all') + Number(ledgerSortBy !== 'due_desc')}
+                  onClick={() => setLedgerFiltersOpen((open) => !open)}
                 />
+                <div id={`${ledgerFiltersId}-options`} className={`w-full sm:w-auto ${ledgerFiltersOpen ? '' : 'max-sm:hidden'}`}>
+                  <SegmentedControl
+                    size="sm"
+                    options={[
+                      {
+                        value: 'all',
+                        label: 'All Members',
+                        count: ownedClubMemberSummaries.length,
+                      },
+                      {
+                        value: 'owing',
+                        label: 'Due / Pending',
+                        count: ownedClubCounts.owingOrPending,
+                      },
+                      {
+                        value: 'perks',
+                        label: 'Credits & Waivers',
+                        count: ownedClubCounts.perks,
+                      },
+                    ]}
+                    value={ledgerFilter}
+                    onChange={(val) => {
+                      setLedgerFilter(val);
+                      setVisibleMemberCount(30);
+                    }}
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1568,28 +1621,30 @@ export const SiteAdminUserManagement: React.FC<
                   placeholder="Search club member or #tag..."
                 />
 
-                <StyledSelect
-                  aria-label="Sort club members"
-                  value={ledgerSortBy}
-                  onChange={(e) => {
-                    setLedgerSortBy(e.target.value as ClubBalanceSortKey);
-                    setVisibleMemberCount(30);
-                  }}
-                >
-                  <option value="due_desc">
-                    Sort: Due Balance (High → Low)
-                  </option>
-                  <option value="pending_desc">
-                    Sort: Pending Approval First
-                  </option>
-                  <option value="received_desc">
-                    Sort: Received Total (High → Low)
-                  </option>
-                  <option value="rating_desc">
-                    Sort: Rating Score (High → Low)
-                  </option>
-                  <option value="name_asc">Sort: Member Name (A → Z)</option>
-                </StyledSelect>
+                <div id={ledgerFiltersId} className={`sm:contents ${ledgerFiltersOpen ? 'contents' : 'hidden'}`}>
+                  <StyledSelect
+                    aria-label="Sort club members"
+                    value={ledgerSortBy}
+                    onChange={(e) => {
+                      setLedgerSortBy(e.target.value as ClubBalanceSortKey);
+                      setVisibleMemberCount(30);
+                    }}
+                  >
+                    <option value="due_desc">
+                      Sort: Due Balance (High → Low)
+                    </option>
+                    <option value="pending_desc">
+                      Sort: Pending Approval First
+                    </option>
+                    <option value="received_desc">
+                      Sort: Received Total (High → Low)
+                    </option>
+                    <option value="rating_desc">
+                      Sort: Rating Score (High → Low)
+                    </option>
+                    <option value="name_asc">Sort: Member Name (A → Z)</option>
+                  </StyledSelect>
+                </div>
               </div>
             </div>
 
@@ -2720,6 +2775,12 @@ export const SiteAdminUserManagement: React.FC<
                                       busyPaymentAction === rsvp.id ||
                                       busyPaymentAction === 'all';
                                     const isSinglePrimary = debts.length === 1;
+                                    const billActionsOpen = openBillActionsId === rsvp.id;
+                                    const hasSecondaryBillActions = Boolean(
+                                      onRecordPartialPaymentForRsvp || onUpdateRsvpOweAmount ||
+                                      (isPending && onRejectPaymentForRsvp)
+                                    );
+                                    const secondaryBillVisibility = billActionsOpen ? '' : 'max-sm:hidden';
                                     return (
                                       <motion.div
                                         key={rsvp.id}
@@ -2809,6 +2870,19 @@ export const SiteAdminUserManagement: React.FC<
                                               {ledgerMoney(rsvp.feeShare)}
                                             </span>
 
+                                            {hasSecondaryBillActions && (
+                                              <Button
+                                                size="lg"
+                                                className="sm:hidden order-last"
+                                                aria-label={`More payment actions for ${session.title}`}
+                                                aria-expanded={billActionsOpen}
+                                                onClick={() => setOpenBillActionsId(billActionsOpen ? null : rsvp.id)}
+                                              >
+                                                More
+                                                <ChevronDown aria-hidden="true" className={`h-3.5 w-3.5 ${billActionsOpen ? 'rotate-180' : ''}`} />
+                                              </Button>
+                                            )}
+
                                             {onRecordPartialPaymentForRsvp && (
                                               <button
                                                 type="button"
@@ -2819,7 +2893,7 @@ export const SiteAdminUserManagement: React.FC<
                                                     sessionTitle: session.title,
                                                   })
                                                 }
-                                                className="h-9 sm:h-8 px-2.5 rounded-xl bg-amber-50/90 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/80 hover:bg-amber-100 dark:hover:bg-amber-950 text-amber-800 dark:text-amber-300 text-xs font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-all duration-150 active:scale-[0.97] disabled:opacity-50"
+                                                className={`h-11 sm:h-8 px-2.5 rounded-xl bg-amber-50/90 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/80 hover:bg-amber-100 dark:hover:bg-amber-950 text-amber-800 dark:text-amber-300 text-xs font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-all duration-150 active:scale-[0.97] disabled:opacity-50 ${secondaryBillVisibility}`}
                                                 title="Record partial payment received"
                                               >
                                                 <Coins className="w-3.5 h-3.5 shrink-0" />
@@ -2837,7 +2911,7 @@ export const SiteAdminUserManagement: React.FC<
                                                     sessionTitle: session.title,
                                                   })
                                                 }
-                                                className="h-9 sm:h-8 px-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-all duration-150 active:scale-[0.97] disabled:opacity-50"
+                                                className={`h-11 sm:h-8 px-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-all duration-150 active:scale-[0.97] disabled:opacity-50 ${secondaryBillVisibility}`}
                                                 title="Edit amount owed for this bill"
                                               >
                                                 <Edit3 className="w-3.5 h-3.5 shrink-0" />
@@ -2852,7 +2926,7 @@ export const SiteAdminUserManagement: React.FC<
                                                 onClick={() =>
                                                   setPendingRejectSingleRsvp(rsvp)
                                                 }
-                                                className="h-9 sm:h-8 px-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-rose-50 dark:hover:bg-rose-950/60 hover:border-rose-300 dark:hover:border-rose-800 text-slate-600 dark:text-slate-300 hover:text-rose-700 dark:hover:text-rose-300 text-xs font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-all duration-150 active:scale-[0.97] disabled:opacity-50"
+                                                className={`h-11 sm:h-8 px-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-rose-50 dark:hover:bg-rose-950/60 hover:border-rose-300 dark:hover:border-rose-800 text-slate-600 dark:text-slate-300 hover:text-rose-700 dark:hover:text-rose-300 text-xs font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-all duration-150 active:scale-[0.97] disabled:opacity-50 ${secondaryBillVisibility}`}
                                               >
                                                 <X className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
                                                 <span>Reject</span>
@@ -2880,7 +2954,7 @@ export const SiteAdminUserManagement: React.FC<
                                                     setBusyPaymentAction(null);
                                                   }
                                                 }}
-                                                className={`h-9 sm:h-8 px-3 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-all duration-150 active:scale-[0.97] disabled:opacity-60 ${
+                                                className={`h-11 sm:h-8 max-sm:order-first px-3 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-all duration-150 active:scale-[0.97] disabled:opacity-60 ${
                                                   isSinglePrimary
                                                     ? 'bg-emerald-600 hover:bg-emerald-700 dark:hover:bg-emerald-500 text-white shadow-xs'
                                                     : 'bg-emerald-50/90 dark:bg-emerald-500/12 hover:bg-emerald-600 dark:hover:bg-emerald-600 text-emerald-700 dark:text-emerald-300 hover:text-white dark:hover:text-white border border-emerald-200/90 dark:border-emerald-500/35 hover:border-emerald-600 dark:hover:border-emerald-500'
@@ -2891,7 +2965,7 @@ export const SiteAdminUserManagement: React.FC<
                                                 ) : (
                                                   <Check className="w-3.5 h-3.5 shrink-0" />
                                                 )}
-                                                <span>Confirm Received</span>
+                                                <span><span className="sm:hidden">Confirm received</span><span className="hidden sm:inline">Confirm Received</span></span>
                                               </button>
                                             )}
                                           </div>

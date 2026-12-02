@@ -281,7 +281,7 @@ export const EquipmentLockerView: React.FC<EquipmentLockerViewProps> = ({
     equipmentIndex.latestLogByRacketId.get(modalRacketId);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800 pb-4">
         <div className="min-w-0">
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
@@ -369,7 +369,7 @@ export const EquipmentLockerView: React.FC<EquipmentLockerViewProps> = ({
                 No rackets in {player.name}&apos;s locker yet.
               </p>
               {isEditable && (
-                <Button variant="primary" onClick={() => setModal({ kind: 'add_racket' })}>
+                <Button variant="primary" className="hidden sm:inline-flex" onClick={() => setModal({ kind: 'add_racket' })}>
                   <Plus className="w-3.5 h-3.5" />
                   Add racket
                 </Button>

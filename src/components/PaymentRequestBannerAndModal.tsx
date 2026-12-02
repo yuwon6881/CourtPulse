@@ -369,7 +369,7 @@ export const PaymentRequestBannerAndModal: React.FC<
               allPendingVerification
                 ? 'bg-blue-50/90 dark:bg-blue-950/60 border-b border-blue-200/80 dark:border-blue-900/80'
                 : 'bg-amber-50/95 dark:bg-amber-950/60 border-b border-amber-200/80 dark:border-amber-900/80'
-            } px-3 sm:px-8 py-2.5`}
+            } hidden sm:block px-3 sm:px-8 py-2.5`}
           >
             <div className="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-slate-800 dark:text-slate-200 min-w-0">
@@ -499,13 +499,13 @@ export const PaymentRequestBannerAndModal: React.FC<
                       ? `Balances across ${clubDebtGroups.length} clubs — settle each separately.`
                       : selectedGroup?.isUnavailable
                       ? 'Club payment details are unavailable.'
-                      : transferHint}
+                      : <><span className="sm:hidden">Pay the club, then report your payment.</span><span className="hidden sm:inline">{transferHint}</span></>}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={onCloseAutoPrompt}
-                  className="h-9 w-9 sm:h-8 sm:w-8 flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl shrink-0 cursor-pointer"
+                  className="h-11 w-11 sm:h-8 sm:w-8 flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl shrink-0 cursor-pointer"
                   aria-label="Close dialog"
                 >
                   <X className="w-4 h-4" />
@@ -1295,7 +1295,7 @@ export const PaymentRequestBannerAndModal: React.FC<
                     <button
                       type="button"
                       onClick={onCloseAutoPrompt}
-                      className="w-full sm:w-auto h-11 sm:h-9 px-3.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white bg-white dark:bg-slate-800 sm:bg-slate-100 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 sm:border-transparent rounded-xl inline-flex items-center justify-center transition-colors cursor-pointer"
+                      className="hidden sm:inline-flex w-full sm:w-auto h-11 sm:h-9 px-3.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white bg-white dark:bg-slate-800 sm:bg-slate-100 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 sm:border-transparent rounded-xl items-center justify-center transition-colors cursor-pointer"
                     >
                       Close
                     </button>
@@ -1331,7 +1331,10 @@ export const PaymentRequestBannerAndModal: React.FC<
                               ? 'Submitting…'
                               : selectedGroup.unpaidAmount === 0
                               ? `Awaiting ${selectedGroup.paymentDetails.recipientName}'s Approval`
-                              : `I Have Paid ${formatClubCurrency(selectedGroup.unpaidAmount, selectedGroup.club)} to ${selectedGroup.paymentDetails.recipientName}`}
+                              : <>
+                                  <span className="sm:hidden">I paid {formatClubCurrency(selectedGroup.unpaidAmount, selectedGroup.club)}</span>
+                                  <span className="hidden sm:inline">{`I Have Paid ${formatClubCurrency(selectedGroup.unpaidAmount, selectedGroup.club)} to ${selectedGroup.paymentDetails.recipientName}`}</span>
+                                </>}
                           </span>
                         </>
                       )}
