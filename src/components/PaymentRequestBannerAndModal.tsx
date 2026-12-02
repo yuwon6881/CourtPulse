@@ -4,8 +4,10 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Coins,
   Copy,
   CreditCard,
+  Edit3,
   Phone,
   ShieldCheck,
   User,
@@ -17,15 +19,22 @@ import {
   ClubPaymentDetails,
   OutstandingDebtItem,
   Player,
+  SessionRsvp,
 } from '../types';
 import {
   formatClubCurrency,
+  formatPartialPaidMethod,
   getClubCurrencyCode,
+  getClubCurrencySymbol,
+  getRsvpCashPaid,
   getRsvpWalletLedger,
   parseClubPaymentDetails,
+  parseReportedPartialAmount,
 } from '../utils/badmintonLogic';
+import type { ActionResult } from '../utils/walletLedger';
 import { buildPaymentReference } from '../utils/sessionFlowHelpers';
-import { SegmentedControl } from './ui/FormControls';
+import { SegmentedControl, StyledInput } from './ui/FormControls';
+import { EditOweAmountModal, PartialPaymentModal } from './PaymentActionModals';
 import { backdropClose } from '../utils/backdropClose';
 
 interface PaymentRequestBannerAndModalProps {
@@ -52,6 +61,15 @@ interface PaymentRequestBannerAndModalProps {
     paymentMethod?: string
   ) => Promise<void>;
   onRejectSingle: (rsvpId: string) => Promise<void>;
+  onRecordPartialPaymentForRsvp?: (
+    rsvpId: string,
+    amountPaid: number,
+    method?: string
+  ) => Promise<ActionResult>;
+  onUpdateRsvpOweAmount?: (
+    rsvpId: string,
+    updates: { remainingOwed: number; cashPaidAmount?: number; paidMethod?: string }
+  ) => Promise<ActionResult>;
   autoPromptOpen: boolean;
   onCloseAutoPrompt: () => void;
   onOpenPrompt: () => void;
@@ -83,6 +101,8 @@ export const PaymentRequestBannerAndModal: React.FC<
   onAcceptOrClearAll,
   onAcceptOrClearSingle,
   onRejectSingle,
+  onRecordPartialPaymentForRsvp,
+  onUpdateRsvpOweAmount,
   autoPromptOpen,
   onCloseAutoPrompt,
   onOpenPrompt,
@@ -99,6 +119,23 @@ export const PaymentRequestBannerAndModal: React.FC<
   const [partialClubPaidNotice, setPartialClubPaidNotice] = useState<
     string | null
   >(null);
+  const [partialPayTarget, setPartialPayTarget] = useState<{
+    rsvp: SessionRsvp;
+    sessionTitle: string;
+    club: Club;
+  } | null>(null);
+  const [editOweTarget, setEditOweTarget] = useState<{
+    rsvp: SessionRsvp;
+    sessionTitle: string;
+    club: Club;
+  } | null>(null);
+  const [playerPartialBillId, setPlayerPartialBillId] = useState<string | null>(
+    null
+  );
+  const [playerPartialInput, setPlayerPartialInput] = useState('');
+  const [playerPartialError, setPlayerPartialError] = useState<string | null>(
+    null
+  );
 
   // Group outstanding debts by club so a player owing money at multiple clubs
   // sees each club's exact amount, recipient, phone/bank account, and settles each club separately.
@@ -888,27 +925,33 @@ export const PaymentRequestBannerAndModal: React.FC<
                           )}
                         </div>
                         <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                          {selectedGroup.debts.slice(0, 3).map(({ rsvp, session }) => (
-                            <div
-                              key={rsvp.id}
-                              className="py-1.5 flex items-center justify-between gap-3"
-                            >
-                              <div className="min-w-0">
-                                <span className="font-semibold text-slate-900 dark:text-white truncate block">
-                                  {session.title}
-                                </span>
-                                <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                                  {session.sessionDate}
-                                  {rsvp.paidStatus === 'pending_approval'
-                                    ? ' · Pending verification'
-                                    : ''}
+                          {selectedGroup.debts.slice(0, 3).map(({ rsvp, session }) => {
+                            const cashPaid = getRsvpCashPaid(rsvp);
+                            return (
+                              <div
+                                key={rsvp.id}
+                                className="py-1.5 flex items-center justify-between gap-3"
+                              >
+                                <div className="min-w-0">
+                                  <span className="font-semibold text-slate-900 dark:text-white truncate block">
+                                    {session.title}
+                                  </span>
+                                  <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                                    {session.sessionDate}
+                                    {cashPaid > 0
+                                      ? ` · Paid ${formatClubCurrency(cashPaid, selectedGroup.club)}`
+                                      : ''}
+                                    {rsvp.paidStatus === 'pending_approval'
+                                      ? ' · Pending verification'
+                                      : ''}
+                                  </span>
+                                </div>
+                                <span className="font-mono tabular-nums font-bold text-slate-900 dark:text-white shrink-0">
+                                  {formatClubCurrency(rsvp.feeShare, selectedGroup.club)}
                                 </span>
                               </div>
-                              <span className="font-mono tabular-nums font-bold text-slate-900 dark:text-white shrink-0">
-                                {formatClubCurrency(rsvp.feeShare, selectedGroup.club)}
-                              </span>
-                            </div>
-                          ))}
+                            );
+                          })}
                           {selectedGroup.debts.length > 3 && (
                             <button
                               type="button"
@@ -936,6 +979,11 @@ export const PaymentRequestBannerAndModal: React.FC<
                       <AnimatePresence initial={false}>
                         {selectedGroup.debts.map(({ rsvp, session }) => {
                           const ledger = getRsvpWalletLedger(rsvp);
+                          const cashPaid = getRsvpCashPaid(rsvp);
+                          const reportedPartial =
+                            rsvp.paidStatus === 'pending_approval'
+                              ? parseReportedPartialAmount(rsvp.paidMethod)
+                              : null;
                           const isPending =
                             rsvp.paidStatus === 'pending_approval';
                           const isRejected =
@@ -948,6 +996,9 @@ export const PaymentRequestBannerAndModal: React.FC<
                             canManageClub ||
                             (rsvp.paidStatus === 'unpaid' &&
                               Boolean(onNotifyPaymentSentSingle));
+                          const isReportingPartial =
+                            playerPartialBillId === rsvp.id;
+                          const symbol = getClubCurrencySymbol(selectedGroup.club);
 
                           return (
                             <motion.div
@@ -979,18 +1030,11 @@ export const PaymentRequestBannerAndModal: React.FC<
                                       {session.venue}
                                     </span>
                                   </p>
-                                  {ledger.walletCreditApplied > 0 && (
+                                  {(ledger.walletCreditApplied > 0 || cashPaid > 0) && (
                                     <p className="text-[11px] text-sky-700 dark:text-sky-400 font-medium font-mono tabular-nums pt-0.5">
-                                      Share{' '}
-                                      {formatClubCurrency(
-                                        ledger.grossFeeShare,
-                                        selectedGroup.club
-                                      )}{' '}
-                                      − club credit{' '}
-                                      {formatClubCurrency(
-                                        ledger.walletCreditApplied,
-                                        selectedGroup.club
-                                      )}
+                                      {cashPaid > 0
+                                        ? `Paid ${formatClubCurrency(cashPaid, selectedGroup.club)} of ${formatClubCurrency(cashPaid + rsvp.feeShare, selectedGroup.club)} · ${formatClubCurrency(rsvp.feeShare, selectedGroup.club)} left`
+                                        : `Share ${formatClubCurrency(ledger.grossFeeShare, selectedGroup.club)} − club credit ${formatClubCurrency(ledger.walletCreditApplied, selectedGroup.club)}`}
                                     </p>
                                   )}
                                 </div>
@@ -1011,12 +1055,20 @@ export const PaymentRequestBannerAndModal: React.FC<
                                   {isPending ? (
                                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 dark:text-blue-400">
                                       <Clock className="w-3.5 h-3.5 shrink-0" />
-                                      <span>Pending verification</span>
+                                      <span>
+                                        {reportedPartial !== null
+                                          ? `Pending (${formatClubCurrency(reportedPartial, selectedGroup.club)} reported)`
+                                          : 'Pending verification'}
+                                      </span>
                                     </span>
                                   ) : isRejected ? (
                                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-700 dark:text-rose-400">
                                       <X className="w-3.5 h-3.5 shrink-0" />
                                       <span>Not received — verify transfer</span>
+                                    </span>
+                                  ) : cashPaid > 0 ? (
+                                    <span className="text-xs font-semibold text-amber-700 dark:text-amber-400">
+                                      Part Paid
                                     </span>
                                   ) : (
                                     <span className="text-xs font-semibold text-amber-700 dark:text-amber-400">
@@ -1026,9 +1078,43 @@ export const PaymentRequestBannerAndModal: React.FC<
                                 </div>
 
                                 {hasRowAction && (
-                                  <div className="flex items-center justify-end gap-2 shrink-0 ml-auto">
+                                  <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0 ml-auto">
                                     {canManageClub ? (
                                       <>
+                                        {onRecordPartialPaymentForRsvp && (
+                                          <button
+                                            type="button"
+                                            disabled={isBusy}
+                                            onClick={() =>
+                                              setPartialPayTarget({
+                                                rsvp,
+                                                sessionTitle: session.title,
+                                                club: selectedGroup.club,
+                                              })
+                                            }
+                                            className="h-9 sm:h-8 px-2.5 text-xs font-semibold text-amber-800 dark:text-amber-300 bg-amber-50/90 dark:bg-amber-950/45 border border-amber-200 dark:border-amber-800/75 hover:bg-amber-100 dark:hover:bg-amber-950 rounded-xl inline-flex items-center justify-center gap-1 whitespace-nowrap transition-all duration-150 active:scale-[0.97] disabled:opacity-45 cursor-pointer"
+                                          >
+                                            <Coins className="w-3.5 h-3.5 shrink-0" />
+                                            <span>Partial</span>
+                                          </button>
+                                        )}
+                                        {onUpdateRsvpOweAmount && (
+                                          <button
+                                            type="button"
+                                            disabled={isBusy}
+                                            onClick={() =>
+                                              setEditOweTarget({
+                                                rsvp,
+                                                sessionTitle: session.title,
+                                                club: selectedGroup.club,
+                                              })
+                                            }
+                                            className="h-9 sm:h-8 px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl inline-flex items-center justify-center gap-1 whitespace-nowrap transition-all duration-150 active:scale-[0.97] disabled:opacity-45 cursor-pointer"
+                                          >
+                                            <Edit3 className="w-3.5 h-3.5 shrink-0" />
+                                            <span>Edit Owe</span>
+                                          </button>
+                                        )}
                                         {isPending && (
                                           <button
                                             type="button"
@@ -1038,7 +1124,7 @@ export const PaymentRequestBannerAndModal: React.FC<
                                                 onRejectSingle(rsvp.id)
                                               )
                                             }
-                                            className="h-9 sm:h-8 px-3 text-xs font-semibold text-rose-700 dark:text-rose-300 bg-white dark:bg-rose-950/35 border border-rose-200 dark:border-rose-800/70 hover:bg-rose-50 dark:hover:bg-rose-950/60 rounded-xl inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-all duration-150 active:scale-[0.97] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                                            className="h-9 sm:h-8 px-2.5 text-xs font-semibold text-rose-700 dark:text-rose-300 bg-white dark:bg-rose-950/35 border border-rose-200 dark:border-rose-800/70 hover:bg-rose-50 dark:hover:bg-rose-950/60 rounded-xl inline-flex items-center justify-center gap-1 whitespace-nowrap transition-all duration-150 active:scale-[0.97] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
                                           >
                                             <X className="w-3.5 h-3.5 shrink-0" />
                                             <span>Not Received</span>
@@ -1064,33 +1150,129 @@ export const PaymentRequestBannerAndModal: React.FC<
                                     ) : (
                                       rsvp.paidStatus === 'unpaid' &&
                                       onNotifyPaymentSentSingle && (
-                                        <button
-                                          type="button"
-                                          disabled={
-                                            isBusy || selectedGroup.isUnavailable
-                                          }
-                                          onClick={() =>
-                                            handleSingleBillAction(rsvp.id, () =>
-                                              onNotifyPaymentSentSingle(
-                                                rsvp.id,
-                                                'Submitted'
+                                        <>
+                                          <button
+                                            type="button"
+                                            disabled={
+                                              isBusy || selectedGroup.isUnavailable
+                                            }
+                                            onClick={() => {
+                                              if (isReportingPartial) {
+                                                setPlayerPartialBillId(null);
+                                                setPlayerPartialError(null);
+                                              } else {
+                                                setPlayerPartialBillId(rsvp.id);
+                                                setPlayerPartialInput('');
+                                                setPlayerPartialError(null);
+                                              }
+                                            }}
+                                            className="h-9 sm:h-8 px-2.5 text-xs font-semibold text-amber-800 dark:text-amber-300 bg-amber-50/90 dark:bg-amber-950/45 border border-amber-200 dark:border-amber-800/80 hover:bg-amber-100 dark:hover:bg-amber-950 rounded-xl inline-flex items-center justify-center gap-1 whitespace-nowrap transition-all duration-150 active:scale-[0.97] disabled:opacity-45 cursor-pointer"
+                                          >
+                                            <Coins className="w-3.5 h-3.5 shrink-0" />
+                                            <span>{isReportingPartial ? 'Cancel' : 'Paid Part'}</span>
+                                          </button>
+                                          <button
+                                            type="button"
+                                            disabled={
+                                              isBusy || selectedGroup.isUnavailable
+                                            }
+                                            onClick={() =>
+                                              handleSingleBillAction(rsvp.id, () =>
+                                                onNotifyPaymentSentSingle(
+                                                  rsvp.id,
+                                                  'Submitted'
+                                                )
                                               )
-                                            )
-                                          }
-                                          className="h-9 sm:h-8 px-3 text-xs font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-50 hover:bg-emerald-600 hover:text-white dark:bg-emerald-500/15 dark:hover:bg-emerald-600 dark:hover:text-white border border-emerald-300/90 dark:border-emerald-500/45 hover:border-emerald-600 rounded-xl inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-all duration-150 active:scale-[0.97] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
-                                        >
-                                          <Check className="w-3.5 h-3.5 shrink-0" />
-                                          <span>
-                                            {isThisRowSubmitting
-                                              ? 'Submitting…'
-                                              : 'Paid This'}
-                                          </span>
-                                        </button>
+                                            }
+                                            className="h-9 sm:h-8 px-3 text-xs font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-50 hover:bg-emerald-600 hover:text-white dark:bg-emerald-500/15 dark:hover:bg-emerald-600 dark:hover:text-white border border-emerald-300/90 dark:border-emerald-500/45 hover:border-emerald-600 rounded-xl inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-all duration-150 active:scale-[0.97] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                                          >
+                                            <Check className="w-3.5 h-3.5 shrink-0" />
+                                            <span>
+                                              {isThisRowSubmitting
+                                                ? 'Submitting…'
+                                                : 'Paid Full'}
+                                            </span>
+                                          </button>
+                                        </>
                                       )
                                     )}
                                   </div>
                                 )}
                               </div>
+
+                              {isReportingPartial &&
+                                !canManageClub &&
+                                onNotifyPaymentSentSingle && (
+                                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-end gap-2">
+                                    <StyledInput
+                                      id={`player-partial-${rsvp.id}`}
+                                      label="Amount You Paid"
+                                      type="number"
+                                      inputMode="decimal"
+                                      step="0.01"
+                                      min="0.01"
+                                      max={rsvp.feeShare}
+                                      prefixText={symbol}
+                                      containerClassName="flex-1"
+                                      className={`font-mono tabular-nums text-xs h-9 ${
+                                        symbol.length > 2
+                                          ? 'pl-12'
+                                          : symbol.length > 1
+                                          ? 'pl-10'
+                                          : ''
+                                      }`}
+                                      placeholder={
+                                        rsvp.feeShare > 2
+                                          ? Math.max(1, Math.floor(rsvp.feeShare - 2)).toFixed(2)
+                                          : rsvp.feeShare.toFixed(2)
+                                      }
+                                      value={playerPartialInput}
+                                      onChange={(e) => {
+                                        setPlayerPartialInput(e.target.value);
+                                        if (playerPartialError) setPlayerPartialError(null);
+                                      }}
+                                      error={playerPartialError || undefined}
+                                    />
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => {
+                                        const amt = Number(playerPartialInput);
+                                        if (
+                                          !playerPartialInput.trim() ||
+                                          !Number.isFinite(amt) ||
+                                          amt <= 0 ||
+                                          amt > rsvp.feeShare + 0.004
+                                        ) {
+                                          setPlayerPartialError(
+                                            `Enter between 0.01 and ${formatClubCurrency(rsvp.feeShare, selectedGroup.club)}`
+                                          );
+                                          return;
+                                        }
+                                        const method =
+                                          amt >= rsvp.feeShare - 0.004
+                                            ? 'Submitted'
+                                            : formatPartialPaidMethod(
+                                                amt,
+                                                selectedGroup.club
+                                              );
+                                        void handleSingleBillAction(rsvp.id, async () => {
+                                          const ok = await onNotifyPaymentSentSingle(
+                                            rsvp.id,
+                                            method
+                                          );
+                                          if (ok) {
+                                            setPlayerPartialBillId(null);
+                                            setPlayerPartialInput('');
+                                          }
+                                        });
+                                      }}
+                                      className="h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap cursor-pointer disabled:opacity-50"
+                                    >
+                                      {isThisRowSubmitting ? 'Sending…' : 'Notify Owner'}
+                                    </button>
+                                  </div>
+                                )}
                             </motion.div>
                           );
                         })}
@@ -1162,6 +1344,26 @@ export const PaymentRequestBannerAndModal: React.FC<
           </motion.div>
         )}
       </AnimatePresence>
+
+      {onRecordPartialPaymentForRsvp && partialPayTarget && (
+        <PartialPaymentModal
+          rsvp={partialPayTarget.rsvp}
+          club={partialPayTarget.club}
+          sessionTitle={partialPayTarget.sessionTitle}
+          onClose={() => setPartialPayTarget(null)}
+          onConfirm={onRecordPartialPaymentForRsvp}
+        />
+      )}
+
+      {onUpdateRsvpOweAmount && editOweTarget && (
+        <EditOweAmountModal
+          rsvp={editOweTarget.rsvp}
+          club={editOweTarget.club}
+          sessionTitle={editOweTarget.sessionTitle}
+          onClose={() => setEditOweTarget(null)}
+          onConfirm={onUpdateRsvpOweAmount}
+        />
+      )}
     </>
   );
 };

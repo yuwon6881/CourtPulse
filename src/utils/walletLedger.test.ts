@@ -1,11 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  applyWalletToSingleRsvp,
   checkSessionFeeInputs,
   computeSessionSplitDetails,
+  formatPartialPaidMethod,
   getRsvpAdjustment,
+  getRsvpCashPaid,
   isCashOrPendingRsvp,
   isCoveredRsvp,
+  parseReportedPartialAmount,
   settleRsvpAdjustment,
 } from './badmintonLogic.ts';
 import {
@@ -454,8 +458,13 @@ test('friendlyWriteError never shows raw JSON dumps', () => {
   assert.equal(friendlyWriteError(undefined), 'Could not save. Refresh and try again.');
 });
 
-// ---- full refund (session delete) and organiser waiver
-import { computeFullWalletRefund, computeManualWaiver } from './walletLedger.ts';
+// ---- full refund (session delete), organiser waiver, partial payment, and manual owe edit
+import {
+  computeEditOweAmount,
+  computeFullWalletRefund,
+  computeManualWaiver,
+  computePartialOrFullCashPayment,
+} from './walletLedger.ts';
 
 function ledgerRow(overrides: Partial<SessionRsvp>): SessionRsvp {
   return {
@@ -494,4 +503,191 @@ test('waiving a partly credited row gives the credit back and clears the fee', (
   assert.equal(result.rsvp.paidStatus, 'paid');
   assert.equal(result.rsvp.paidMethod, 'Fee Waived');
   assert.equal(result.rsvp.walletCreditApplied, 0);
+});
+
+test('partial payment (RM10 of RM12) leaves RM2 unpaid, then settling finalizes to RM12 paid', () => {
+  const initial = ledgerRow({ grossFeeShare: 12, feeShare: 12, paidStatus: 'unpaid', paidMethod: 'pending' });
+  const part1 = computePartialOrFullCashPayment({
+    serverRsvp: initial,
+    serverWallet: noWallet,
+    amountPaid: 10,
+    paidMethod: 'Partial Paid',
+  });
+  assert.equal(part1.rsvpChanged, true);
+  assert.equal(part1.rsvp.cashPaidAmount, 10);
+  assert.equal(part1.rsvp.feeShare, 2);
+  assert.equal(part1.rsvp.grossFeeShare, 12);
+  assert.equal(part1.rsvp.paidStatus, 'unpaid');
+  assert.equal(getRsvpCashPaid(part1.rsvp), 10);
+  assert.equal(getRsvpAdjustment(part1.rsvp).kind, null);
+
+  // Player claims remaining RM2 as pending, host rejects -> confirmed RM10 must never be lost
+  const claimed: SessionRsvp = {
+    ...part1.rsvp,
+    paidStatus: 'pending_approval',
+    paidMethod: 'Submitted',
+  };
+  assert.equal(getRsvpCashPaid(claimed), 10);
+  const rejected: SessionRsvp = {
+    ...claimed,
+    paidStatus: 'unpaid',
+    paidMethod: 'Rejected',
+  };
+  assert.equal(getRsvpCashPaid(rejected), 10);
+  assert.equal(rejected.feeShare, 2);
+
+  // Paying the remaining RM2 completes settlement with feeShare = total cash collected (12)
+  const finalPay = computePartialOrFullCashPayment({
+    serverRsvp: rejected,
+    serverWallet: noWallet,
+  });
+  assert.equal(finalPay.rsvp.cashPaidAmount, 12);
+  assert.equal(finalPay.rsvp.feeShare, 12);
+  assert.equal(finalPay.rsvp.paidStatus, 'paid');
+  assert.equal(finalPay.rsvp.paidMethod, 'Received');
+  assert.equal(getRsvpAdjustment(finalPay.rsvp).kind, null);
+});
+
+test('partial payment survives reopen, recalculation, refund adjustment, and credit top-up', () => {
+  const partRow = ledgerRow({
+    grossFeeShare: 12,
+    feeShare: 2,
+    cashPaidAmount: 10,
+    paidStatus: 'unpaid',
+    paidMethod: 'Partial Paid',
+  });
+
+  // Reopen never wipes confirmed cash
+  const reopened = applyWalletToSingleRsvp({
+    rsvp: partRow,
+    grossFeeShare: 0,
+    penaltyPercentApplied: 100,
+    wallet: noWallet,
+    finalizeSplit: false,
+  });
+  assert.equal(reopened.updatedRsvp.cashPaidAmount, 10);
+  assert.equal(reopened.updatedRsvp.feeShare, 2);
+
+  // Recalc higher (RM14): cashPaid stays 10, remaining unpaid rises to 4
+  const higher = applyWalletToSingleRsvp({
+    rsvp: partRow,
+    grossFeeShare: 14,
+    penaltyPercentApplied: 100,
+    wallet: noWallet,
+    finalizeSplit: true,
+  });
+  assert.equal(higher.updatedRsvp.paidStatus, 'unpaid');
+  assert.equal(higher.updatedRsvp.cashPaidAmount, 10);
+  assert.equal(higher.updatedRsvp.feeShare, 4);
+
+  // Recalc lower (RM8): paid 10 cash >= 8 -> becomes settled with RM2 refund adjustment
+  const lower = applyWalletToSingleRsvp({
+    rsvp: partRow,
+    grossFeeShare: 8,
+    penaltyPercentApplied: 100,
+    wallet: noWallet,
+    finalizeSplit: true,
+  });
+  assert.equal(lower.updatedRsvp.paidStatus, 'paid');
+  assert.equal(lower.updatedRsvp.cashPaidAmount, 10);
+  assert.equal(lower.updatedRsvp.feeShare, 10);
+  assert.deepEqual(getRsvpAdjustment(lower.updatedRsvp), {
+    kind: 'refund',
+    amount: 2,
+    expectedCash: 8,
+    collected: 10,
+  });
+  const refunded = settleRsvpAdjustment(lower.updatedRsvp);
+  assert.equal(refunded.feeShare, 8);
+  assert.equal(refunded.cashPaidAmount, 8);
+
+  // Wallet top-up RM5 while unpaid remainder is RM2 -> uses ONLY RM2 credit, leaves RM3
+  const toppedUp = applyWalletToSingleRsvp({
+    rsvp: partRow,
+    grossFeeShare: 12,
+    penaltyPercentApplied: 100,
+    wallet: { creditBalance: 5, freeSessionPasses: 0, waiveAllFees: false },
+    finalizeSplit: true,
+  });
+  assert.equal(toppedUp.updatedWallet.creditBalance, 3);
+  assert.equal(toppedUp.updatedRsvp.walletCreditApplied, 2);
+  assert.equal(toppedUp.updatedRsvp.cashPaidAmount, 10);
+  assert.equal(toppedUp.updatedRsvp.feeShare, 10);
+  assert.equal(toppedUp.updatedRsvp.paidStatus, 'paid');
+  assert.equal(getRsvpAdjustment(toppedUp.updatedRsvp).kind, null);
+});
+
+test('editing member owe amount updates balances cleanly across unpaid, partial, and settled bills', () => {
+  // 1. Reduce unpaid bill from RM12 -> RM10
+  const unpaid12 = ledgerRow({ grossFeeShare: 12, feeShare: 12, paidStatus: 'unpaid' });
+  const lowered = computeEditOweAmount({
+    serverRsvp: unpaid12,
+    serverWallet: noWallet,
+    remainingOwed: 10,
+  });
+  assert.equal(lowered.rsvp.grossFeeShare, 10);
+  assert.equal(lowered.rsvp.feeShare, 10);
+  assert.equal(lowered.rsvp.paidStatus, 'unpaid');
+
+  // 2. Forgive RM2 left on a RM10-partial-paid RM12 bill -> settled at RM10
+  const partial = ledgerRow({
+    grossFeeShare: 12,
+    cashPaidAmount: 10,
+    feeShare: 2,
+    paidStatus: 'unpaid',
+    paidMethod: 'Partial Paid',
+  });
+  const forgiven = computeEditOweAmount({
+    serverRsvp: partial,
+    serverWallet: noWallet,
+    remainingOwed: 0,
+  });
+  assert.equal(forgiven.rsvp.grossFeeShare, 10);
+  assert.equal(forgiven.rsvp.cashPaidAmount, 10);
+  assert.equal(forgiven.rsvp.feeShare, 10);
+  assert.equal(forgiven.rsvp.paidStatus, 'paid');
+
+  // 3. Correct accidental full confirmation (RM12 paid -> RM10 paid, RM2 still owed)
+  const accidentalPaid = ledgerRow({
+    grossFeeShare: 12,
+    feeShare: 12,
+    paidStatus: 'paid',
+    paidMethod: 'Received',
+  });
+  const fixed = computeEditOweAmount({
+    serverRsvp: accidentalPaid,
+    serverWallet: noWallet,
+    cashPaidAmount: 10,
+    remainingOwed: 2,
+  });
+  assert.equal(fixed.rsvp.paidStatus, 'unpaid');
+  assert.equal(fixed.rsvp.cashPaidAmount, 10);
+  assert.equal(fixed.rsvp.feeShare, 2);
+  assert.equal(fixed.rsvp.grossFeeShare, 12);
+
+  // 4. Charging a member whose free pass had covered a solo row returns the pass cleanly
+  const passedSolo = ledgerRow({
+    grossFeeShare: 12,
+    feeShare: 0,
+    walletPassApplied: true,
+    paidStatus: 'paid',
+    paidMethod: 'Free Session Pass',
+  });
+  const charged = computeEditOweAmount({
+    serverRsvp: passedSolo,
+    serverWallet: noWallet,
+    remainingOwed: 8,
+  });
+  assert.equal(charged.wallet.freeSessionPasses, 1);
+  assert.equal(charged.rsvp.walletPassApplied, false);
+  assert.equal(charged.rsvp.feeShare, 8);
+  assert.equal(charged.rsvp.paidStatus, 'unpaid');
+});
+
+test('partial paid reporting note formats under 40 chars and parses reported amounts', () => {
+  const note = formatPartialPaidMethod(10, { currency: 'MYR' });
+  assert.ok(note.length <= 40);
+  assert.equal(parseReportedPartialAmount(note), 10);
+  assert.equal(parseReportedPartialAmount('Partial ($12.50)'), 12.5);
+  assert.equal(parseReportedPartialAmount('Submitted'), null);
 });

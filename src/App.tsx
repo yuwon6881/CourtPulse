@@ -178,9 +178,13 @@ import { todayIsoDate } from './utils/equipmentMath';
 import {
   ActionResult,
   applyWalletUpdate,
+  clampMoney,
+  computeEditOweAmount,
   computeFullWalletRefund,
   computeManualWaiver,
+  computePartialOrFullCashPayment,
   computeRsvpWalletPair,
+  EMPTY_WALLET,
   rsvpFromDocData,
   friendlyWriteError,
   rowNeedsLedgerWork,
@@ -622,6 +626,8 @@ function parseRsvpDoc(id: string, raw: Record<string, unknown>): SessionRsvp {
       typeof raw.walletWaiverApplied === 'boolean'
         ? raw.walletWaiverApplied
         : undefined,
+    cashPaidAmount:
+      typeof raw.cashPaidAmount === 'number' ? raw.cashPaidAmount : undefined,
     id,
   };
 }
@@ -5991,6 +5997,162 @@ export default function App() {
     }
   };
 
+  // Confirms full cash receipt on remaining balance for unpaid / pending rows atomically so
+  // any earlier confirmed partial payments are preserved and totaled into cashPaidAmount & feeShare.
+  const acceptCashRsvps = async (
+    targets: SessionRsvp[],
+    paidMethod: string
+  ): Promise<boolean> => {
+    if (targets.length === 0) return true;
+    const targetIds = new Set(targets.map((t) => t.id));
+    const previousRsvps = rawRsvps;
+    setRsvps((prev) =>
+      prev.map((r) => {
+        if (!targetIds.has(r.id)) return r;
+        const key = makeClubWalletKey(r.clubId, r.playerId);
+        const wallet = playerWalletsMap[key] || EMPTY_WALLET;
+        return computePartialOrFullCashPayment({
+          serverRsvp: r,
+          serverWallet: wallet,
+          paidMethod,
+        }).rsvp;
+      })
+    );
+    if (!user) return true;
+    const result = await runRsvpWalletPairs(
+      targets.map((r) => ({
+        rsvpId: r.id,
+        clubId: r.clubId,
+        playerId: r.playerId,
+        compute: (serverRsvp, serverWallet) =>
+          computePartialOrFullCashPayment({
+            serverRsvp,
+            serverWallet,
+            paidMethod,
+          }),
+      })),
+      user.uid,
+      1
+    );
+    if (result.failed.length > 0) {
+      setRsvps(previousRsvps);
+      showError(result.failed[0].message);
+      return false;
+    }
+    return true;
+  };
+
+  // Club owner or site admin: record a partial payment (e.g. RM10 of RM12 owed, leaving RM2 due).
+  const handleRecordPartialPaymentForRsvp = async (
+    rsvpId: string,
+    amountPaid: number,
+    method = 'Partial Paid'
+  ): Promise<ActionResult> => {
+    const target = rsvps.find((r) => r.id === rsvpId);
+    if (!target || !canManageClubById(target.clubId)) {
+      return { ok: false, reason: 'You do not have permission to manage payments for this club.' };
+    }
+    const cleanAmount = clampMoney(amountPaid);
+    if (cleanAmount <= 0) {
+      return { ok: false, reason: 'Enter a payment amount greater than zero.' };
+    }
+    const cleanMethod = clampString(method, 40, 'Partial Paid');
+    const previousRsvps = rawRsvps;
+    setRsvps((prev) =>
+      prev.map((r) => {
+        if (r.id !== rsvpId) return r;
+        const key = makeClubWalletKey(r.clubId, r.playerId);
+        const wallet = playerWalletsMap[key] || EMPTY_WALLET;
+        return computePartialOrFullCashPayment({
+          serverRsvp: r,
+          serverWallet: wallet,
+          amountPaid: cleanAmount,
+          paidMethod: cleanMethod,
+        }).rsvp;
+      })
+    );
+    if (!user) return { ok: true };
+    const result = await runRsvpWalletPairs(
+      [
+        {
+          rsvpId: target.id,
+          clubId: target.clubId,
+          playerId: target.playerId,
+          compute: (serverRsvp, serverWallet) =>
+            computePartialOrFullCashPayment({
+              serverRsvp,
+              serverWallet,
+              amountPaid: cleanAmount,
+              paidMethod: cleanMethod,
+            }),
+        },
+      ],
+      user.uid,
+      1
+    );
+    if (result.failed.length > 0) {
+      setRsvps(previousRsvps);
+      showError(result.failed[0].message);
+      return { ok: false, reason: result.failed[0].message };
+    }
+    return { ok: true };
+  };
+
+  // Club owner or site admin: edit a member's bill owe amount (and optionally confirmed cash paid).
+  const handleUpdateRsvpOweAmount = async (
+    rsvpId: string,
+    updates: {
+      remainingOwed: number;
+      cashPaidAmount?: number;
+      paidMethod?: string;
+    }
+  ): Promise<ActionResult> => {
+    const target = rsvps.find((r) => r.id === rsvpId);
+    if (!target || !canManageClubById(target.clubId)) {
+      return { ok: false, reason: 'You do not have permission to edit balances for this club.' };
+    }
+    const walletKey = makeClubWalletKey(target.clubId, target.playerId);
+    const localWallet = playerWalletsMap[walletKey] || EMPTY_WALLET;
+    const localPair = computeEditOweAmount({
+      serverRsvp: target,
+      serverWallet: localWallet,
+      remainingOwed: updates.remainingOwed,
+      cashPaidAmount: updates.cashPaidAmount,
+      paidMethod: updates.paidMethod ? clampString(updates.paidMethod, 40, '') : undefined,
+    });
+    const prevRowMap = new Map([[target.id, target]]);
+    const { walletBackup } = applyLocalLedger(
+      new Map([[target.id, localPair.rsvp]]),
+      localPair.walletChanged ? { [walletKey]: localPair.wallet } : {}
+    );
+    if (!user) return { ok: true };
+    const result = await runRsvpWalletPairs(
+      [
+        {
+          rsvpId: target.id,
+          clubId: target.clubId,
+          playerId: target.playerId,
+          compute: (serverRsvp, serverWallet) =>
+            computeEditOweAmount({
+              serverRsvp,
+              serverWallet,
+              remainingOwed: updates.remainingOwed,
+              cashPaidAmount: updates.cashPaidAmount,
+              paidMethod: updates.paidMethod ? clampString(updates.paidMethod, 40, '') : undefined,
+            }),
+        },
+      ],
+      user.uid,
+      1
+    );
+    if (result.failed.length > 0) {
+      restoreLocalLedger(prevRowMap, walletBackup);
+      showError(result.failed[0].message);
+      return { ok: false, reason: result.failed[0].message };
+    }
+    return { ok: true };
+  };
+
   // Club owner or site admin: accept a payment ('paid') or waive the fee.
   const handleAcceptOrClearSingleRsvp = async (rsvpId: string, method = 'Approved') => {
     const target = rsvps.find((r) => r.id === rsvpId);
@@ -5999,7 +6161,7 @@ export default function App() {
     if (cleanMethod.startsWith('Fee Waived')) {
       await waiveRsvps([target], cleanMethod);
     } else {
-      await writePaymentStatus([target], 'paid', cleanMethod);
+      await acceptCashRsvps([target], cleanMethod);
     }
   };
 
@@ -6028,7 +6190,7 @@ export default function App() {
     if (cleanMethod.startsWith('Fee Waived')) {
       await waiveRsvps(unpaidForPlayer, cleanMethod);
     } else {
-      await writePaymentStatus(unpaidForPlayer, 'paid', cleanMethod);
+      await acceptCashRsvps(unpaidForPlayer, cleanMethod);
     }
   };
 
@@ -7023,6 +7185,8 @@ export default function App() {
           }
           onAcceptOrClearSingle={handleAcceptOrClearSingleRsvp}
           onRejectSingle={handleRejectPaymentForRsvp}
+          onRecordPartialPaymentForRsvp={handleRecordPartialPaymentForRsvp}
+          onUpdateRsvpOweAmount={handleUpdateRsvpOweAmount}
           autoPromptOpen={paymentModalOpen}
           onCloseAutoPrompt={() => setPaymentModalOpen(false)}
           onOpenPrompt={() => setPaymentModalOpen(true)}
@@ -7342,6 +7506,8 @@ export default function App() {
                     onNotifyPaymentSentForRsvp={handleNotifyPaymentSentForRsvp}
                     onAcceptOrClearSingleRsvp={handleAcceptOrClearSingleRsvp}
                     onRejectPaymentForRsvp={handleRejectPaymentForRsvp}
+                    onRecordPartialPaymentForRsvp={handleRecordPartialPaymentForRsvp}
+                    onUpdateRsvpOweAmount={handleUpdateRsvpOweAmount}
                     onOpenMatchScorerForSession={(sessionId) => {
                       setSelectedSessionId(sessionId);
                       setInitialSessionSubTab('matches');
@@ -7589,6 +7755,8 @@ export default function App() {
                     onAssignClubOwner={handleAssignClubOwner}
                     onAcceptOrClearSingleRsvp={handleAcceptOrClearSingleRsvp}
                     onRejectPaymentForRsvp={handleRejectPaymentForRsvp}
+                    onRecordPartialPaymentForRsvp={handleRecordPartialPaymentForRsvp}
+                    onUpdateRsvpOweAmount={handleUpdateRsvpOweAmount}
                     onAcceptOrClearAllForPlayer={handleAcceptOrClearAllForPlayer}
                     onRejectAllForPlayer={handleRejectAllForPlayer}
                     onOpenPlayerProfile={handleOpenProfileView}

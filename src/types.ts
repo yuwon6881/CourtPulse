@@ -162,6 +162,8 @@ export interface SessionRsvp {
   walletCreditApplied?: number;
   walletPassApplied?: boolean;
   walletWaiverApplied?: boolean;
+  /** Real cash/bank money already confirmed paid toward this session share (e.g. partial payments). */
+  cashPaidAmount?: number;
   paidStatus: PaidStatus;
   paidMethod: string;
   ownerId: string;

@@ -9,6 +9,7 @@ import type {
 } from '../types';
 import {
   formatMatchSideLabel,
+  getRsvpCashPaid,
   getRsvpGuestCount,
   getSessionDateDisplay,
   getSessionEndTimestampMs,
@@ -216,6 +217,10 @@ export function buildSessionSettlementSnippet(
     if (guests > 0) tags.push(`+${guests} ${guests === 1 ? 'guest' : 'guests'}`);
     if (r.status === 'late_out') tags.push('Late Out');
     else if (r.attendanceOutcome === 'no_show') tags.push('No-Show');
+    const cashPaid = r.paidStatus !== 'paid' ? getRsvpCashPaid(r) : 0;
+    if (cashPaid > 0.004) {
+      tags.push(`paid ${formatCurrency(cashPaid)}`);
+    }
     const suffix = tags.length > 0 ? ` (${tags.join(', ')})` : '';
     return `- ${r.playerName}${suffix}: ${formatCurrency(r.feeShare)}`;
   };

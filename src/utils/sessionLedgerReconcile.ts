@@ -23,6 +23,7 @@ import {
 } from 'firebase/firestore';
 import {
   computeSessionSplitDetails,
+  getRsvpCashPaid,
   getRsvpWalletLedger,
   isCashOrPendingRsvp,
 } from './badmintonLogic';
@@ -45,7 +46,7 @@ const CENT = 0.005;
 
 /** A row of an OPEN session must carry no wallet benefit and no share, unless it holds real money. */
 export function rowIsStillBilledWhileOpen(row: SessionRsvp): boolean {
-  if (isCashOrPendingRsvp(row)) return false;
+  if (isCashOrPendingRsvp(row) || getRsvpCashPaid(row) > CENT) return false;
   const ledger = getRsvpWalletLedger(row);
   return (
     ledger.grossFeeShare > CENT ||

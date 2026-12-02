@@ -10,6 +10,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Coins,
   Copy,
   CreditCard,
   Edit3,
@@ -61,10 +62,12 @@ import {
   evaluateTapOutWindow,
   filterAvailableTeammatePlayers,
   formatMatchSideLabel,
+  formatPartialPaidMethod,
   getPlayerClubWallet,
   PASS_GUEST_DUE_METHOD,
   splitPartyShareForPass,
   getRsvpAdjustment,
+  getRsvpCashPaid,
   getRsvpGuestCount,
   getRsvpPartySize,
   getRsvpWalletLedger,
@@ -74,6 +77,7 @@ import {
   isCoveredRsvp,
   isSessionCompletedOrPast,
   parseClubPaymentDetails,
+  parseReportedPartialAmount,
   sortMatchesNewestFirst,
   TapRsvpResult,
   validateBadmintonMatchScores,
@@ -119,6 +123,7 @@ import {
 } from '../utils/sessionQoLHelpers';
 import { CourtSuggestion } from './CourtSuggestion';
 import { AddPlayerModal } from './AddPlayerModal';
+import { EditOweAmountModal, PartialPaymentModal } from './PaymentActionModals';
 import { Button } from './ui/Button';
 import { BadmintonMatchIcon } from './ui/BadmintonIcons';
 import { ScorePickerInput } from './ui/ScorePickerInput';
@@ -227,6 +232,15 @@ interface TapRsvpPortalProps {
     method?: string
   ) => Promise<void>;
   onRejectPaymentForRsvp?: (rsvpId: string) => Promise<void>;
+  onRecordPartialPaymentForRsvp?: (
+    rsvpId: string,
+    amountPaid: number,
+    method?: string
+  ) => Promise<ActionResult>;
+  onUpdateRsvpOweAmount?: (
+    rsvpId: string,
+    updates: { remainingOwed: number; cashPaidAmount?: number; paidMethod?: string }
+  ) => Promise<ActionResult>;
   onOpenMatchScorerForSession?: (sessionId: string) => void;
   onBackToSessions?: () => void;
   matches?: BadmintonMatch[];
@@ -290,6 +304,8 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
   onNotifyPaymentSentForRsvp,
   onAcceptOrClearSingleRsvp,
   onRejectPaymentForRsvp,
+  onRecordPartialPaymentForRsvp,
+  onUpdateRsvpOweAmount,
   onOpenMatchScorerForSession,
   onBackToSessions,
   matches = [],
@@ -390,6 +406,15 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
     string | null
   >(null);
   const [isSubmittingPayment, setIsSubmittingPayment] = useState(false);
+  const [playerPayMode, setPlayerPayMode] = useState<'full' | 'partial'>('full');
+  const [playerPartialInput, setPlayerPartialInput] = useState('');
+  const [playerPartialError, setPlayerPartialError] = useState<string | null>(
+    null
+  );
+  const [partialPayTarget, setPartialPayTarget] = useState<SessionRsvp | null>(
+    null
+  );
+  const [editOweTarget, setEditOweTarget] = useState<SessionRsvp | null>(null);
   const [rosterSearch, setRosterSearch] = useState('');
   const [rosterPaymentFilter, setRosterPaymentFilter] = useState<
     'all' | 'pending_approval' | 'unpaid' | 'paid'
@@ -925,12 +950,6 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
       )
     : 0;
 
-  // "Collected" = real cash/PayNow only. For a paid row feeShare is the cash actually collected
-  // (wallet credit is tracked separately in walletCreditApplied), so fully covered rows
-  // (pass / waiver / full credit / owner) have feeShare 0 or an owner method and never count here.
-  const isCashPaidRow = (r: SessionRsvp) =>
-    r.paidStatus === 'paid' && r.feeShare > 0 && !isCoveredRsvp(r);
-
   const adjustmentRows = isCompleted
     ? sessionRsvps
         .map((r) => ({ rsvp: r, adjustment: getRsvpAdjustment(r) }))
@@ -949,11 +968,12 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
       .toFixed(2)
   );
 
+  // "Collected" includes settled cash/PayNow payments AND any confirmed partial cash already
+  // recorded on still-open bills. Covered rows (pass/waiver/full credit/owner) count in benefits.
   const sessionCollectedTotal = isCompleted
     ? Number(
         chargeableRsvps
-          .filter(isCashPaidRow)
-          .reduce((sum, r) => sum + r.feeShare, 0)
+          .reduce((sum, r) => sum + getRsvpCashPaid(r), 0)
           .toFixed(2)
       )
     : 0;
@@ -1122,6 +1142,9 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
     setPayingTargetRsvpId(rsvpId);
     setShowPaymentInfoModal(true);
     setPaymentSubmittedBanner(null);
+    setPlayerPayMode('full');
+    setPlayerPartialInput('');
+    setPlayerPartialError(null);
   };
 
   const handleCopyField = async (key: string, val: string) => {
@@ -1172,12 +1195,36 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
   const handleConfirmUserPaymentSent = async () => {
     if (!targetRsvpForPayment || !onNotifyPaymentSentForRsvp || isSubmittingPayment)
       return;
+    let method = 'Submitted';
+    let submittedAmount = targetRsvpForPayment.feeShare;
+    if (playerPayMode === 'partial') {
+      const parsed = Number(playerPartialInput);
+      if (
+        !playerPartialInput.trim() ||
+        !Number.isFinite(parsed) ||
+        parsed <= 0 ||
+        parsed > targetRsvpForPayment.feeShare + 0.004
+      ) {
+        setPlayerPartialError(
+          `Enter an amount between 0.01 and ${money(targetRsvpForPayment.feeShare)}.`
+        );
+        return;
+      }
+      submittedAmount = Number(parsed.toFixed(2));
+      method =
+        submittedAmount >= targetRsvpForPayment.feeShare - 0.004
+          ? 'Submitted'
+          : formatPartialPaidMethod(submittedAmount, activeClub);
+    }
+    setPlayerPartialError(null);
     setIsSubmittingPayment(true);
     try {
-      if (!(await onNotifyPaymentSentForRsvp(targetRsvpForPayment.id, 'Submitted')))
+      if (!(await onNotifyPaymentSentForRsvp(targetRsvpForPayment.id, method)))
         return;
       setPaymentSubmittedBanner(
-        `Submitted ${money(targetRsvpForPayment.feeShare)} for this session. Waiting for Admin / Club Owner confirmation.`
+        playerPayMode === 'partial' && submittedAmount < targetRsvpForPayment.feeShare - 0.004
+          ? `Reported partial payment of ${money(submittedAmount)} (toward ${money(targetRsvpForPayment.feeShare)} due). Waiting for host confirmation.`
+          : `Submitted ${money(targetRsvpForPayment.feeShare)} for this session. Waiting for Admin / Club Owner confirmation.`
       );
     } finally {
       setIsSubmittingPayment(false);
@@ -1902,6 +1949,9 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                     </span>
                   </div>
                   <p className="text-xs text-slate-700 dark:text-slate-300">
+                    {getRsvpCashPaid(currentRsvp) > 0
+                      ? `Confirmed ${money(getRsvpCashPaid(currentRsvp))} paid · ${money(currentRsvp.feeShare)} remaining due. `
+                      : ''}
                     {myLedger.walletCreditApplied > 0
                       ? `Original share ${money(myLedger.grossFeeShare)} minus ${money(myLedger.walletCreditApplied)} club credit. `
                       : ''}
@@ -2979,6 +3029,12 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                   (isOwnerExcluded || isCoveredRsvp(rsvp));
                 // A share recalculated after the player already paid (extra due / refund)
                 const adjustment = isCompleted ? getRsvpAdjustment(rsvp) : null;
+                const cashPaid =
+                  isCompleted && !isOwnerExcluded ? getRsvpCashPaid(rsvp) : 0;
+                const reportedPartial =
+                  effectivePaidStatus === 'pending_approval'
+                    ? parseReportedPartialAmount(rsvp.paidMethod)
+                    : null;
 
                 // Normal users see their own payment status and share, or preview shares;
                 // Admins / Club Owners see everyone's payment status and controls.
@@ -3203,7 +3259,18 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                           effectivePaidStatus !== 'paid' && (
                             <>
                               {effectivePaidStatus === 'pending_approval' ? (
-                                <div className="inline-flex items-center gap-1.5 shrink-0">
+                                <div className="inline-flex flex-wrap items-center gap-1.5 shrink-0">
+                                  {onRecordPartialPaymentForRsvp && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setPartialPayTarget(rsvp)}
+                                      className="h-8 px-2.5 text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-1 transition-all duration-150 active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer select-none shadow-2xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-950 border border-amber-200 dark:border-amber-800/80"
+                                      title="Record a partial payment received"
+                                    >
+                                      <Coins className="w-3.5 h-3.5 shrink-0" />
+                                      <span>Partial</span>
+                                    </button>
+                                  )}
                                   <button
                                     type="button"
                                     onClick={() =>
@@ -3227,7 +3294,18 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                                   </button>
                                 </div>
                               ) : (
-                                <div className="inline-flex items-center gap-1.5 shrink-0">
+                                <div className="inline-flex flex-wrap items-center gap-1.5 shrink-0">
+                                  {onRecordPartialPaymentForRsvp && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setPartialPayTarget(rsvp)}
+                                      className="h-8 px-2.5 text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-1 transition-all duration-150 active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer select-none shadow-2xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-950 border border-amber-200 dark:border-amber-800/80"
+                                      title="Record a partial payment received"
+                                    >
+                                      <Coins className="w-3.5 h-3.5 shrink-0" />
+                                      <span>Partial</span>
+                                    </button>
+                                  )}
                                   <button
                                     type="button"
                                     onClick={() =>
@@ -3253,6 +3331,22 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                                 </div>
                               )}
                             </>
+                          )}
+
+                        {/* Host/Admin: Edit Owe Amount on finalized member bills */}
+                        {isCompleted &&
+                          canManageClub &&
+                          onUpdateRsvpOweAmount &&
+                          !isClubOwnerRow && (
+                            <button
+                              type="button"
+                              onClick={() => setEditOweTarget(rsvp)}
+                              className="h-8 px-2.5 text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-1 transition-all duration-150 active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer select-none shadow-2xs text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                              title="Edit amount owed or cash paid"
+                            >
+                              <Edit3 className="w-3.5 h-3.5 shrink-0" />
+                              <span>Edit Owe</span>
+                            </button>
                           )}
 
                         {/* Normal User: Pay Share for This Session */}
@@ -3348,10 +3442,16 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                           <>
                             <span className="text-blue-700 dark:text-blue-400 font-semibold inline-flex items-center gap-1.5 whitespace-nowrap">
                               <Clock className="w-3.5 h-3.5 shrink-0" />
-                              <span>Pending</span>
+                              <span>
+                                {reportedPartial !== null
+                                  ? `Pending (${money(reportedPartial)})`
+                                  : 'Pending'}
+                              </span>
                             </span>
                             <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-full">
-                              Awaiting verification
+                              {cashPaid > 0
+                                ? `Paid ${money(cashPaid)} · awaiting balance`
+                                : 'Awaiting verification'}
                             </span>
                             {adjustment?.kind && (
                               <span
@@ -3374,14 +3474,21 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                               <span>Not Received</span>
                             </span>
                             <span className="text-[11px] text-red-500 dark:text-red-400 truncate max-w-full">
-                              Please verify transfer
+                              {cashPaid > 0
+                                ? `Paid ${money(cashPaid)} · verify balance`
+                                : 'Please verify transfer'}
                             </span>
                           </>
                         ) : (
                           <>
                             <span className="text-amber-700 dark:text-amber-400 font-semibold whitespace-nowrap">
-                              Unpaid
+                              {cashPaid > 0 ? 'Part Paid' : 'Unpaid'}
                             </span>
+                            {cashPaid > 0 && (
+                              <span className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium font-mono tabular-nums truncate max-w-full">
+                                Paid {money(cashPaid)} · {money(shownShare)} left
+                              </span>
+                            )}
                             {rsvp.paidMethod === PASS_GUEST_DUE_METHOD && (
                               <span className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium truncate max-w-full">
                                 Pass covers player; guest owes
@@ -4668,39 +4775,99 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
               )}
 
               {activePlayer && targetRsvpForPayment && (
-                <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-                  <div className="space-y-1">
-                    <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white block">
-                      Paying Session Share ({money(targetRsvpForPayment.feeShare)})
-                    </span>
-                    <p className="text-xs text-slate-600 dark:text-slate-400">
-                      Once you have transferred the amount via Phone or Bank
-                      Account, submit below so the Admin/Owner can confirm
-                      receipt.
-                    </p>
-                    {paymentSubmittedBanner && (
-                      <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 pt-1">
-                        {paymentSubmittedBanner}
-                      </p>
+                <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div className="space-y-0.5">
+                      <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white block">
+                        Paying Session Share ({money(targetRsvpForPayment.feeShare)})
+                      </span>
+                      {getRsvpCashPaid(targetRsvpForPayment) > 0 && (
+                        <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 block">
+                          Already confirmed {money(getRsvpCashPaid(targetRsvpForPayment))} paid · {money(targetRsvpForPayment.feeShare)} remaining
+                        </span>
+                      )}
+                    </div>
+                    {!paymentSubmittedBanner && (
+                      <SegmentedControl
+                        size="sm"
+                        options={[
+                          { value: 'full', label: `Full (${money(targetRsvpForPayment.feeShare)})` },
+                          { value: 'partial', label: 'Partial Amount' },
+                        ]}
+                        value={playerPayMode}
+                        onChange={(val) => {
+                          setPlayerPayMode(val);
+                          setPlayerPartialError(null);
+                        }}
+                      />
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-end gap-2.5 shrink-0 w-full sm:w-auto">
-                    <button
-                      type="button"
-                      disabled={isSubmittingPayment || Boolean(paymentSubmittedBanner)}
-                      onClick={handleConfirmUserPaymentSent}
-                      className="w-full sm:w-auto min-h-[42px] sm:min-h-0 sm:h-10 px-4 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 disabled:cursor-not-allowed rounded-xl inline-flex items-center justify-center gap-1.5 text-center transition-colors cursor-pointer shadow-xs"
-                    >
-                      <CheckCircle2 className="w-4 h-4 shrink-0" />
-                      <span>
-                        {isSubmittingPayment
-                          ? 'Submitting…'
-                          : paymentSubmittedBanner
-                          ? 'Payment Submitted ✓'
-                          : `I Have Paid (${money(targetRsvpForPayment.feeShare)})`}
-                      </span>
-                    </button>
+                  {playerPayMode === 'partial' && !paymentSubmittedBanner && (
+                    <StyledInput
+                      id="tap-portal-partial-amount"
+                      label="Amount Transferred"
+                      type="number"
+                      inputMode="decimal"
+                      step="0.01"
+                      min="0.01"
+                      max={targetRsvpForPayment.feeShare}
+                      prefixText={currencySymbol}
+                      className={`font-mono tabular-nums font-semibold ${
+                        currencySymbol.length > 2
+                          ? 'pl-12'
+                          : currencySymbol.length > 1
+                          ? 'pl-10'
+                          : ''
+                      }`}
+                      placeholder={
+                        targetRsvpForPayment.feeShare > 2
+                          ? Math.max(1, Math.floor(targetRsvpForPayment.feeShare - 2)).toFixed(2)
+                          : targetRsvpForPayment.feeShare.toFixed(2)
+                      }
+                      value={playerPartialInput}
+                      onChange={(e) => {
+                        setPlayerPartialInput(e.target.value);
+                        if (playerPartialError) setPlayerPartialError(null);
+                      }}
+                      error={playerPartialError || undefined}
+                      helperText={`Let the organizer know how much of ${money(targetRsvpForPayment.feeShare)} you transferred.`}
+                    />
+                  )}
+
+                  <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                    <div className="space-y-1">
+                      <p className="text-xs text-slate-600 dark:text-slate-400">
+                        Once you have transferred the amount via Phone or Bank
+                        Account, submit below so the Admin/Owner can confirm
+                        receipt.
+                      </p>
+                      {paymentSubmittedBanner && (
+                        <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 pt-1">
+                          {paymentSubmittedBanner}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-end gap-2.5 shrink-0 w-full sm:w-auto">
+                      <button
+                        type="button"
+                        disabled={isSubmittingPayment || Boolean(paymentSubmittedBanner)}
+                        onClick={handleConfirmUserPaymentSent}
+                        className="w-full sm:w-auto min-h-[42px] sm:min-h-0 sm:h-10 px-4 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 disabled:cursor-not-allowed rounded-xl inline-flex items-center justify-center gap-1.5 text-center transition-colors cursor-pointer shadow-xs"
+                      >
+                        <CheckCircle2 className="w-4 h-4 shrink-0" />
+                        <span>
+                          {isSubmittingPayment
+                            ? 'Submitting…'
+                            : paymentSubmittedBanner
+                            ? 'Payment Submitted ✓'
+                            : playerPayMode === 'partial'
+                            ? 'Report Partial Payment'
+                            : `I Have Paid (${money(targetRsvpForPayment.feeShare)})`}
+                        </span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}
@@ -5527,6 +5694,26 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
           sessionRsvps={sessionRsvps}
           rankedPlayers={rankedPlayers}
           onAddPlayer={handleDirectAddPlayer}
+        />
+      )}
+
+      {onRecordPartialPaymentForRsvp && (
+        <PartialPaymentModal
+          rsvp={partialPayTarget}
+          club={activeClub}
+          sessionTitle={session.title}
+          onClose={() => setPartialPayTarget(null)}
+          onConfirm={onRecordPartialPaymentForRsvp}
+        />
+      )}
+
+      {onUpdateRsvpOweAmount && (
+        <EditOweAmountModal
+          rsvp={editOweTarget}
+          club={activeClub}
+          sessionTitle={session.title}
+          onClose={() => setEditOweTarget(null)}
+          onConfirm={onUpdateRsvpOweAmount}
         />
       )}
     </div>

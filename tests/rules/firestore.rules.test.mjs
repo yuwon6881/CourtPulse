@@ -395,7 +395,7 @@ const goingDoc = (pid, uid, over = {}) => rsvp(pid, { ownerId: uid, createdAt: S
 const fullAppRsvp = (pid, uid, over = {}) => ({
   clubId: 'c1', sessionId: 's1', playerId: pid, playerName: 'Test Player', guestCount: 1, guestNames: 'A Friend',
   status: 'going', attendanceOutcome: 'present', penaltyPercentApplied: 0, feeShare: 0, grossFeeShare: 0,
-  walletCreditApplied: 0, walletPassApplied: false, walletWaiverApplied: false, paidStatus: 'unpaid',
+  walletCreditApplied: 0, walletPassApplied: false, walletWaiverApplied: false, cashPaidAmount: 0, paidStatus: 'unpaid',
   paidMethod: 'pending', ownerId: uid, createdAt: ST(), updatedAt: ST(), ...over,
 });
 await t('REGRESSION (found by browser E2E): a player joining with the app\'s FULL payload is accepted', async () => {
@@ -412,6 +412,7 @@ await t('REGRESSION: site admin adds a member RSVP with the full payload', async
 });
 await t('REGRESSION: a player cannot join with a non-zero ledger field or an outsider player id', async () => {
   await no(ctx('u_a').doc('rsvps/rsvp_s1_p_a').set(fullAppRsvp('p_a', 'u_a', { walletCreditApplied: 5 })));
+  await no(ctx('u_a').doc('rsvps/rsvp_s1_p_a').set(fullAppRsvp('p_a', 'u_a', { cashPaidAmount: 10 })));
   await no(ctx('u_a').doc('rsvps/rsvp_s1_p_b').set(fullAppRsvp('p_b', 'u_a')));
 });
 
@@ -876,6 +877,21 @@ await t('match: recording a match is blocked when club disables match history & 
   await no(recordMatchInc(ctx('u_owner'), 'm_off', matchDoc(), [['p_owner', true], ['p_a', true], ['p_b', false]]));
   await env.withSecurityRulesDisabled(async (c) => c.firestore().doc('clubs/c1').update({ enableMatchHistoryAndStandings: true }));
   await ok(recordMatchInc(ctx('u_owner'), 'm_on', matchDoc(), [['p_owner', true], ['p_a', true], ['p_b', false]]));
+});
+
+await t('partial paid & owe edit: club owner can record cashPaidAmount & edit feeShare; player cannot spoof cashPaidAmount', async () => {
+  await seedRsvp('p_a', { ownerId: 'u_a', feeShare: 12, grossFeeShare: 12, paidStatus: 'unpaid', paidMethod: 'pending' });
+  await no(ctx('u_a').doc('rsvps/rsvp_s1_p_a').update({ cashPaidAmount: 10, feeShare: 2, updatedAt: ST() }));
+  await ok(ctx('u_owner').doc('rsvps/rsvp_s1_p_a').update({
+    grossFeeShare: 12, cashPaidAmount: 10, feeShare: 2, paidStatus: 'unpaid', paidMethod: 'Partial Paid', updatedAt: ST(),
+  }));
+  await ok(ctx('u_a').doc('rsvps/rsvp_s1_p_a').update({
+    paidStatus: 'pending_approval', paidMethod: 'Partial (RM2.00)', updatedAt: ST(),
+  }));
+  await no(ctx('u_a').doc('rsvps/rsvp_s1_p_a').update({ cashPaidAmount: 12, updatedAt: ST() }));
+  await ok(ctx('u_owner').doc('rsvps/rsvp_s1_p_a').update({
+    grossFeeShare: 15, cashPaidAmount: 10, feeShare: 5, paidStatus: 'unpaid', paidMethod: 'Adjusted', updatedAt: ST(),
+  }));
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);

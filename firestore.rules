@@ -154,7 +154,7 @@ service cloud.firestore {
         'clubId', 'sessionId', 'playerId', 'playerName', 'guestCount', 'guestNames', 'status',
         'attendanceOutcome', 'penaltyPercentApplied', 'feeShare',
         'grossFeeShare', 'walletCreditApplied', 'walletPassApplied', 'walletWaiverApplied',
-        'paidStatus', 'paidMethod', 'ownerId', 'createdAt', 'updatedAt'
+        'cashPaidAmount', 'paidStatus', 'paidMethod', 'ownerId', 'createdAt', 'updatedAt'
       ]) &&
       isValidId(data.clubId) &&
       isValidId(data.sessionId) &&
@@ -172,6 +172,7 @@ service cloud.firestore {
       (!('walletCreditApplied' in data) || (data.walletCreditApplied is number && data.walletCreditApplied >= 0 && data.walletCreditApplied <= 100000)) &&
       (!('walletPassApplied' in data) || data.walletPassApplied is bool) &&
       (!('walletWaiverApplied' in data) || data.walletWaiverApplied is bool) &&
+      (!('cashPaidAmount' in data) || (data.cashPaidAmount is number && data.cashPaidAmount >= 0 && data.cashPaidAmount <= 100000)) &&
       data.paidStatus is string && data.paidStatus.size() >= 1 && data.paidStatus.size() <= 20 &&
       (data.paidStatus == 'unpaid' || data.paidStatus == 'pending_approval' || data.paidStatus == 'paid') &&
       data.paidMethod is string && data.paidMethod.size() >= 1 && data.paidMethod.size() <= 40 &&
@@ -673,6 +674,7 @@ service cloud.firestore {
         incoming().get('walletCreditApplied', 0) == 0 &&
         incoming().get('walletPassApplied', false) == false &&
         incoming().get('walletWaiverApplied', false) == false &&
+        incoming().get('cashPaidAmount', 0) == 0 &&
         get(sessionPath(incoming().sessionId)).data.clubId == incoming().clubId &&
         get(sessionPath(incoming().sessionId)).data.bookingStatus in ['pending', 'booked'] &&
         get(sessionPath(incoming().sessionId)).data.feeSplitFinalized == false &&
@@ -741,6 +743,7 @@ service cloud.firestore {
           resource == null ||
           canManageClub(existing().clubId) ||
           (isPlayerSelf(existing().playerId) && existing().feeShare == 0 && existing().paidStatus == 'unpaid' &&
+            existing().get('cashPaidAmount', 0) == 0 &&
             existing().status != 'late_out' &&
             get(sessionPath(existing().sessionId)).data.bookingStatus in ['pending', 'booked'] &&
             get(sessionPath(existing().sessionId)).data.feeSplitFinalized == false &&

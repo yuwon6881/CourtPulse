@@ -3319,9 +3319,16 @@ export function getRsvpWalletLedger(rsvp: SessionRsvp): {
 export function isWalletOrOwnerSettledRsvp(
   rsvp: Pick<
     SessionRsvp,
-    'paidStatus' | 'paidMethod' | 'walletPassApplied' | 'walletWaiverApplied'
+    'paidStatus' | 'paidMethod' | 'cashPaidAmount' | 'walletPassApplied' | 'walletWaiverApplied'
   >
 ): boolean {
+  const method = rsvp.paidMethod || '';
+  if (method === 'Club Owner' || method === 'Owner Excluded') return true;
+  // Rows with confirmed partial cash recorded represent real money on the ledger even if a waiver
+  // or pass is applied later, so recalculation/reopen never drops the refund owed.
+  if (typeof rsvp.cashPaidAmount === 'number' && rsvp.cashPaidAmount > 0.004) {
+    return false;
+  }
   // Ledger flags (with the legacy paidMethod fallback inside getRsvpWalletLedger) say whether
   // a pass or the VIP waiver covered this row. A manual "Fee Waived" is NOT one of them.
   const ledger = getRsvpWalletLedger(rsvp as SessionRsvp);
@@ -3331,12 +3338,10 @@ export function isWalletOrOwnerSettledRsvp(
     // cash collected) the row carries real money and is not "settled by the wallet".
     const paidOrPending = rsvp.paidStatus === 'paid' || rsvp.paidStatus === 'pending_approval';
     const feeShare = Number((rsvp as Partial<SessionRsvp>).feeShare) || 0;
-    if (!(paidOrPending && feeShare > 0 && !/^Credit \(/.test(rsvp.paidMethod || ''))) {
+    if (!(paidOrPending && feeShare > 0 && !/^Credit \(/.test(method))) {
       return true;
     }
   }
-  const method = rsvp.paidMethod || '';
-  if (method === 'Club Owner' || method === 'Owner Excluded') return true;
   // "Credit ($12.50)" = fully covered by credit; "Credit -$12.50" is a still-unpaid partial.
   return rsvp.paidStatus === 'paid' && /^Credit \(/.test(method);
 }
@@ -3348,9 +3353,11 @@ export function isWalletOrOwnerSettledRsvp(
 export function isManualWaiverRsvp(
   rsvp: Pick<
     SessionRsvp,
-    'paidStatus' | 'paidMethod' | 'walletPassApplied' | 'walletWaiverApplied'
+    'paidStatus' | 'paidMethod' | 'cashPaidAmount' | 'walletPassApplied' | 'walletWaiverApplied'
   >
 ): boolean {
+  const cashPaid = Number((rsvp as Partial<SessionRsvp>).cashPaidAmount) || 0;
+  if (cashPaid > 0.004 || rsvp.walletWaiverApplied || rsvp.walletPassApplied) return false;
   return (
     rsvp.paidStatus === 'paid' &&
     (rsvp.paidMethod || '').startsWith('Fee Waived') &&
@@ -3362,7 +3369,7 @@ export function isManualWaiverRsvp(
 export function isCoveredRsvp(
   rsvp: Pick<
     SessionRsvp,
-    'paidStatus' | 'paidMethod' | 'walletPassApplied' | 'walletWaiverApplied'
+    'paidStatus' | 'paidMethod' | 'cashPaidAmount' | 'walletPassApplied' | 'walletWaiverApplied'
   >
 ): boolean {
   return isWalletOrOwnerSettledRsvp(rsvp) || isManualWaiverRsvp(rsvp);
@@ -3376,7 +3383,7 @@ export function isCoveredRsvp(
 export function isCashOrPendingRsvp(
   rsvp: Pick<
     SessionRsvp,
-    'paidStatus' | 'paidMethod' | 'walletPassApplied' | 'walletWaiverApplied'
+    'paidStatus' | 'paidMethod' | 'cashPaidAmount' | 'walletPassApplied' | 'walletWaiverApplied'
   >
 ): boolean {
   return (
@@ -3386,12 +3393,85 @@ export function isCashOrPendingRsvp(
 }
 
 /**
+ * Confirmed real cash/transfer already collected for this RSVP, including confirmed partial
+ * payments while the remaining balance is still 'unpaid' or awaiting verification.
+ */
+export function getRsvpCashPaid(
+  rsvp: Pick<
+    SessionRsvp,
+    | 'paidStatus'
+    | 'paidMethod'
+    | 'feeShare'
+    | 'cashPaidAmount'
+    | 'walletPassApplied'
+    | 'walletWaiverApplied'
+  >
+): number {
+  if (typeof rsvp.cashPaidAmount === 'number' && Number.isFinite(rsvp.cashPaidAmount)) {
+    const method = rsvp.paidMethod || '';
+    if (method === 'Club Owner' || method === 'Owner Excluded') return 0;
+    return Math.max(0, Number(rsvp.cashPaidAmount.toFixed(2)));
+  }
+  if (rsvp.paidStatus === 'paid' && !isCoveredRsvp(rsvp)) {
+    return Math.max(0, Number((Number(rsvp.feeShare) || 0).toFixed(2)));
+  }
+  return 0;
+}
+
+/**
+ * Total real cash either confirmed collected or reported paid ('pending_approval') on an RSVP.
+ * Used when comparing expected payable cash after recalculations.
+ */
+export function getRsvpTotalCashSubmittedOrPaid(
+  rsvp: Pick<
+    SessionRsvp,
+    | 'paidStatus'
+    | 'paidMethod'
+    | 'feeShare'
+    | 'cashPaidAmount'
+    | 'walletPassApplied'
+    | 'walletWaiverApplied'
+  >
+): number {
+  const confirmed = getRsvpCashPaid(rsvp);
+  if (rsvp.paidStatus === 'paid') {
+    return Math.max(
+      confirmed,
+      isCoveredRsvp(rsvp) ? 0 : Math.max(0, Number((Number(rsvp.feeShare) || 0).toFixed(2)))
+    );
+  }
+  if (rsvp.paidStatus === 'pending_approval' && !isCoveredRsvp(rsvp)) {
+    return Number((confirmed + Math.max(0, Number((Number(rsvp.feeShare) || 0).toFixed(2)))).toFixed(2));
+  }
+  return confirmed;
+}
+
+/** Formats a player's partial payment submission note while respecting the 40-char rules cap. */
+export function formatPartialPaidMethod(
+  amount: number,
+  club?: Pick<Club, 'currency'> | string | null
+): string {
+  const clean = Math.max(0, Number((Number(amount) || 0).toFixed(2)));
+  const withClub = club !== undefined ? `Partial (${formatClubCurrency(clean, club)})` : '';
+  if (withClub && withClub.length <= 40) return withClub;
+  return `Partial (${clean.toFixed(2)})`.slice(0, 40);
+}
+
+/** Extracts the numeric amount from a player-reported "Partial (...)" paidMethod string, if present. */
+export function parseReportedPartialAmount(paidMethod?: string | null): number | null {
+  if (!paidMethod) return null;
+  const match = /^Partial\s*\((?:[^0-9]*?)(\d+(?:\.\d{1,2})?)\)/i.exec(paidMethod.trim());
+  if (!match) return null;
+  const parsed = Number(match[1]);
+  return Number.isFinite(parsed) && parsed > 0 ? Number(parsed.toFixed(2)) : null;
+}
+
+/**
  * Money still owed / to be refunded on a row that was paid (or reported paid) before its
- * share was recalculated. Invariant for such rows: `feeShare` is the cash actually
- * collected, `grossFeeShare` is the latest computed share and `walletCreditApplied` the
- * credit that already covered part of it. So the cash expected now is
- * `max(0, gross - credit)` and the difference to `feeShare` is the adjustment.
- * No new stored field is needed (the rules do not know one).
+ * share was recalculated. Invariant for such rows: `feeShare` (or `cashPaidAmount`) is the
+ * cash actually collected, `grossFeeShare` is the latest computed share and
+ * `walletCreditApplied` the credit that already covered part of it. So the cash expected now
+ * is `max(0, gross - credit)` and the difference to `collected` is the adjustment.
  */
 export function getRsvpAdjustment(rsvp: SessionRsvp): {
   kind: 'due' | 'refund' | null;
@@ -3399,13 +3479,15 @@ export function getRsvpAdjustment(rsvp: SessionRsvp): {
   expectedCash: number;
   collected: number;
 } {
-  const collected = Math.max(0, Number((Number(rsvp.feeShare) || 0).toFixed(2)));
+  const collected = getRsvpTotalCashSubmittedOrPaid(rsvp);
   if (!isCashOrPendingRsvp(rsvp)) {
     return { kind: null, amount: 0, expectedCash: collected, collected };
   }
   const ledger = getRsvpWalletLedger(rsvp);
-  // With a pass only the guests' share is payable in cash.
-  const payableShare = ledger.walletPassApplied
+  // With a VIP waiver payable cash is 0; with a pass only the guests' share is payable in cash.
+  const payableShare = ledger.walletWaiverApplied
+    ? 0
+    : ledger.walletPassApplied
     ? splitPartyShareForPass(ledger.grossFeeShare, getRsvpGuestCount(rsvp)).guestShare
     : ledger.grossFeeShare;
   const expectedCash = Math.max(
@@ -3422,7 +3504,18 @@ export function getRsvpAdjustment(rsvp: SessionRsvp): {
 export function settleRsvpAdjustment(rsvp: SessionRsvp): SessionRsvp {
   const adj = getRsvpAdjustment(rsvp);
   if (!adj.kind) return rsvp;
-  return { ...rsvp, feeShare: adj.expectedCash };
+  if (rsvp.paidStatus === 'paid') {
+    return {
+      ...rsvp,
+      feeShare: adj.expectedCash,
+      ...(typeof rsvp.cashPaidAmount === 'number' ? { cashPaidAmount: adj.expectedCash } : {}),
+    };
+  }
+  const confirmed = getRsvpCashPaid(rsvp);
+  return {
+    ...rsvp,
+    feeShare: Math.max(0, Number((adj.expectedCash - confirmed).toFixed(2))),
+  };
 }
 
 /**
@@ -3495,7 +3588,9 @@ export function applyWalletToSingleRsvp(params: {
     // Credit already consumed stays consumed, but never more than the new share;
     // any excess goes back to the wallet so nothing is lost or invented.
     // A pass that covered the player's seat stays consumed; only the guests' share is cash.
-    const payableShare = prevLedger.walletPassApplied
+    const payableShare = prevLedger.walletWaiverApplied
+      ? 0
+      : prevLedger.walletPassApplied
       ? splitPartyShareForPass(gross, getRsvpGuestCount(rsvp)).guestShare
       : gross;
     const keptCredit = Math.min(prevLedger.walletCreditApplied, payableShare);
@@ -3507,13 +3602,102 @@ export function applyWalletToSingleRsvp(params: {
         penaltyPercentApplied,
         walletCreditApplied: Number(keptCredit.toFixed(2)),
         walletPassApplied: prevLedger.walletPassApplied,
-        walletWaiverApplied: false,
-        // feeShare (cash collected), paidStatus and paidMethod are deliberately preserved
+        walletWaiverApplied: prevLedger.walletWaiverApplied,
+        // feeShare (cash collected), cashPaidAmount, paidStatus and paidMethod are deliberately preserved
       },
       updatedWallet: {
         ...baseWallet,
         creditBalance: Number((baseWallet.creditBalance + returnedCredit).toFixed(2)),
       },
+    };
+  }
+
+  // Confirmed partial cash paid while the remainder is still 'unpaid': never wipe real cash,
+  // and apply wallet perks or recalculations only against what remains payable after cash paid.
+  const confirmedPartialCash = !isOwnerRow ? getRsvpCashPaid(rsvp) : 0;
+  if (!isOwnerRow && rsvp.paidStatus === 'unpaid' && confirmedPartialCash > 0.004) {
+    const baseWallet: PlayerBenefitWallet = {
+      creditBalance: Math.max(0, Number((wallet.creditBalance || 0).toFixed(2))),
+      freeSessionPasses: Math.max(0, Math.floor(wallet.freeSessionPasses || 0)),
+      waiveAllFees: Boolean(wallet.waiveAllFees),
+    };
+    if (!finalizeSplit) {
+      return { updatedRsvp: rsvp, updatedWallet: baseWallet };
+    }
+    const nextWallet: PlayerBenefitWallet = {
+      creditBalance: Math.max(
+        0,
+        Number(((wallet.creditBalance || 0) + prevLedger.walletCreditApplied).toFixed(2))
+      ),
+      freeSessionPasses: Math.max(
+        0,
+        Math.floor(wallet.freeSessionPasses || 0) + (prevLedger.walletPassApplied ? 1 : 0)
+      ),
+      waiveAllFees: Boolean(wallet.waiveAllFees),
+    };
+    let passUsed = false;
+    let payable = gross;
+    let appliedCredit = 0;
+    if (nextWallet.waiveAllFees) {
+      payable = 0;
+    } else if (nextWallet.freeSessionPasses > 0 && gross > 0) {
+      nextWallet.freeSessionPasses = Math.max(0, nextWallet.freeSessionPasses - 1);
+      passUsed = true;
+      payable = splitPartyShareForPass(gross, getRsvpGuestCount(rsvp)).guestShare;
+    }
+    const neededAfterCash = Number((payable - confirmedPartialCash).toFixed(2));
+    if (!nextWallet.waiveAllFees && neededAfterCash > 0.004 && nextWallet.creditBalance > 0) {
+      appliedCredit = Math.min(nextWallet.creditBalance, neededAfterCash);
+      appliedCredit = Number(appliedCredit.toFixed(2));
+      nextWallet.creditBalance = Number((nextWallet.creditBalance - appliedCredit).toFixed(2));
+    }
+    const remainingDue = Number((neededAfterCash - appliedCredit).toFixed(2));
+    const preservedMethod =
+      rsvp.paidMethod && rsvp.paidMethod !== 'pending' && rsvp.paidMethod !== 'Rejected'
+        ? rsvp.paidMethod
+        : '';
+    if (remainingDue > 0.004) {
+      return {
+        updatedRsvp: {
+          ...rsvp,
+          grossFeeShare: gross,
+          feeShare: remainingDue,
+          cashPaidAmount: confirmedPartialCash,
+          penaltyPercentApplied,
+          walletCreditApplied: appliedCredit,
+          walletPassApplied: passUsed,
+          walletWaiverApplied: false,
+          paidStatus: 'unpaid',
+          paidMethod:
+            appliedCredit > 0
+              ? `Credit -$${appliedCredit.toFixed(2)}`
+              : passUsed
+              ? PASS_GUEST_DUE_METHOD
+              : preservedMethod || 'Partial Paid',
+        },
+        updatedWallet: nextWallet,
+      };
+    }
+    // Partial cash + wallet perks (or lower recalculated share) now meets or exceeds payable:
+    // settle row cleanly, keeping confirmedPartialCash so getRsvpAdjustment catches any overpayment.
+    return {
+      updatedRsvp: {
+        ...rsvp,
+        grossFeeShare: gross,
+        feeShare: confirmedPartialCash,
+        cashPaidAmount: confirmedPartialCash,
+        penaltyPercentApplied,
+        walletCreditApplied: appliedCredit,
+        walletPassApplied: passUsed,
+        walletWaiverApplied: Boolean(nextWallet.waiveAllFees),
+        paidStatus: 'paid',
+        paidMethod: nextWallet.waiveAllFees
+          ? 'Fee Waived (VIP)'
+          : passUsed
+          ? 'Free Session Pass'
+          : preservedMethod || 'Received',
+      },
+      updatedWallet: nextWallet,
     };
   }
 
@@ -3897,6 +4081,7 @@ export function settlePlayerExistingUnpaidRsvpsWithWallet(params: {
     workingWallet = updatedWallet;
     if (
       updatedRsvp.feeShare !== r.feeShare ||
+      updatedRsvp.cashPaidAmount !== r.cashPaidAmount ||
       updatedRsvp.paidStatus !== r.paidStatus ||
       updatedRsvp.paidMethod !== r.paidMethod ||
       updatedRsvp.grossFeeShare !== r.grossFeeShare ||

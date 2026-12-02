@@ -2,11 +2,13 @@ import { Club, Player, PlayerBenefitWallet, Session, SessionRsvp } from '../type
 import {
   formatClubCurrency,
   getRsvpAdjustment,
+  getRsvpCashPaid,
   getRsvpGuestCount,
   getRsvpPartySize,
   hasPlayerJoinedClub,
   isSessionCompletedOrPast,
   makeClubWalletKey,
+  parseReportedPartialAmount,
 } from './badmintonLogic';
 import { resolveClubTimeZone, toEpochMs } from './clubTime';
 
@@ -65,6 +67,7 @@ export interface RsvpSnapshotEntry {
   paidStatus: SessionRsvp['paidStatus'];
   paidMethod: string;
   feeShare: number;
+  cashPaidAmount?: number;
   playerName: string;
   playerId: string;
   sessionId: string;
@@ -449,6 +452,7 @@ export function evaluateClubAndSessionNotifications(
         paidStatus: r.paidStatus,
         paidMethod: r.paidMethod,
         feeShare: r.feeShare,
+        cashPaidAmount: getRsvpCashPaid(r),
         playerName: r.playerName,
         playerId: r.playerId,
         sessionId: r.sessionId,
@@ -491,12 +495,23 @@ export function evaluateClubAndSessionNotifications(
       const formattedAmt = club
         ? formatClubCurrency(r.feeShare, club)
         : `$${r.feeShare.toFixed(2)}`;
+      const reportedPartial = parseReportedPartialAmount(r.paidMethod);
+      const partialLabel =
+        reportedPartial !== null && reportedPartial < r.feeShare - 0.004
+          ? club
+            ? formatClubCurrency(reportedPartial, club)
+            : `$${reportedPartial.toFixed(2)}`
+          : null;
       pendingToQueue.push({
         occurredAtMs: toEpochMs(r.updatedAt) ?? undefined,
-        dedupKey: `owner_pending_paid:${r.sessionId}:${r.playerId}:${r.feeShare.toFixed(2)}`,
+        dedupKey: `owner_pending_paid:${r.sessionId}:${r.playerId}:${r.feeShare.toFixed(2)}:${r.paidMethod || ''}`,
         category: 'owner_player_paid',
-        title: `${r.playerName} Pressed Paid (${formattedAmt})`,
-        body: `${r.playerName} marked ${formattedAmt} as paid (${r.paidMethod || 'Reported Paid'}) for "${sessionTitle}" (${clubName}). Tap to verify receipt.`,
+        title: partialLabel
+          ? `${r.playerName} Reported Partial Paid (${partialLabel})`
+          : `${r.playerName} Pressed Paid (${formattedAmt})`,
+        body: partialLabel
+          ? `${r.playerName} reported a partial payment of ${partialLabel} toward ${formattedAmt} owed for "${sessionTitle}" (${clubName}). Tap to record receipt.`
+          : `${r.playerName} marked ${formattedAmt} as paid (${r.paidMethod || 'Reported Paid'}) for "${sessionTitle}" (${clubName}). Tap to verify receipt.`,
         playerName: r.playerName,
         clubId: r.clubId,
         sessionId: r.sessionId,
@@ -699,6 +714,41 @@ export function evaluateClubAndSessionNotifications(
           sessionId: session.id,
           openPaymentOnClick: true,
         });
+      } else {
+        const nowCashPaid = getRsvpCashPaid(myRsvp);
+        const prevCashPaid = prevMine.cashPaidAmount ?? 0;
+        if (
+          myRsvp.paidStatus === 'unpaid' &&
+          nowCashPaid > prevCashPaid + 0.004
+        ) {
+          pendingToQueue.push({
+            occurredAtMs: toEpochMs(myRsvp.updatedAt) ?? undefined,
+            dedupKey: `member_payment:${myRsvp.id}:partial:${nowCashPaid.toFixed(2)}:${myRsvp.feeShare.toFixed(2)}`,
+            category: 'member_payment_update',
+            title: `Partial Payment Confirmed · ${session.title}`,
+            body: `${club.name}: ${formatClubCurrency(nowCashPaid, club)} confirmed paid for ${session.title} (${session.sessionDate}). Remaining due: ${formatClubCurrency(myRsvp.feeShare, club)}.`,
+            clubId: club.id,
+            sessionId: session.id,
+            openPaymentOnClick: myRsvp.feeShare > 0,
+          });
+        } else if (
+          wasFinalized &&
+          myRsvp.paidStatus === 'unpaid' &&
+          prevMine.paidStatus === 'unpaid' &&
+          Math.abs(nowCashPaid - prevCashPaid) <= 0.004 &&
+          Math.abs(myRsvp.feeShare - prevMine.feeShare) > 0.004
+        ) {
+          pendingToQueue.push({
+            occurredAtMs: toEpochMs(myRsvp.updatedAt) ?? undefined,
+            dedupKey: `member_payment:${myRsvp.id}:edited:${myRsvp.feeShare.toFixed(2)}:${stamp}`,
+            category: 'member_payment_update',
+            title: `Balance Updated · ${session.title}`,
+            body: `${club.name}: your remaining share for ${session.title} (${session.sessionDate}) is now ${formatClubCurrency(myRsvp.feeShare, club)}.`,
+            clubId: club.id,
+            sessionId: session.id,
+            openPaymentOnClick: myRsvp.feeShare > 0,
+          });
+        }
       }
     }
 

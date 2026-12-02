@@ -426,6 +426,10 @@
           "type": "boolean",
           "description": "True when the player's club VIP waiver covered this RSVP"
         },
+        "cashPaidAmount": {
+          "type": "number",
+          "description": "Cumulative confirmed cash/transfer paid toward this RSVP (supports partial payments)"
+        },
         "paidStatus": {
           "type": "string",
           "description": "Settlement status (only Club Owner can mark paid)",

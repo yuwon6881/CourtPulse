@@ -29,6 +29,7 @@ import {
   getPlayerJoinedClubIds,
   getPlayerSideInMatch,
   evaluateJoinWindow,
+  getRsvpCashPaid,
   getRsvpGuestCount,
   getRsvpWalletLedger,
   getSessionGoingHeadcount,
@@ -624,8 +625,10 @@ export const PlayerProfileAndHistoryView: React.FC<
         getRsvpGuestCount(rsvp) === 0;
 
       const ledger = getRsvpWalletLedger(rsvp);
+      const confirmedCash = isOwnerExcluded ? 0 : getRsvpCashPaid(rsvp);
       const hadChargeableShare =
         rsvp.feeShare > 0 ||
+        confirmedCash > 0 ||
         ledger.grossFeeShare > 0 ||
         ledger.walletCreditApplied > 0 ||
         ledger.walletPassApplied ||
@@ -638,15 +641,17 @@ export const PlayerProfileAndHistoryView: React.FC<
           if (isOwnerExcluded || isCoveredRsvp(rsvp)) {
             waivedOrPassSessionsCount += 1;
           } else {
-            totalPaidAmount += rsvp.feeShare;
+            totalPaidAmount += confirmedCash;
             if (ledger.walletCreditApplied > 0 && rsvp.feeShare === 0) {
               waivedOrPassSessionsCount += 1;
             }
           }
         } else if (rsvp.paidStatus === 'pending_approval') {
+          if (confirmedCash > 0) totalPaidAmount += confirmedCash;
           pendingCount += 1;
           totalPendingAmount += rsvp.feeShare;
         } else {
+          if (confirmedCash > 0) totalPaidAmount += confirmedCash;
           unpaidCount += 1;
           totalUnpaidAmount += rsvp.feeShare;
         }
@@ -859,8 +864,10 @@ export const PlayerProfileAndHistoryView: React.FC<
           getRsvpGuestCount(rsvp) === 0;
 
         const ledger = getRsvpWalletLedger(rsvp);
+        const confirmedCash = isOwnerExcluded ? 0 : getRsvpCashPaid(rsvp);
         const hadChargeableShare =
           rsvp.feeShare > 0 ||
+          confirmedCash > 0 ||
           ledger.grossFeeShare > 0 ||
           ledger.walletCreditApplied > 0 ||
           ledger.walletPassApplied ||
@@ -872,15 +879,17 @@ export const PlayerProfileAndHistoryView: React.FC<
             if (isOwnerExcluded || isCoveredRsvp(rsvp)) {
               waivedOrPassSessionsCount += 1;
             } else {
-              totalPaidAmount += rsvp.feeShare;
+              totalPaidAmount += confirmedCash;
               if (ledger.walletCreditApplied > 0 && rsvp.feeShare === 0) {
                 waivedOrPassSessionsCount += 1;
               }
             }
           } else if (rsvp.paidStatus === 'pending_approval') {
+            if (confirmedCash > 0) totalPaidAmount += confirmedCash;
             pendingCount += 1;
             totalPendingAmount += rsvp.feeShare;
           } else {
+            if (confirmedCash > 0) totalPaidAmount += confirmedCash;
             unpaidCount += 1;
             totalUnpaidAmount += rsvp.feeShare;
           }
@@ -1709,7 +1718,11 @@ export const PlayerProfileAndHistoryView: React.FC<
                                 {rsvp.paidStatus === 'paid'
                                   ? rsvp.paidMethod || 'Paid'
                                   : rsvp.paidStatus === 'pending_approval'
-                                  ? 'Pending Approval'
+                                  ? getRsvpCashPaid(rsvp) > 0
+                                    ? `Pending (${moneyForClub(session.clubId, getRsvpCashPaid(rsvp))} paid)`
+                                    : 'Pending Approval'
+                                  : getRsvpCashPaid(rsvp) > 0
+                                  ? `Part Paid (${moneyForClub(session.clubId, getRsvpCashPaid(rsvp))} paid)`
                                   : 'Unpaid'}
                               </span>
                             </>

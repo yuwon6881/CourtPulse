@@ -14,11 +14,13 @@ import assert from 'node:assert/strict';
 import type { AttendanceOutcome, Club, PlayerBenefitWallet, RsvpStatus, Session, SessionRsvp } from '../types.ts';
 import {
   applyWalletsToFinalizedSessionRsvps, computeSessionSplitDetails, getRsvpAdjustment,
-  getRsvpGuestCount, isCashOrPendingRsvp, isManualWaiverRsvp, makeClubWalletKey, restoreSessionRsvpsAndWalletsForReopen,
-  settlePlayerExistingUnpaidRsvpsWithWallet, settleRsvpAdjustment, splitPartyShareForPass,
+  getRsvpCashPaid, getRsvpGuestCount, isCashOrPendingRsvp, isManualWaiverRsvp, makeClubWalletKey,
+  restoreSessionRsvpsAndWalletsForReopen, settlePlayerExistingUnpaidRsvpsWithWallet,
+  settleRsvpAdjustment, splitPartyShareForPass,
 } from './badmintonLogic.ts';
 import {
-  applyWalletUpdate, computeFullWalletRefund, computeManualWaiver, walletsEqual, WalletUpdate,
+  applyWalletUpdate, computeFullWalletRefund, computeManualWaiver, computePartialOrFullCashPayment,
+  walletsEqual, WalletUpdate,
 } from './walletLedger.ts';
 
 function mulberry32(seed: number): () => number {
@@ -43,7 +45,7 @@ export type InvariantId = 'I1' | 'I2' | 'I3' | 'I4' | 'I5' | 'I6' | 'I7' | 'I8' 
 export interface Action {
   type:
     | 'join' | 'leave' | 'late_leave' | 'guest_change' | 'mark_no_show' | 'attendance_edit'
-    | 'finalize' | 'recalculate' | 'cash_paid' | 'pending_approval' | 'host_received'
+    | 'finalize' | 'recalculate' | 'partial_pay' | 'cash_paid' | 'pending_approval' | 'host_received'
     | 'reject' | 'waive' | 'reopen' | 'wallet_topup' | 'delete_session' | 'settle_adjustment';
   sessionIdx?: number;
   playerIdx?: number;
@@ -174,7 +176,7 @@ function generateInitialState(rng: () => number): ModelState {
 function generateActionList(rng: () => number, count: number): Action[] {
   const types: Action['type'][] = [
     'join', 'leave', 'late_leave', 'guest_change', 'mark_no_show', 'attendance_edit',
-    'finalize', 'recalculate', 'cash_paid', 'pending_approval', 'host_received',
+    'finalize', 'recalculate', 'partial_pay', 'cash_paid', 'pending_approval', 'host_received',
     'reject', 'waive', 'reopen', 'wallet_topup', 'delete_session', 'settle_adjustment',
   ];
   return Array.from({ length: count }, () => {
@@ -200,21 +202,31 @@ function generateActionList(rng: () => number, count: number): Action[] {
 }
 
 interface PreActionSnapshot {
-  cashOrPendingRows?: Map<string, { paidStatus: string; paidMethod: string; feeShare: number }>;
+  cashOrPendingRows?: Map<string, { paidStatus: string; paidMethod: string; feeShare: number; cashPaid: number }>;
+  partialCashRows?: Map<string, number>;
 }
 
 function executeAction(state: ModelState, action: Action): PreActionSnapshot {
   const snapshot: PreActionSnapshot = {};
   if (['recalculate', 'attendance_edit', 'reopen', 'wallet_topup'].includes(action.type)) {
-    const map = new Map<string, { paidStatus: string; paidMethod: string; feeShare: number }>();
+    const map = new Map<string, { paidStatus: string; paidMethod: string; feeShare: number; cashPaid: number }>();
+    const partialMap = new Map<string, number>();
     for (const sess of state.sessions) {
       for (const r of sess.rsvps) {
         if (isCashOrPendingRsvp(r)) {
-          map.set(r.id, { paidStatus: r.paidStatus, paidMethod: r.paidMethod, feeShare: r.feeShare });
+          map.set(r.id, {
+            paidStatus: r.paidStatus,
+            paidMethod: r.paidMethod,
+            feeShare: r.feeShare,
+            cashPaid: getRsvpCashPaid(r),
+          });
+        } else if (r.paidStatus === 'unpaid' && getRsvpCashPaid(r) > 0.004) {
+          partialMap.set(r.id, getRsvpCashPaid(r));
         }
       }
     }
     snapshot.cashOrPendingRows = map;
+    snapshot.partialCashRows = partialMap;
   }
 
   if (state.sessions.length === 0) return snapshot;
@@ -314,10 +326,33 @@ function executeAction(state: ModelState, action: Action): PreActionSnapshot {
       if (session.feeSplitFinalized) recomputeSplits();
       break;
 
+    case 'partial_pay':
+      if (session.feeSplitFinalized && rsvp && rsvp.paidStatus !== 'paid' && rsvp.feeShare >= 0.02) {
+        const key = makeClubWalletKey(state.club.id, player.id);
+        const w = state.walletsMap[key] || { creditBalance: 0, freeSessionPasses: 0, waiveAllFees: false };
+        const partAmt = Math.max(0.01, Number((rsvp.feeShare / 2).toFixed(2)));
+        const res = computePartialOrFullCashPayment({
+          serverRsvp: rsvp,
+          serverWallet: w,
+          amountPaid: partAmt,
+          paidMethod: 'Partial Paid',
+        });
+        const idx = session.rsvps.findIndex((x) => x.id === rsvp.id);
+        session.rsvps[idx] = res.rsvp;
+      }
+      break;
+
     case 'cash_paid':
       if (session.feeSplitFinalized && rsvp && rsvp.paidStatus !== 'paid' && rsvp.feeShare > 0) {
-        rsvp.paidStatus = 'paid';
-        rsvp.paidMethod = 'Cash';
+        const key = makeClubWalletKey(state.club.id, player.id);
+        const w = state.walletsMap[key] || { creditBalance: 0, freeSessionPasses: 0, waiveAllFees: false };
+        const res = computePartialOrFullCashPayment({
+          serverRsvp: rsvp,
+          serverWallet: w,
+          paidMethod: 'Cash',
+        });
+        const idx = session.rsvps.findIndex((x) => x.id === rsvp.id);
+        session.rsvps[idx] = res.rsvp;
       }
       break;
 
@@ -330,8 +365,15 @@ function executeAction(state: ModelState, action: Action): PreActionSnapshot {
 
     case 'host_received':
       if (rsvp && rsvp.paidStatus === 'pending_approval') {
-        rsvp.paidStatus = 'paid';
-        rsvp.paidMethod = 'Received';
+        const key = makeClubWalletKey(state.club.id, player.id);
+        const w = state.walletsMap[key] || { creditBalance: 0, freeSessionPasses: 0, waiveAllFees: false };
+        const res = computePartialOrFullCashPayment({
+          serverRsvp: rsvp,
+          serverWallet: w,
+          paidMethod: 'Received',
+        });
+        const idx = session.rsvps.findIndex((x) => x.id === rsvp.id);
+        session.rsvps[idx] = res.rsvp;
       }
       break;
 
@@ -525,6 +567,21 @@ function checkInvariant(
           }
         }
       }
+      if (preSnapshot?.partialCashRows) {
+        for (const s of state.sessions) {
+          for (const r of s.rsvps) {
+            const prevCash = preSnapshot.partialCashRows.get(r.id);
+            if (prevCash !== undefined && getRsvpCashPaid(r) < prevCash - 1e-4) {
+              return {
+                ok: false,
+                observed: `cashPaid=${getRsvpCashPaid(r)}`,
+                expected: `cashPaid >= ${prevCash}`,
+                reason: `Partial cash wiped on row ${r.id} after ${lastAction?.type}`,
+              };
+            }
+          }
+        }
+      }
       return { ok: true };
     }
 
@@ -542,7 +599,8 @@ function checkInvariant(
             const a = session.rsvps[i];
             const b = second.updatedSessionRsvps[i];
             if (a.feeShare !== b.feeShare || a.grossFeeShare !== b.grossFeeShare || a.walletCreditApplied !== b.walletCreditApplied ||
-                a.walletPassApplied !== b.walletPassApplied || a.paidStatus !== b.paidStatus || a.paidMethod !== b.paidMethod) {
+                a.walletPassApplied !== b.walletPassApplied || a.cashPaidAmount !== b.cashPaidAmount ||
+                a.paidStatus !== b.paidStatus || a.paidMethod !== b.paidMethod) {
               return { ok: false, observed: JSON.stringify(b), expected: JSON.stringify(a), reason: `Idempotency failure on ${a.id}` };
             }
           }
@@ -591,7 +649,7 @@ function checkInvariant(
       for (const s of state.sessions) {
         if (!s.feeSplitFinalized) continue;
         for (const r of s.rsvps) {
-          if (r.walletWaiverApplied && r.feeShare > 1e-4) {
+          if (r.walletWaiverApplied && !isCashOrPendingRsvp(r) && r.feeShare > 1e-4) {
             return { ok: false, observed: `feeShare=${r.feeShare}`, expected: '0', reason: `VIP waiver row ${r.id} owes feeShare > 0` };
           }
           // Cash / pending rows keep the money already collected; a changed share shows as an
@@ -605,7 +663,7 @@ function checkInvariant(
               if (Math.abs(guestShare - perHeadGuestShare) > 0.01) {
                 return { ok: false, observed: `guestShare=${guestShare}`, expected: `${perHeadGuestShare.toFixed(2)} (gross*guests/(guests+1))`, reason: `Guest share of ${r.id} is not an even per-head split` };
               }
-              const owed = Number(((r.walletCreditApplied ?? 0) + r.feeShare).toFixed(2));
+              const owed = Number(((r.walletCreditApplied ?? 0) + (r.cashPaidAmount ?? 0) + r.feeShare).toFixed(2));
               if (Math.abs(owed - guestShare) > 0.02) {
                 return { ok: false, observed: `cash+credit owed=${owed}`, expected: `guestShare=${guestShare}`, reason: `Pass+guests row ${r.id} did not owe exactly guestShare` };
               }

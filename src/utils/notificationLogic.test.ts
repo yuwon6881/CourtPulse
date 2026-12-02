@@ -750,3 +750,90 @@ test('a pass alert is kept in the bell even though it names no session', () => {
   });
   assert.equal(kept.length, 1);
 });
+
+test('partial payment recorded by host and balance edits notify the member once', () => {
+  const finalized = {
+    ...upcomingSession,
+    bookingStatus: 'completed' as const,
+    feeSplitFinalized: true,
+  };
+  let snapshot: ReturnType<typeof evaluateClubAndSessionNotifications>['nextSnapshot'] | null = null;
+  let keys = new Set<string>();
+  const step = (myRow: SessionRsvp) => {
+    const out = evaluateClubAndSessionNotifications({
+      activePlayer: memberPlayer,
+      clubs: [{ ...club, currency: 'MYR' }],
+      sessions: [finalized],
+      rsvps: [myRow],
+      activityEvents: [],
+      prevSnapshot: snapshot,
+      notifiedKeys: keys,
+      canManageClubById: () => false,
+      nowMs: Date.parse('2026-10-22T00:00:00Z'),
+    });
+    snapshot = out.nextSnapshot;
+    out.pendingToQueue.forEach((p) => keys.add(p.dedupKey));
+    return out.pendingToQueue.filter((p) => p.category === 'member_payment_update');
+  };
+
+  step(rsvpAt('going', 1000, { feeShare: 12, grossFeeShare: 12, paidStatus: 'unpaid' }));
+  const partialNotifs = step(
+    rsvpAt('going', 2000, {
+      feeShare: 2,
+      grossFeeShare: 12,
+      cashPaidAmount: 10,
+      paidStatus: 'unpaid',
+      paidMethod: 'Partial Paid',
+    })
+  );
+  assert.equal(partialNotifs.length, 1);
+  assert.match(partialNotifs[0].title, /Partial Payment Confirmed/);
+  assert.match(partialNotifs[0].body, /RM10\.00/);
+  assert.match(partialNotifs[0].body, /RM2\.00/);
+
+  const editedNotifs = step(
+    rsvpAt('going', 3000, {
+      feeShare: 5,
+      grossFeeShare: 15,
+      cashPaidAmount: 10,
+      paidStatus: 'unpaid',
+      paidMethod: 'Partial Paid',
+    })
+  );
+  assert.equal(editedNotifs.length, 1);
+  assert.match(editedNotifs[0].title, /Balance Updated/);
+  assert.match(editedNotifs[0].body, /RM5\.00/);
+});
+
+test('owner gets clear notification when member reports a partial payment amount', () => {
+  const finalized = {
+    ...upcomingSession,
+    bookingStatus: 'completed' as const,
+    feeSplitFinalized: true,
+  };
+  const owner: Player = { ...memberPlayer, id: 'owner_1', name: 'Owner' };
+  const out = evaluateClubAndSessionNotifications({
+    activePlayer: owner,
+    clubs: [{ ...club, currency: 'MYR', clubOwnerPlayerId: 'owner_1' }],
+    sessions: [finalized],
+    rsvps: [
+      rsvpAt('going', 1000, {
+        playerId: 'player_member',
+        playerName: 'Ali',
+        feeShare: 12,
+        grossFeeShare: 12,
+        paidStatus: 'pending_approval',
+        paidMethod: 'Partial (RM10.00)',
+      }),
+    ],
+    activityEvents: [],
+    prevSnapshot: null,
+    notifiedKeys: new Set(),
+    canManageClubById: () => true,
+    nowMs: Date.parse('2026-10-22T00:00:00Z'),
+  });
+  const pendingNotif = out.pendingToQueue.find((p) => p.category === 'owner_player_paid');
+  assert.ok(pendingNotif);
+  assert.match(pendingNotif.title, /Reported Partial Paid \(RM10\.00\)/);
+  assert.match(pendingNotif.body, /RM12\.00/);
+});

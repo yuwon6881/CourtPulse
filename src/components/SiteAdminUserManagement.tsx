@@ -5,6 +5,8 @@ import {
   Check,
   CheckCircle2,
   ChevronRight,
+  Coins,
+  Edit3,
   Loader2,
   Receipt,
   Search,
@@ -33,13 +35,18 @@ import {
   getClubCurrencySymbol,
   getPlayerClubWallet,
   getPlayerJoinedClubIds,
+  getRsvpCashPaid,
+  isCoveredRsvp,
+  parseReportedPartialAmount,
 } from '../utils/badmintonLogic';
+import type { ActionResult } from '../utils/walletLedger';
 import {
   ConfirmModal,
   SegmentedControl,
   StyledInput,
   StyledSelect,
 } from './ui/FormControls';
+import { EditOweAmountModal, PartialPaymentModal } from './PaymentActionModals';
 import { backdropClose } from '../utils/backdropClose';
 
 interface SiteAdminUserManagementProps {
@@ -77,6 +84,19 @@ interface SiteAdminUserManagementProps {
   onRejectAllForPlayer?: (playerId: string, clubId?: string) => Promise<void>;
   onAcceptOrClearSingleRsvp?: (rsvpId: string, method: string) => Promise<void>;
   onRejectPaymentForRsvp?: (rsvpId: string) => Promise<void>;
+  onRecordPartialPaymentForRsvp?: (
+    rsvpId: string,
+    amountPaid: number,
+    method?: string
+  ) => Promise<ActionResult>;
+  onUpdateRsvpOweAmount?: (
+    rsvpId: string,
+    updates: {
+      remainingOwed: number;
+      cashPaidAmount?: number;
+      paidMethod?: string;
+    }
+  ) => Promise<ActionResult>;
   onOpenPlayerProfile?: (playerId: string) => void;
   onOpenSessionLedger?: (sessionId: string) => void;
   onUpdatePlayerWallet?: (
@@ -108,6 +128,7 @@ interface PerClubPlayerStats {
   unpaidCount: number;
   attendedCount: number;
   debts: OutstandingDebtItem[];
+  settledBills: OutstandingDebtItem[];
 }
 
 export const SiteAdminUserManagement: React.FC<
@@ -130,6 +151,8 @@ export const SiteAdminUserManagement: React.FC<
   onRejectAllForPlayer,
   onAcceptOrClearSingleRsvp,
   onRejectPaymentForRsvp,
+  onRecordPartialPaymentForRsvp,
+  onUpdateRsvpOweAmount,
   onOpenPlayerProfile,
   onOpenSessionLedger,
   onUpdatePlayerWallet,
@@ -293,6 +316,15 @@ export const SiteAdminUserManagement: React.FC<
     player: Player;
     club: Club;
   } | null>(null);
+  const [partialPayTarget, setPartialPayTarget] = useState<{
+    rsvp: SessionRsvp;
+    sessionTitle: string;
+  } | null>(null);
+  const [editOweTarget, setEditOweTarget] = useState<{
+    rsvp: SessionRsvp;
+    sessionTitle: string;
+  } | null>(null);
+  const [showAllSettledBills, setShowAllSettledBills] = useState(false);
 
   const showModalFeedback = (message: string) => {
     setModalActionFeedback(message);
@@ -318,7 +350,9 @@ export const SiteAdminUserManagement: React.FC<
       pendingRejectPlayer ||
       pendingRejectSingleRsvp ||
       pendingResetCreditPlayer ||
-      pendingRemoveFromClub
+      pendingRemoveFromClub ||
+      partialPayTarget ||
+      editOweTarget
   );
 
   useEffect(() => {
@@ -384,6 +418,7 @@ export const SiteAdminUserManagement: React.FC<
           unpaidCount: 0,
           attendedCount: 0,
           debts: [],
+          settledBills: [],
         };
         emptyStatsMap.set(r.playerId, pStats);
       }
@@ -392,8 +427,10 @@ export const SiteAdminUserManagement: React.FC<
         pStats.attendedCount += 1;
       }
 
+      const confirmedCash = getRsvpCashPaid(r);
       const hadChargeableShare =
         r.feeShare > 0 ||
+        confirmedCash > 0 ||
         (r.grossFeeShare ?? 0) > 0 ||
         (r.walletCreditApplied ?? 0) > 0 ||
         Boolean(r.walletPassApplied) ||
@@ -404,17 +441,31 @@ export const SiteAdminUserManagement: React.FC<
         clubOwnerPlayerId && r.playerId === clubOwnerPlayerId
       );
 
-      if (r.paidStatus === 'paid' || isOwnerSelf) {
+      if (isOwnerSelf) {
         pStats.received += r.feeShare;
         pStats.paidCount += 1;
         clubReceivedTotal += r.feeShare;
         clubSettledSharesCount += 1;
+      } else if (r.paidStatus === 'paid') {
+        pStats.received += confirmedCash;
+        pStats.paidCount += 1;
+        pStats.settledBills.push({ rsvp: r, session });
+        clubReceivedTotal += confirmedCash;
+        clubSettledSharesCount += 1;
       } else if (r.paidStatus === 'pending_approval') {
+        if (confirmedCash > 0) {
+          pStats.received += confirmedCash;
+          clubReceivedTotal += confirmedCash;
+        }
         pStats.pending += r.feeShare;
         pStats.pendingCount += 1;
         pStats.debts.push({ rsvp: r, session });
         clubPendingTotal += r.feeShare;
       } else if (r.paidStatus === 'unpaid') {
+        if (confirmedCash > 0) {
+          pStats.received += confirmedCash;
+          clubReceivedTotal += confirmedCash;
+        }
         pStats.unpaid += r.feeShare;
         pStats.unpaidCount += 1;
         pStats.debts.push({ rsvp: r, session });
@@ -422,10 +473,15 @@ export const SiteAdminUserManagement: React.FC<
       }
     }
 
-    // Sort each player's debts newest session first
+    // Sort each player's debts and settled bills newest session first
     emptyStatsMap.forEach((stat) => {
       if (stat.debts.length > 1) {
         stat.debts.sort((a, b) =>
+          b.session.sessionDate.localeCompare(a.session.sessionDate)
+        );
+      }
+      if (stat.settledBills.length > 1) {
+        stat.settledBills.sort((a, b) =>
           b.session.sessionDate.localeCompare(a.session.sessionDate)
         );
       }
@@ -467,6 +523,7 @@ export const SiteAdminUserManagement: React.FC<
         unpaidCount: cStats ? cStats.unpaidCount : 0,
         sessionsAttendedCount: cStats ? cStats.attendedCount : 0,
         debts: cStats ? cStats.debts : [],
+        settledBills: cStats ? cStats.settledBills : [],
       };
     });
   }, [managedOwnedClub, membersByClubIdMap, ownedClubLedgerData, walletsMap]);
@@ -705,6 +762,7 @@ export const SiteAdminUserManagement: React.FC<
     setMemberModalTab(inLedgerMode ? 'payments' : 'details');
     setModalActionFeedback(null);
     setBusyPaymentAction(null);
+    setShowAllSettledBills(false);
     setEditName(player.name);
     setEditUserErrors({});
     setWalletTopUpError(undefined);
@@ -2228,6 +2286,7 @@ export const SiteAdminUserManagement: React.FC<
             const currentWaived = currentWallet.waiveAllFees;
 
             const debts = ledgerItem ? ledgerItem.debts : [];
+            const settledBills = ledgerItem ? ledgerItem.settledBills : [];
             const totalReceived = ledgerItem ? ledgerItem.totalReceived : 0;
             const paidSessionsCount = ledgerItem
               ? ledgerItem.paidSessionsCount
@@ -2652,6 +2711,11 @@ export const SiteAdminUserManagement: React.FC<
                                   {debts.map(({ rsvp, session }) => {
                                     const isPending =
                                       rsvp.paidStatus === 'pending_approval';
+                                    const confirmedPartialCash =
+                                      getRsvpCashPaid(rsvp);
+                                    const reportedPartial = isPending
+                                      ? parseReportedPartialAmount(rsvp.paidMethod)
+                                      : null;
                                     const isRowBusy =
                                       busyPaymentAction === rsvp.id ||
                                       busyPaymentAction === 'all';
@@ -2706,8 +2770,30 @@ export const SiteAdminUserManagement: React.FC<
                                                 >
                                                   {isPending
                                                     ? `Pending (${rsvp.paidMethod})`
+                                                    : confirmedPartialCash > 0
+                                                    ? 'Part Paid'
                                                     : 'Unpaid'}
                                                 </span>
+                                                {confirmedPartialCash > 0 && (
+                                                  <>
+                                                    <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
+                                                      ·
+                                                    </span>
+                                                    <span className="font-mono tabular-nums text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                                                      {ledgerMoney(confirmedPartialCash)} paid
+                                                    </span>
+                                                  </>
+                                                )}
+                                                {reportedPartial !== null && (
+                                                  <>
+                                                    <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
+                                                      ·
+                                                    </span>
+                                                    <span className="text-[11px] font-medium text-blue-700 dark:text-blue-300">
+                                                      Reported {ledgerMoney(reportedPartial)}
+                                                    </span>
+                                                  </>
+                                                )}
                                               </div>
                                             </div>
 
@@ -2718,10 +2804,46 @@ export const SiteAdminUserManagement: React.FC<
                                           </div>
 
                                           {/* Right: Desktop Amount + Right-Aligned Action Cluster */}
-                                          <div className="flex items-center justify-end gap-2 sm:gap-3 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 dark:border-slate-800/80">
-                                            <span className="hidden sm:inline-block text-sm font-bold font-mono tabular-nums text-slate-900 dark:text-white text-right min-w-[4.25rem] shrink-0">
+                                          <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 dark:border-slate-800/80">
+                                            <span className="hidden sm:inline-block text-sm font-bold font-mono tabular-nums text-slate-900 dark:text-white text-right min-w-[4.25rem] shrink-0 mr-1">
                                               {ledgerMoney(rsvp.feeShare)}
                                             </span>
+
+                                            {onRecordPartialPaymentForRsvp && (
+                                              <button
+                                                type="button"
+                                                disabled={Boolean(busyPaymentAction)}
+                                                onClick={() =>
+                                                  setPartialPayTarget({
+                                                    rsvp,
+                                                    sessionTitle: session.title,
+                                                  })
+                                                }
+                                                className="h-9 sm:h-8 px-2.5 rounded-xl bg-amber-50/90 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/80 hover:bg-amber-100 dark:hover:bg-amber-950 text-amber-800 dark:text-amber-300 text-xs font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-all duration-150 active:scale-[0.97] disabled:opacity-50"
+                                                title="Record partial payment received"
+                                              >
+                                                <Coins className="w-3.5 h-3.5 shrink-0" />
+                                                <span>Partial</span>
+                                              </button>
+                                            )}
+
+                                            {onUpdateRsvpOweAmount && (
+                                              <button
+                                                type="button"
+                                                disabled={Boolean(busyPaymentAction)}
+                                                onClick={() =>
+                                                  setEditOweTarget({
+                                                    rsvp,
+                                                    sessionTitle: session.title,
+                                                  })
+                                                }
+                                                className="h-9 sm:h-8 px-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-all duration-150 active:scale-[0.97] disabled:opacity-50"
+                                                title="Edit amount owed for this bill"
+                                              >
+                                                <Edit3 className="w-3.5 h-3.5 shrink-0" />
+                                                <span>Edit Owe</span>
+                                              </button>
+                                            )}
 
                                             {isPending && onRejectPaymentForRsvp && (
                                               <button
@@ -2778,6 +2900,95 @@ export const SiteAdminUserManagement: React.FC<
                                     );
                                   })}
                                 </AnimatePresence>
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Settled Bills List (always lets club owner edit/reopen or adjust owe amounts) */}
+                          {settledBills.length > 0 && onUpdateRsvpOweAmount && (
+                            <div className="space-y-2 pt-1">
+                              <div className="flex items-center justify-between gap-2 text-xs">
+                                <span className="font-semibold text-slate-700 dark:text-slate-300">
+                                  Settled Session Bills ({settledBills.length})
+                                </span>
+                                {settledBills.length > 3 && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setShowAllSettledBills((prev) => !prev)
+                                    }
+                                    className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                                  >
+                                    {showAllSettledBills
+                                      ? 'Show fewer'
+                                      : `Show all (${settledBills.length})`}
+                                  </button>
+                                )}
+                              </div>
+                              <div className="divide-y divide-slate-200/75 dark:divide-slate-800/90 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/35 overflow-hidden">
+                                {(showAllSettledBills
+                                  ? settledBills
+                                  : settledBills.slice(0, 3)
+                                ).map(({ rsvp, session }) => {
+                                  const cashCollected = getRsvpCashPaid(rsvp);
+                                  const covered = isCoveredRsvp(rsvp);
+                                  return (
+                                    <div
+                                      key={rsvp.id}
+                                      className="px-3.5 sm:px-4 py-2.5 flex items-center justify-between gap-3 text-xs"
+                                    >
+                                      <div className="min-w-0 flex-1">
+                                        {onOpenSessionLedger ? (
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setEditingPlayerId(null);
+                                              onOpenSessionLedger(session.id);
+                                            }}
+                                            className="font-semibold text-slate-800 dark:text-slate-100 hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline truncate block max-w-full text-left cursor-pointer"
+                                          >
+                                            {session.title}
+                                          </button>
+                                        ) : (
+                                          <span className="font-semibold text-slate-800 dark:text-slate-100 truncate block">
+                                            {session.title}
+                                          </span>
+                                        )}
+                                        <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                                          {session.sessionDate} ·{' '}
+                                          <span className="font-sans">
+                                            {covered
+                                              ? rsvp.paidMethod || 'Covered'
+                                              : `Paid ${ledgerMoney(cashCollected)}`}
+                                          </span>
+                                        </span>
+                                      </div>
+
+                                      <div className="flex items-center gap-2 shrink-0">
+                                        <span className="font-mono tabular-nums font-bold text-emerald-700 dark:text-emerald-400">
+                                          {covered
+                                            ? ledgerMoney(0)
+                                            : ledgerMoney(cashCollected)}
+                                        </span>
+                                        <button
+                                          type="button"
+                                          disabled={Boolean(busyPaymentAction)}
+                                          onClick={() =>
+                                            setEditOweTarget({
+                                              rsvp,
+                                              sessionTitle: session.title,
+                                            })
+                                          }
+                                          className="h-8 sm:h-7 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-50"
+                                          title="Edit settled amount or paid cash"
+                                        >
+                                          <Edit3 className="w-3 h-3 shrink-0" />
+                                          <span>Edit Owe</span>
+                                        </button>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
                               </div>
                             </div>
                           )}
@@ -3467,6 +3678,42 @@ export const SiteAdminUserManagement: React.FC<
             const target = pendingRemoveFromClub;
             setPendingRemoveFromClub(null);
             await onRemoveMemberFromClub(target.player.id, target.club.id);
+          }}
+        />
+      )}
+
+      {managedOwnedClub && onRecordPartialPaymentForRsvp && (
+        <PartialPaymentModal
+          rsvp={partialPayTarget?.rsvp || null}
+          club={managedOwnedClub}
+          sessionTitle={partialPayTarget?.sessionTitle}
+          onClose={() => setPartialPayTarget(null)}
+          onConfirm={async (rsvpId, amountPaid, method) => {
+            const res = await onRecordPartialPaymentForRsvp(rsvpId, amountPaid, method);
+            if (res.ok) {
+              showModalFeedback(
+                `Recorded ${ledgerMoney(amountPaid)} partial payment`
+              );
+            }
+            return res;
+          }}
+        />
+      )}
+
+      {managedOwnedClub && onUpdateRsvpOweAmount && (
+        <EditOweAmountModal
+          rsvp={editOweTarget?.rsvp || null}
+          club={managedOwnedClub}
+          sessionTitle={editOweTarget?.sessionTitle}
+          onClose={() => setEditOweTarget(null)}
+          onConfirm={async (rsvpId, updates) => {
+            const res = await onUpdateRsvpOweAmount(rsvpId, updates);
+            if (res.ok) {
+              showModalFeedback(
+                `Updated bill to ${ledgerMoney(updates.remainingOwed)} owed`
+              );
+            }
+            return res;
           }}
         />
       )}

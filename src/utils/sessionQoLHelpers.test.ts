@@ -261,6 +261,37 @@ describe('buildSessionSettlementSnippet', () => {
     assert.match(snippet, /Pay to: Alex Tan/);
     assert.match(snippet, /https:\/\/courtpulse\.test\/\?i=abc/);
   });
+
+  it('notes confirmed partial payments on remaining unpaid rows', () => {
+    const session = makeSession({ bookingStatus: 'completed', feeSplitFinalized: true });
+    const rsvps: SessionRsvp[] = [
+      makeRsvp({
+        id: 'r-part',
+        playerId: 'p1',
+        playerName: 'Ali',
+        feeShare: 2,
+        grossFeeShare: 12,
+        cashPaidAmount: 10,
+        paidStatus: 'unpaid',
+        paidMethod: 'Partial Paid',
+      }),
+    ];
+    const snippet = buildSessionSettlementSnippet({
+      club: baseClub,
+      session,
+      rsvps,
+      paymentDetails: {
+        recipientName: 'Alex Tan',
+        phoneNumber: '',
+        bankName: '',
+        bankAccountNumber: '',
+        paymentNotes: '',
+      },
+      shareUrl: 'https://courtpulse.test/?i=abc',
+      formatCurrency: (n) => `RM${n.toFixed(2)}`,
+    });
+    assert.match(snippet, /- Ali \(paid RM10\.00\): RM2\.00/);
+  });
 });
 
 describe('computeSessionPlayerRecords, pickRotateNextLineup, buildSessionMatchResultsSnippet', () => {
