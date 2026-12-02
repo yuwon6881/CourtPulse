@@ -1936,7 +1936,7 @@ export const PlayerProfileAndHistoryView: React.FC<
                 <div className="flex flex-col sm:items-end gap-1.5 w-full sm:w-72 shrink-0">
                   <label
                     htmlFor="profile-section-club-dropdown"
-                    className="text-[11px] font-semibold text-slate-600 dark:text-slate-400"
+                    className={`text-[11px] font-semibold text-slate-600 dark:text-slate-400 ${playerJoinedClubs.length <= 1 ? 'max-sm:hidden' : ''}`}
                   >
                     <span className="sm:hidden">Club</span>
                     <span className="hidden sm:inline">
@@ -1944,7 +1944,12 @@ export const PlayerProfileAndHistoryView: React.FC<
                       {playerJoinedClubs.length === 1 ? 'Club' : 'Clubs'} Joined)
                     </span>
                   </label>
-                  <div className="w-full">
+                  {playerJoinedClubs.length <= 1 && (
+                    <p className="sm:hidden text-sm font-semibold text-slate-900 dark:text-white break-words">
+                      {selectedWalletClub.name}
+                    </p>
+                  )}
+                  <div className={`w-full ${playerJoinedClubs.length <= 1 ? 'max-sm:hidden' : ''}`}>
                     <StyledSelect
                       id="profile-section-club-dropdown"
                       aria-label="Select Club for Fees, Wallet & Sessions"
@@ -2094,10 +2099,11 @@ export const PlayerProfileAndHistoryView: React.FC<
             <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 space-y-4 shadow-2xs">
               <div>
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white font-display">
-                  {selectedWalletClub.name} · Upcoming Sessions &amp; Active RSVPs (
-                  {selectedClubUpcomingSessions.length})
+                  <span className="sm:hidden">Upcoming sessions</span>
+                  <span className="hidden sm:inline">{selectedWalletClub.name} · Upcoming Sessions &amp; Active RSVPs</span>
+                  {' ('}{selectedClubUpcomingSessions.length})
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="hidden sm:block text-xs text-slate-500 dark:text-slate-400">
                   {isSelf
                     ? `Manage your upcoming ${selectedWalletClub.name} session attendance directly from your profile. Late withdrawals incur a ${selectedWalletClub.lateCancelFeePercent}% court fee penalty instead of a full ${selectedWalletClub.noShowFeePercent}% no-show charge.`
                     : `Upcoming ${selectedWalletClub.name} session schedule for ${targetRankedPlayer.name}.`}

@@ -1374,7 +1374,7 @@ export const AdminClubAndPolicySettings: React.FC<
                             setMembershipActionError(null);
                             setPendingLeaveClub(rosterModalClub);
                           }}
-                          className="h-9 sm:h-8 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-rose-50 dark:hover:bg-rose-950/50 hover:border-rose-200 dark:hover:border-rose-800 text-rose-700 dark:text-rose-400 disabled:opacity-45 disabled:cursor-not-allowed text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                          className="min-h-11 sm:h-8 sm:min-h-0 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-rose-50 dark:hover:bg-rose-950/50 hover:border-rose-200 dark:hover:border-rose-800 text-rose-700 dark:text-rose-400 disabled:opacity-45 disabled:cursor-not-allowed text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                         >
                           <LogOut className="w-3.5 h-3.5" />
                           <span>
@@ -1387,11 +1387,11 @@ export const AdminClubAndPolicySettings: React.FC<
                     })()}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                <div className="ml-auto sm:ml-0">
                   <button
                     type="button"
                     onClick={() => setRosterModalClubId(null)}
-                    className="w-full sm:w-auto h-10 sm:h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:hover:bg-emerald-500 text-white text-xs font-semibold transition-colors cursor-pointer shadow-xs"
+                    className="h-11 sm:h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:hover:bg-emerald-500 text-white text-xs font-semibold transition-colors cursor-pointer shadow-xs"
                   >
                     Done
                   </button>
