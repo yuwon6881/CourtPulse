@@ -1925,7 +1925,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
               }`}
             >
               <CreditCard className="w-3.5 h-3.5 shrink-0" />
-              <span>Payment Info</span>
+              <span><span className="sm:hidden">Payment</span><span className="hidden sm:inline">Payment Info</span></span>
             </button>
           </div>
         </div>
@@ -3176,7 +3176,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                       compactPreview && !canManageClub ? 'max-sm:hidden' : ''
                     }`}>
                       {/* COLUMN 1: Interactive Action Controls */}
-                      <div className="flex flex-wrap items-center justify-start sm:justify-end gap-1.5 order-2 sm:order-1">
+                      <div className="flex flex-wrap items-center justify-start sm:justify-end gap-1.5 order-2 sm:order-1 max-sm:min-w-0 max-sm:max-w-full">
                         {canManageClub &&
                           !isCompleted &&
                           rsvp.status === 'going' && (
@@ -3292,7 +3292,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                             <>
                               <Button
                                 size="lg"
-                                className="sm:hidden order-last"
+                                className="sm:hidden order-1"
                                 aria-label={`More payment actions for ${rsvp.playerName}`}
                                 aria-expanded={paymentActionsOpen}
                                 onClick={() => setOpenPaymentActionsId(paymentActionsOpen ? null : rsvp.id)}
@@ -3301,12 +3301,12 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                                 <ChevronDown aria-hidden="true" className={`w-3.5 h-3.5 ${paymentActionsOpen ? 'rotate-180' : ''}`} />
                               </Button>
                               {effectivePaidStatus === 'pending_approval' ? (
-                                <div className="inline-flex flex-wrap items-center gap-1.5 shrink-0">
+                                <div className="contents sm:inline-flex sm:flex-wrap sm:items-center sm:gap-1.5 sm:shrink-0">
                                   {onRecordPartialPaymentForRsvp && (
                                     <button
                                       type="button"
                                       onClick={() => setPartialPayTarget(rsvp)}
-                                      className={`h-11 sm:h-8 px-2.5 text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-1 transition-all duration-150 active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer select-none shadow-2xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-950 border border-amber-200 dark:border-amber-800/80 ${secondaryPaymentVisibility}`}
+                                      className={`h-11 sm:h-8 px-2.5 text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-1 transition-all duration-150 active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer select-none shadow-2xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-950 border border-amber-200 dark:border-amber-800/80 max-sm:order-2 ${secondaryPaymentVisibility}`}
                                       title="Record a partial payment received"
                                     >
                                       <Coins className="w-3.5 h-3.5 shrink-0" />
@@ -3329,19 +3329,19 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => setPendingRejectRsvp(rsvp)}
-                                    className={`h-11 sm:h-8 px-3 text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-1.5 transition-all duration-150 active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer select-none shadow-2xs text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/50 hover:text-rose-700 dark:hover:text-rose-300 ${secondaryPaymentVisibility}`}
+                                    className={`h-11 sm:h-8 px-3 text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-1.5 transition-all duration-150 active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer select-none shadow-2xs text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/50 hover:text-rose-700 dark:hover:text-rose-300 max-sm:order-2 ${secondaryPaymentVisibility}`}
                                   >
                                     <X className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
                                     <span>Not Received</span>
                                   </button>
                                 </div>
                               ) : (
-                                <div className="inline-flex flex-wrap items-center gap-1.5 shrink-0">
+                                <div className="contents sm:inline-flex sm:flex-wrap sm:items-center sm:gap-1.5 sm:shrink-0">
                                   {onRecordPartialPaymentForRsvp && (
                                     <button
                                       type="button"
                                       onClick={() => setPartialPayTarget(rsvp)}
-                                      className={`h-11 sm:h-8 px-2.5 text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-1 transition-all duration-150 active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer select-none shadow-2xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-950 border border-amber-200 dark:border-amber-800/80 ${secondaryPaymentVisibility}`}
+                                      className={`h-11 sm:h-8 px-2.5 text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-1 transition-all duration-150 active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer select-none shadow-2xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-950 border border-amber-200 dark:border-amber-800/80 max-sm:order-2 ${secondaryPaymentVisibility}`}
                                       title="Record a partial payment received"
                                     >
                                       <Coins className="w-3.5 h-3.5 shrink-0" />
@@ -3364,7 +3364,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => setPendingWaiveRsvp(rsvp)}
-                                    className={`h-11 sm:h-8 px-3 text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-1.5 transition-all duration-150 active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer select-none shadow-2xs text-emerald-900 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-950 border border-emerald-200 dark:border-emerald-800/80 ${secondaryPaymentVisibility}`}
+                                    className={`h-11 sm:h-8 px-3 text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-1.5 transition-all duration-150 active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer select-none shadow-2xs text-emerald-900 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-950 border border-emerald-200 dark:border-emerald-800/80 max-sm:order-2 ${secondaryPaymentVisibility}`}
                                     title="Waive this session fee completely"
                                   >
                                     <Gift className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
@@ -3383,7 +3383,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                             <button
                               type="button"
                               onClick={() => setEditOweTarget(rsvp)}
-                              className={`h-11 sm:h-8 px-2.5 text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-1 transition-all duration-150 active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer select-none shadow-2xs text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 ${secondaryPaymentVisibility}`}
+                              className={`h-11 sm:h-8 px-2.5 text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-1 transition-all duration-150 active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer select-none shadow-2xs text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 max-sm:order-2 ${secondaryPaymentVisibility}`}
                               title="Edit amount owed or cash paid"
                             >
                               <Edit3 className="w-3.5 h-3.5 shrink-0" />
