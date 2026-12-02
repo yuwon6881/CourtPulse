@@ -873,7 +873,7 @@ export const LeaderboardAndTierView: React.FC<LeaderboardAndTierViewProps> = ({
                     </div>
                   </div>
 
-                  <div className="px-4 sm:px-5 py-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-4 border-t border-slate-100 dark:border-slate-800/90 bg-slate-50/75 dark:bg-slate-950/60 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2 shrink-0">
+                  <div className="px-4 sm:px-5 py-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-4 border-t border-slate-100 dark:border-slate-800/90 bg-slate-50/75 dark:bg-slate-950/60 flex items-center justify-between gap-2 shrink-0">
                     {onOpenProfileView ? (
                       <button
                         type="button"
@@ -882,9 +882,9 @@ export const LeaderboardAndTierView: React.FC<LeaderboardAndTierViewProps> = ({
                           setExpandedPlayerId(null);
                           onOpenProfileView(targetId);
                         }}
-                        className="w-full sm:w-auto h-11 sm:h-9 px-3.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold cursor-pointer"
+                        className="h-11 sm:h-9 px-3.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold cursor-pointer"
                       >
-                        View Full Profile
+                        <span className="sm:hidden">View profile</span><span className="hidden sm:inline">View Full Profile</span>
                       </button>
                     ) : (
                       <div className="hidden sm:block" />
@@ -892,7 +892,7 @@ export const LeaderboardAndTierView: React.FC<LeaderboardAndTierViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setExpandedPlayerId(null)}
-                      className="w-full sm:w-auto h-11 sm:h-9 px-4 rounded-xl bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-900 text-xs font-semibold cursor-pointer"
+                      className="h-11 sm:h-9 px-4 rounded-xl bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-900 text-xs font-semibold cursor-pointer"
                     >
                       Close
                     </button>

@@ -1149,7 +1149,7 @@ export const AdminClubAndPolicySettings: React.FC<
                       ) : (
                         <>
                           <Copy className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
-                          <span>Copy Club Invite Link</span>
+                          <span><span className="sm:hidden">Copy invite</span><span className="hidden sm:inline">Copy Club Invite Link</span></span>
                         </>
                       )}
                     </button>
@@ -1336,13 +1336,13 @@ export const AdminClubAndPolicySettings: React.FC<
               </div>
 
               {/* Modal Footer */}
-              <div className="px-4 sm:px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5 shrink-0">
+              <div className="px-4 sm:px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
                 <div className="flex flex-wrap items-center gap-2">
                   {isSiteAdmin && clubs.length > 1 && (
                     <button
                       type="button"
                       onClick={() => setConfirmDeleteClubId(rosterModalClub.id)}
-                      className="h-9 sm:h-8 px-3 rounded-xl text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                      className="h-11 sm:h-8 px-3 rounded-xl text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>Delete Club</span>
@@ -1438,7 +1438,7 @@ export const AdminClubAndPolicySettings: React.FC<
                   type="button"
                   onClick={() => setShowClubSettingsModal(false)}
                   aria-label="Close club settings"
-                  className="w-9 h-9 sm:w-8 sm:h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 cursor-pointer shrink-0"
+                  className="w-11 h-11 sm:w-8 sm:h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 cursor-pointer shrink-0"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1886,22 +1886,22 @@ export const AdminClubAndPolicySettings: React.FC<
                 )}
 
                 </div>
-                <div className="px-4 sm:px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shrink-0">
+                <div className={`px-4 sm:px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shrink-0 ${clubConfigTab === 'invites' ? 'max-sm:hidden' : ''}`}>
                   <div className="text-xs text-slate-500 dark:text-slate-400">
                     <span>Changes take effect immediately for all club members.</span>
                   </div>
-                  <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-2 [&>button]:w-full sm:[&>button]:w-auto">
+                  <div className="flex items-center justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => setShowClubSettingsModal(false)}
-                      className="h-10 sm:h-9 px-3.5 rounded-xl bg-slate-200/80 sm:bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer"
+                      className="hidden sm:inline-flex items-center h-10 sm:h-9 px-3.5 rounded-xl bg-slate-200/80 sm:bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer"
                     >
                       Close
                     </button>
                     {clubConfigTab !== 'invites' && (
                       <button
                         type="submit"
-                        className="h-10 sm:h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer shadow-xs"
+                        className="h-11 sm:h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer shadow-xs"
                       >
                         Save Club Settings
                       </button>
@@ -1949,7 +1949,7 @@ export const AdminClubAndPolicySettings: React.FC<
                   type="button"
                   onClick={() => setShowCreateClubModal(false)}
                   aria-label="Close create club modal"
-                  className="w-9 h-9 sm:w-8 sm:h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 cursor-pointer shrink-0"
+                  className="w-11 h-11 sm:w-8 sm:h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 cursor-pointer shrink-0"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -2125,7 +2125,7 @@ export const AdminClubAndPolicySettings: React.FC<
 
                 </div>
 
-                <div className="px-4 sm:px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 shrink-0 [&>button]:w-full sm:[&>button]:w-auto">
+                <div className="px-4 sm:px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex flex-wrap items-center justify-end gap-2 shrink-0 max-sm:[&>button]:min-h-11">
                   <button
                     type="button"
                     onClick={() => setShowCreateClubModal(false)}
@@ -2181,7 +2181,7 @@ export const AdminClubAndPolicySettings: React.FC<
                   type="button"
                   onClick={() => setWalletModalPlayer(null)}
                   aria-label="Close wallet modal"
-                  className="w-9 h-9 sm:w-8 sm:h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 cursor-pointer shrink-0"
+                  className="w-11 h-11 sm:w-8 sm:h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 cursor-pointer shrink-0"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -2248,7 +2248,7 @@ export const AdminClubAndPolicySettings: React.FC<
                   </label>
                 </div>
 
-                <div className="px-4 sm:px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 shrink-0 [&>button]:w-full sm:[&>button]:w-auto">
+                <div className="px-4 sm:px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex flex-wrap items-center justify-end gap-2 shrink-0 max-sm:[&>button]:min-h-11">
                   <button
                     type="button"
                     onClick={() => setWalletModalPlayer(null)}

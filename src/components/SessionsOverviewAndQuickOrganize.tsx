@@ -159,6 +159,7 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
   );
 
   const [showOrganizerForm, setShowOrganizerForm] = useState<boolean>(false);
+  const [quickSetupOpen, setQuickSetupOpen] = useState(false);
   const [quickText, setQuickText] = useState<string>('');
   const [parsed, setParsed] = useState<ParsedQuickSession>(() =>
     parseQuickSessionInput('')
@@ -288,6 +289,7 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
       return;
     }
     setCloneSourceSession(null);
+    setQuickSetupOpen(false);
     resetOrganizerForClub(chosenClubId);
     setShowOrganizerForm(true);
   };
@@ -740,7 +742,18 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
                     Defaulted to <strong className="font-semibold text-slate-900 dark:text-white">Proposed</strong> (not yet booked). Fill in any uncertain details below—typing court numbers switches the session to Booked.
                   </p>
                 ) : (
-                <div className="space-y-2">
+                <>
+                <button
+                  type="button"
+                  className="sm:hidden flex items-center gap-2 min-h-11 text-xs font-semibold text-emerald-700 dark:text-emerald-400"
+                  aria-expanded={quickSetupOpen}
+                  aria-controls="session-quick-setup"
+                  onClick={() => setQuickSetupOpen((open) => !open)}
+                >
+                  <Repeat className="w-3.5 h-3.5" aria-hidden="true" />
+                  {quickSetupOpen ? 'Hide quick setup' : 'Quick setup'}
+                </button>
+                <div id="session-quick-setup" className={`space-y-2 ${quickSetupOpen ? '' : 'max-sm:hidden'}`}>
                   <div className="flex items-center justify-between gap-2">
                     <label
                       htmlFor="quick-input"
@@ -783,6 +796,7 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
                     placeholder={QUICK_PROMPT_EXAMPLE}
                   />
                 </div>
+                </>
                 )}
 
                 {/* Title + Booking Status Toggle */}
@@ -1094,18 +1108,18 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
                 )}
                 </div>
 
-                <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 px-4 sm:px-6 py-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-4 border-t border-slate-100 dark:border-slate-800/90 bg-slate-50/75 dark:bg-slate-950/60 shrink-0">
+                <div className="flex flex-wrap items-center justify-end gap-2 px-4 sm:px-6 py-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-4 border-t border-slate-100 dark:border-slate-800/90 bg-slate-50/75 dark:bg-slate-950/60 shrink-0">
                   <button
                     type="button"
                     onClick={closeSessionModal}
-                    className="w-full sm:w-auto h-11 sm:h-10 px-4 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 sm:bg-slate-100 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 sm:border-transparent rounded-xl inline-flex items-center justify-center transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 cursor-pointer"
+                    className="h-11 sm:h-10 px-4 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 sm:bg-slate-100 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 sm:border-transparent rounded-xl inline-flex items-center justify-center transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={isSubmittingModal}
-                    className="w-full sm:w-auto h-11 sm:h-10 px-5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 dark:hover:bg-emerald-500 border border-emerald-700/20 dark:border-emerald-500/40 rounded-xl inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-emerald-500/20 shadow-[0_1px_2px_rgba(6,78,59,0.22),inset_0_1px_0_rgba(255,255,255,0.16)] dark:shadow-xs cursor-pointer disabled:opacity-60"
+                    className="min-h-11 sm:h-10 sm:min-h-0 px-4 sm:px-5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 dark:hover:bg-emerald-500 border border-emerald-700/20 dark:border-emerald-500/40 rounded-xl inline-flex items-center justify-center gap-1.5 sm:whitespace-nowrap transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-emerald-500/20 shadow-[0_1px_2px_rgba(6,78,59,0.22),inset_0_1px_0_rgba(255,255,255,0.16)] dark:shadow-xs cursor-pointer disabled:opacity-60"
                   >
                     {cloneSourceSession ? (
                       <Repeat className="w-4 h-4" />

@@ -480,24 +480,24 @@ export const PastUnfinalizedSessionModal: React.FC<
             </div>
 
             {/* Footer Actions */}
-            <div className="shrink-0 px-4 sm:px-6 py-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-4 border-t border-slate-100 dark:border-slate-800/90 bg-slate-50/75 dark:bg-slate-950/60 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div className="shrink-0 px-4 sm:px-6 py-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-4 border-t border-slate-100 dark:border-slate-800/90 bg-slate-50/75 dark:bg-slate-950/60 flex items-center justify-end sm:justify-between gap-2">
               <button
                 type="button"
                 disabled={submitting}
                 onClick={onDismiss}
-                className="w-full sm:w-auto min-h-[42px] sm:min-h-[36px] px-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50"
+                className="hidden sm:inline-flex sm:items-center sm:w-auto min-h-[42px] sm:min-h-[36px] px-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50"
               >
                 Not Now
               </button>
 
-              <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
+              <div className="flex flex-wrap items-center justify-end gap-2">
                 <button
                   type="button"
                   disabled={submitting}
                   onClick={() => onReviewSession(activeSession.id)}
-                  className="w-full sm:w-auto min-h-[42px] sm:min-h-[36px] px-3.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold inline-flex items-center justify-center gap-1 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50"
+                  className="min-h-11 sm:min-h-9 px-3.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold inline-flex items-center justify-center gap-1 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50"
                 >
-                  <span>Review Session</span>
+                  <span><span className="sm:hidden">Review</span><span className="hidden sm:inline">Review Session</span></span>
                   <ChevronRight className="w-3.5 h-3.5" />
                 </button>
 
@@ -506,7 +506,7 @@ export const PastUnfinalizedSessionModal: React.FC<
                     type="button"
                     disabled={submitting || !feeCheck.ok}
                     onClick={() => void handleConfirmFinalize()}
-                    className="w-full sm:w-auto min-h-[42px] sm:min-h-[36px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:hover:bg-emerald-500 disabled:bg-slate-300 dark:disabled:bg-slate-700 dark:disabled:text-slate-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer shadow-xs"
+                    className="min-h-11 sm:min-h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:hover:bg-emerald-500 disabled:bg-slate-300 dark:disabled:bg-slate-700 dark:disabled:text-slate-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer shadow-xs"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                     <span>{submitting ? 'Finalizing...' : 'Finalize Split'}</span>

@@ -170,7 +170,7 @@ export const AddPlayerModal: React.FC<AddPlayerModalProps> = ({
       onSubmit={handleSubmit}
       footer={
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 w-full">
-          <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+          <div className={`text-[11px] text-slate-500 dark:text-slate-400 truncate ${selectedPlayer ? '' : 'max-sm:hidden'}`}>
             {selectedPlayer ? (
               <span>
                 Adding <strong className="text-slate-800 dark:text-slate-100">{selectedPlayer.name}</strong>
@@ -187,7 +187,7 @@ export const AddPlayerModal: React.FC<AddPlayerModalProps> = ({
               size="md"
               disabled={isSubmitting}
               onClick={handleClose}
-              className="flex-1 sm:flex-initial"
+              className="flex-1 sm:flex-initial max-sm:min-h-11"
             >
               Cancel
             </Button>
@@ -201,7 +201,7 @@ export const AddPlayerModal: React.FC<AddPlayerModalProps> = ({
                 isSubmitting ||
                 (wouldExceedCapacity && !allowCapacityOverride)
               }
-              className="flex-1 sm:flex-initial sm:min-w-[110px]"
+              className="flex-1 sm:flex-initial sm:min-w-[110px] max-sm:min-h-11"
             >
               {isSubmitting ? (
                 <span>Adding...</span>

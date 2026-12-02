@@ -274,6 +274,8 @@ export const SiteAdminUserManagement: React.FC<
   const [ledgerFiltersOpen, setLedgerFiltersOpen] = useState(false);
   const directoryFiltersId = useId();
   const [openBillActionsId, setOpenBillActionsId] = useState<string | null>(null);
+  const [showWalletPresets, setShowWalletPresets] = useState(false);
+  const walletPresetsId = useId();
   const ledgerFiltersId = useId();
 
   // Club Owner Ledger Filters (strictly scoped to managedOwnedClub)
@@ -2066,7 +2068,7 @@ export const SiteAdminUserManagement: React.FC<
                   </div>
                 </div>
 
-                <div className="px-4 sm:px-6 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 shrink-0 [&>button]:w-full sm:[&>button]:w-auto">
+                <div className="px-4 sm:px-6 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 flex flex-wrap items-center justify-end gap-2 shrink-0 max-sm:[&>button]:min-h-11">
                   <button
                     type="button"
                     onClick={() => setShowCreateForm(false)}
@@ -2078,7 +2080,7 @@ export const SiteAdminUserManagement: React.FC<
                     type="submit"
                     className="h-10 sm:h-9 px-4 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl inline-flex items-center justify-center whitespace-nowrap cursor-pointer shadow-xs"
                   >
-                    Create Account
+                        <span className="sm:hidden">Add member</span><span className="hidden sm:inline">Create Account</span>
                   </button>
                 </div>
               </form>
@@ -3085,11 +3087,13 @@ export const SiteAdminUserManagement: React.FC<
                           className="space-y-4"
                         >
                           <p className="text-xs text-slate-500 dark:text-slate-400">
-                            Strictly applies to sessions in{' '}
+                            <span className="sm:hidden">Applies only to </span>
+                            <span className="hidden sm:inline">Strictly applies to sessions in </span>
                             <strong className="font-semibold text-slate-700 dark:text-slate-200">
                               {managedOwnedClub.name}
                             </strong>
-                            . Adjustments save immediately.
+                            <span className="sm:hidden">.</span>
+                            <span className="hidden sm:inline">. Adjustments save immediately.</span>
                           </p>
 
                           {/* Prepaid Credit */}
@@ -3121,7 +3125,17 @@ export const SiteAdminUserManagement: React.FC<
                               </div>
                             </div>
 
-                            <div className="grid grid-cols-3 gap-2">
+                            <button
+                              type="button"
+                              className="sm:hidden min-h-11 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200"
+                              aria-expanded={showWalletPresets}
+                              aria-controls={walletPresetsId}
+                              onClick={() => setShowWalletPresets((open) => !open)}
+                            >
+                              {showWalletPresets ? 'Hide quick amounts' : 'Quick amounts'}
+                              <ChevronDown className={`w-3.5 h-3.5 ${showWalletPresets ? 'rotate-180' : ''}`} aria-hidden="true" />
+                            </button>
+                            <div id={walletPresetsId} className={`grid grid-cols-3 gap-2 ${showWalletPresets ? '' : 'max-sm:hidden'}`}>
                               {[10, 20, 50].map((amt) => (
                                 <button
                                   key={amt}

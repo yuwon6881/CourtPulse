@@ -395,6 +395,8 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
   );
   const [confirmTapOutOpen, setConfirmTapOutOpen] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
+  const [sharePreviewOpen, setSharePreviewOpen] = useState(false);
+  const sharePreviewId = useId();
   const [sessionActionsOpen, setSessionActionsOpen] = useState(false);
   const sessionActionsId = useId();
   const [openPaymentActionsId, setOpenPaymentActionsId] = useState<string | null>(null);
@@ -1882,6 +1884,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
               onClick={() => {
                 setShareModalTab(canManageClub && isCompleted ? 'settlement' : 'invite');
                 setCopiedChat(false);
+                setSharePreviewOpen(false);
                 setShowInviteModal(true);
               }}
               aria-label={canManageClub && isCompleted ? 'Share settlement summary' : 'Share session invite'}
@@ -3610,7 +3613,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
             className="space-y-4"
           >
             {/* Matches Sub-Toolbar: Filter + Log Match Toggle */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className={`flex flex-wrap items-center justify-between gap-2.5 ${sessionMatches.length === 0 ? 'max-sm:hidden' : ''}`}>
               <div className="flex flex-wrap items-center gap-2">
                 <SegmentedControl
                   size="sm"
@@ -3669,7 +3672,8 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowLogMatchDrawer((prev) => !prev)}
-                  className={`w-full sm:w-auto h-9 sm:h-8 px-3.5 rounded-xl sm:rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                  aria-expanded={showLogMatchDrawer || sessionMatches.length === 0}
+                  className={`h-11 sm:h-8 px-3.5 rounded-xl sm:rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                     showLogMatchDrawer
                       ? 'bg-slate-200 dark:bg-slate-700 text-slate-900 dark:text-white'
                       : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs'
@@ -3681,7 +3685,8 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                     }`}
                   />
                   <span>
-                    {showLogMatchDrawer ? 'Close Logger' : 'Log Match Score'}
+                    <span className="sm:hidden">{showLogMatchDrawer ? 'Hide logger' : 'Log match'}</span>
+                    <span className="hidden sm:inline">{showLogMatchDrawer ? 'Close Logger' : 'Log Match Score'}</span>
                   </span>
                 </button>
               )}
@@ -3703,9 +3708,10 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2 text-xs min-w-0">
-                        <BadmintonMatchIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <BadmintonMatchIcon className="hidden sm:block w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                         <span className="font-bold text-slate-900 dark:text-white truncate">
-                          Log Match · {session.title}
+                          <span className="sm:hidden">Log match</span>
+                          <span className="hidden sm:inline">Log Match · {session.title}</span>
                         </span>
                         <span className="text-slate-500 dark:text-slate-400 hidden sm:inline shrink-0">
                           ({sessionGoingPlayers.length} joined{' '}
@@ -4358,7 +4364,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                       ? 'Share Invite & Split Summary'
                       : 'Share Session Invite'}
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                  <p className="hidden sm:block text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
                     {canManageClub && isCompleted
                       ? 'Direct link, invite snippet, or finalized payment reminder'
                       : 'Direct link & group chat snippet'}
@@ -4368,7 +4374,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                   type="button"
                   onClick={() => setShowInviteModal(false)}
                   aria-label="Close invite dialog"
-                  className="w-9 h-9 sm:w-8 sm:h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 cursor-pointer shrink-0"
+                  className="w-11 h-11 sm:w-8 sm:h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 cursor-pointer shrink-0"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -4391,8 +4397,9 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                   />
                 )}
 
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                <div className="flex items-center gap-2">
                   <StyledInput
+                    aria-label="Session invite link"
                     type="text"
                     readOnly
                     value={shareUrl}
@@ -4403,7 +4410,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                   <button
                     type="button"
                     onClick={handleCopyUrl}
-                    className={`h-10 px-3.5 text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    className={`h-11 sm:h-10 px-3.5 text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                       copiedLink
                         ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700'
                         : 'text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700'
@@ -4414,11 +4421,21 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                     ) : (
                       <Copy className="w-3.5 h-3.5 shrink-0" />
                     )}
-                    <span>{copiedLink ? 'Copied!' : 'Copy URL'}</span>
+                    <span>{copiedLink ? 'Copied!' : <><span className="sm:hidden">Copy link</span><span className="hidden sm:inline">Copy URL</span></>}</span>
                   </button>
                 </div>
 
-                <pre className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 text-slate-800 dark:text-slate-200 text-xs font-mono whitespace-pre-wrap break-words leading-relaxed overflow-hidden">
+                <button
+                  type="button"
+                  className="sm:hidden min-h-11 flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200"
+                  aria-expanded={sharePreviewOpen}
+                  aria-controls={sharePreviewId}
+                  onClick={() => setSharePreviewOpen((open) => !open)}
+                >
+                  {sharePreviewOpen ? 'Hide message' : 'Preview message'}
+                  <ChevronDown className={`w-3.5 h-3.5 ${sharePreviewOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+                </button>
+                <pre id={sharePreviewId} className={`p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 text-slate-800 dark:text-slate-200 text-xs font-mono whitespace-pre-wrap break-words leading-relaxed overflow-hidden ${sharePreviewOpen ? '' : 'max-sm:hidden'}`}>
                   {canManageClub && isCompleted && shareModalTab === 'settlement'
                     ? settlementSummaryText
                     : groupChatText}
@@ -4433,7 +4450,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                       ? handleCopySettlementSummary
                       : handleCopyChat
                   }
-                  className="h-10 w-full px-4 text-xs font-semibold text-white dark:text-slate-900 bg-slate-900 dark:bg-white hover:bg-slate-800 dark:hover:bg-slate-200 rounded-xl inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="h-11 sm:h-10 w-full px-4 text-xs font-semibold text-white dark:text-slate-900 bg-slate-900 dark:bg-white hover:bg-slate-800 dark:hover:bg-slate-200 rounded-xl inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
                   {copiedChat ? (
                     <>
@@ -4449,8 +4466,8 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                       <Copy className="w-4 h-4" />
                       <span>
                         {canManageClub && isCompleted && shareModalTab === 'settlement'
-                          ? 'Copy Split & Payment Summary'
-                          : 'Copy Group Chat Snippet'}
+                          ? <><span className="sm:hidden">Copy split summary</span><span className="hidden sm:inline">Copy Split &amp; Payment Summary</span></>
+                          : <><span className="sm:hidden">Copy message</span><span className="hidden sm:inline">Copy Group Chat Snippet</span></>}
                       </span>
                     </>
                   )}
@@ -5393,7 +5410,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                   type="button"
                   onClick={() => setShowEditSessionModal(false)}
                   aria-label="Close edit session dialog"
-                  className="w-9 h-9 sm:w-8 sm:h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 cursor-pointer shrink-0"
+                  className="w-11 h-11 sm:w-8 sm:h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 cursor-pointer shrink-0"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -5530,8 +5547,8 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                 </div>
               </div>
 
-              <div className="shrink-0 px-4 sm:px-6 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:pb-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2">
-                <div className="w-full sm:w-auto">
+              <div className="shrink-0 px-4 sm:px-6 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:pb-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 flex flex-wrap items-center justify-between gap-2">
+                <div>
                   {canDeleteCurrentSession && (
                     <button
                       type="button"
@@ -5540,7 +5557,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                         setDeleteSessionError(null);
                         setConfirmDeleteSessionOpen(true);
                       }}
-                      className="w-full sm:w-auto h-10 sm:h-9 px-3 rounded-xl text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/60 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="h-11 sm:h-9 px-3 rounded-xl text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/60 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>Delete Session</span>
@@ -5548,18 +5565,18 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                   )}
                 </div>
 
-                <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
+                <div className="flex items-center gap-2 ml-auto">
                   <button
                     type="button"
                     onClick={() => setShowEditSessionModal(false)}
-                    className="w-full sm:w-auto h-10 sm:h-9 px-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer"
+                    className="hidden sm:inline-flex items-center h-10 sm:h-9 px-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={isSavingSessionEdit}
-                    className="w-full sm:w-auto h-10 sm:h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 dark:disabled:bg-slate-700 dark:disabled:text-slate-500 text-white text-xs font-semibold cursor-pointer shadow-xs"
+                    className="h-11 sm:h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 dark:disabled:bg-slate-700 dark:disabled:text-slate-500 text-white text-xs font-semibold cursor-pointer shadow-xs"
                   >
                     {isSavingSessionEdit ? 'Saving...' : 'Save Session'}
                   </button>

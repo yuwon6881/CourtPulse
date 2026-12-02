@@ -1015,7 +1015,7 @@ export const PlayerProfileAndHistoryView: React.FC<
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.2 }}
-        className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-6 space-y-5 shadow-2xs"
+        className={`bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-6 space-y-5 shadow-2xs ${sectionTab === 'overview' ? '' : 'max-sm:hidden'}`}
       >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           {/* Left: Avatar Badge, Name, Tag, PlayStyle, Handedness, Clubs */}
@@ -1754,9 +1754,10 @@ export const PlayerProfileAndHistoryView: React.FC<
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
               <div>
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white font-display">
-                  Complete Match History ({filteredPlayerMatches.length})
+                  <span className="sm:hidden">Match history</span>
+                  <span className="hidden sm:inline">Complete Match History</span> ({filteredPlayerMatches.length})
                 </h3>
-                <p className="text-xs text-slate-600 dark:text-slate-400">
+                <p className="hidden sm:block text-xs text-slate-600 dark:text-slate-400">
                   Every singles and doubles game recorded for{' '}
                   {targetRankedPlayer.name}.
                 </p>
@@ -1920,7 +1921,7 @@ export const PlayerProfileAndHistoryView: React.FC<
             {/* Inside-Section Club Selector Bar */}
             <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-2xs space-y-3.5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="space-y-1 min-w-0">
+                <div className="hidden sm:block space-y-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <Building2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                     <span className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
@@ -1937,8 +1938,11 @@ export const PlayerProfileAndHistoryView: React.FC<
                     htmlFor="profile-section-club-dropdown"
                     className="text-[11px] font-semibold text-slate-600 dark:text-slate-400"
                   >
-                    Viewing Club ({playerJoinedClubs.length}{' '}
-                    {playerJoinedClubs.length === 1 ? 'Club' : 'Clubs'} Joined)
+                    <span className="sm:hidden">Club</span>
+                    <span className="hidden sm:inline">
+                      Viewing Club ({playerJoinedClubs.length}{' '}
+                      {playerJoinedClubs.length === 1 ? 'Club' : 'Clubs'} Joined)
+                    </span>
                   </label>
                   <div className="w-full">
                     <StyledSelect
@@ -2023,7 +2027,8 @@ export const PlayerProfileAndHistoryView: React.FC<
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
               <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 space-y-1 shadow-2xs">
                 <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 block">
-                  Unpaid / Due ({selectedWalletClub.name})
+                  <span className="sm:hidden">Due</span>
+                  <span className="hidden sm:inline">Unpaid / Due ({selectedWalletClub.name})</span>
                 </span>
                 <span
                   className={`font-mono tabular-nums text-lg font-bold block ${
@@ -2045,7 +2050,8 @@ export const PlayerProfileAndHistoryView: React.FC<
 
               <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 space-y-1 shadow-2xs">
                 <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 block">
-                  Paid / Received ({selectedWalletClub.name})
+                  <span className="sm:hidden">Paid</span>
+                  <span className="hidden sm:inline">Paid / Received ({selectedWalletClub.name})</span>
                 </span>
                 <span className="font-mono tabular-nums text-lg font-bold text-emerald-700 dark:text-emerald-400 block">
                   {walletMoney(selectedClubFinancialStats.totalPaidAmount)}
@@ -2058,7 +2064,8 @@ export const PlayerProfileAndHistoryView: React.FC<
 
               <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 space-y-1 shadow-2xs">
                 <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 block">
-                  Pending Confirmation
+                  <span className="sm:hidden">Pending</span>
+                  <span className="hidden sm:inline">Pending Confirmation</span>
                 </span>
                 <span className="font-mono tabular-nums text-lg font-bold text-blue-700 dark:text-blue-400 block">
                   {walletMoney(selectedClubFinancialStats.totalPendingAmount)}
@@ -2070,7 +2077,8 @@ export const PlayerProfileAndHistoryView: React.FC<
 
               <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 space-y-1 shadow-2xs">
                 <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 block">
-                  Attendance &amp; Reliability
+                  <span className="sm:hidden">Attendance</span>
+                  <span className="hidden sm:inline">Attendance &amp; Reliability</span>
                 </span>
                 <span className="font-mono tabular-nums text-lg font-bold text-slate-900 dark:text-white block">
                   {selectedClubAttendanceStats.attendedCount} Attended

@@ -1794,6 +1794,8 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   onCancel,
 }) => {
   const [submitting, setSubmitting] = useState(false);
+  const titleId = useId();
+  const descriptionId = useId();
 
   useEffect(() => {
     if (!open) {
@@ -1843,7 +1845,8 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
           className="fixed inset-0 z-50 bg-slate-950/55 dark:bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
           role="dialog"
           aria-modal="true"
-          aria-labelledby="confirm-modal-title"
+          aria-labelledby={titleId}
+          aria-describedby={descriptionId}
           {...backdropClose(onCancel)}
         >
           <motion.div
@@ -1867,12 +1870,12 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
                   </div>
                   <div className="space-y-1.5 min-w-0">
                     <h3
-                      id="confirm-modal-title"
+                      id={titleId}
                       className="text-base font-bold text-slate-900 dark:text-white font-display leading-snug"
                     >
                       {title}
                     </h3>
-                    <div className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed [&_strong]:text-slate-900 dark:[&_strong]:text-white">
+                    <div id={descriptionId} className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed [&_strong]:text-slate-900 dark:[&_strong]:text-white">
                       {description}
                     </div>
                   </div>
@@ -1880,7 +1883,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
                 <button
                   type="button"
                   onClick={onCancel}
-                  className="w-9 h-9 sm:w-8 sm:h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-all active:scale-95 cursor-pointer shrink-0"
+                  className="hidden sm:flex w-9 h-9 sm:w-8 sm:h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-all active:scale-95 cursor-pointer shrink-0"
                   aria-label="Close confirmation dialog"
                 >
                   <X className="w-4 h-4" />
@@ -1888,7 +1891,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
               </div>
             </div>
 
-            <div className="shrink-0 px-4 sm:px-6 py-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-4 border-t border-slate-100 dark:border-slate-800/90 bg-slate-50/75 dark:bg-slate-950/60 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2">
+            <div className="shrink-0 px-4 sm:px-6 py-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-4 border-t border-slate-100 dark:border-slate-800/90 bg-slate-50/75 dark:bg-slate-950/60 grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:flex sm:flex-row items-center sm:justify-end gap-2">
               <button
                 type="button"
                 disabled={submitting}

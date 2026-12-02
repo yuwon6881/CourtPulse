@@ -1266,7 +1266,7 @@ export const ClubJoinPromptModal: React.FC<ClubJoinPromptModalProps> = ({
           </p>
         )}
 
-        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 sm:gap-2.5 pt-1 [&>button]:w-full sm:[&>button]:w-auto [&>button]:justify-center">
+        <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-2.5 pt-1 [&>button]:justify-center">
           <button
             type="button"
             onClick={onDismiss}

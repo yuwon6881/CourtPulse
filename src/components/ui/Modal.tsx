@@ -29,6 +29,7 @@ export const Modal: React.FC<ModalProps> = ({
   onSubmit,
 }) => {
   const titleId = useId();
+  const descriptionId = useId();
 
   useEffect(() => {
     if (!isOpen) return;
@@ -41,11 +42,11 @@ export const Modal: React.FC<ModalProps> = ({
 
   const body = (
     <>
-      <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:p-6 space-y-4">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:p-6 space-y-4">
         {children}
       </div>
       {footer && (
-        <div className="shrink-0 px-4 sm:px-6 py-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-4 border-t border-slate-100 dark:border-slate-800/90 bg-slate-50/75 dark:bg-slate-950/60 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 [&>*]:w-full sm:[&>*]:w-auto">
+        <div className="shrink-0 px-4 sm:px-6 py-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-4 border-t border-slate-100 dark:border-slate-800/90 bg-slate-50/75 dark:bg-slate-950/60 flex flex-wrap items-center justify-end gap-2 max-sm:[&>button]:min-h-11 max-sm:[&>button]:whitespace-normal">
           {footer}
         </div>
       )}
@@ -64,6 +65,7 @@ export const Modal: React.FC<ModalProps> = ({
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}
+          aria-describedby={description ? descriptionId : undefined}
           {...backdropClose(onClose)}
         >
           <motion.div
@@ -89,7 +91,7 @@ export const Modal: React.FC<ModalProps> = ({
                     {title}
                   </h2>
                   {description && (
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">{description}</p>
+                    <p id={descriptionId} className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">{description}</p>
                   )}
                 </div>
               </div>
@@ -97,7 +99,7 @@ export const Modal: React.FC<ModalProps> = ({
                 type="button"
                 onClick={onClose}
                 aria-label="Close dialog"
-                className="w-9 h-9 sm:w-8 sm:h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/30 cursor-pointer shrink-0"
+                className="w-11 h-11 sm:w-8 sm:h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/30 cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
