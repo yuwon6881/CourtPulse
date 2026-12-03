@@ -311,11 +311,11 @@ export const EquipmentLockerView: React.FC<EquipmentLockerViewProps> = ({
 
           {isEditable && (
             <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto shrink-0">
-              <Button size="md" className="w-full sm:w-auto" onClick={() => setModal({ kind: 'add_tube' })}>
+              <Button size="md" className="w-full sm:w-auto max-sm:min-h-11" onClick={() => setModal({ kind: 'add_tube' })}>
                 <Plus className="w-3.5 h-3.5" />
                 Shuttle tube
               </Button>
-              <Button size="md" variant="primary" className="w-full sm:w-auto" onClick={() => setModal({ kind: 'add_racket' })}>
+              <Button size="md" variant="primary" className="w-full sm:w-auto max-sm:min-h-11" onClick={() => setModal({ kind: 'add_racket' })}>
                 <Plus className="w-3.5 h-3.5" />
                 Racket
               </Button>

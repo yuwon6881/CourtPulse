@@ -835,7 +835,7 @@ export const PaymentRequestBannerAndModal: React.FC<
                                     selectedGroup.paymentDetails.phoneNumber
                                   )
                                 }
-                                className="h-8 sm:h-7 px-2.5 text-xs font-semibold text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-lg inline-flex items-center justify-center gap-1 shrink-0 transition-colors cursor-pointer"
+                                className="h-11 sm:h-7 max-sm:min-w-20 px-2.5 text-xs font-semibold text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-lg inline-flex items-center justify-center gap-1 shrink-0 transition-colors cursor-pointer"
                               >
                                 {copiedField ===
                                 `phone_${selectedGroup.club.id}` ? (
@@ -876,7 +876,7 @@ export const PaymentRequestBannerAndModal: React.FC<
                                       .bankAccountNumber
                                   )
                                 }
-                                className="h-8 sm:h-7 px-2.5 text-xs font-semibold text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-lg inline-flex items-center justify-center gap-1 shrink-0 transition-colors cursor-pointer"
+                                className="h-11 sm:h-7 max-sm:min-w-20 px-2.5 text-xs font-semibold text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-lg inline-flex items-center justify-center gap-1 shrink-0 transition-colors cursor-pointer"
                               >
                                 {copiedField ===
                                 `bank_${selectedGroup.club.id}` ? (
@@ -1092,7 +1092,7 @@ export const PaymentRequestBannerAndModal: React.FC<
                                                 club: selectedGroup.club,
                                               })
                                             }
-                                            className="h-9 sm:h-8 px-2.5 text-xs font-semibold text-amber-800 dark:text-amber-300 bg-amber-50/90 dark:bg-amber-950/45 border border-amber-200 dark:border-amber-800/75 hover:bg-amber-100 dark:hover:bg-amber-950 rounded-xl inline-flex items-center justify-center gap-1 whitespace-nowrap transition-all duration-150 active:scale-[0.97] disabled:opacity-45 cursor-pointer"
+                                            className="h-11 sm:h-8 px-2.5 text-xs font-semibold text-amber-800 dark:text-amber-300 bg-amber-50/90 dark:bg-amber-950/45 border border-amber-200 dark:border-amber-800/75 hover:bg-amber-100 dark:hover:bg-amber-950 rounded-xl inline-flex items-center justify-center gap-1 whitespace-nowrap transition-all duration-150 active:scale-[0.97] disabled:opacity-45 cursor-pointer"
                                           >
                                             <Coins className="w-3.5 h-3.5 shrink-0" />
                                             <span>Partial</span>
@@ -1166,7 +1166,7 @@ export const PaymentRequestBannerAndModal: React.FC<
                                                 setPlayerPartialError(null);
                                               }
                                             }}
-                                            className="h-9 sm:h-8 px-2.5 text-xs font-semibold text-amber-800 dark:text-amber-300 bg-amber-50/90 dark:bg-amber-950/45 border border-amber-200 dark:border-amber-800/80 hover:bg-amber-100 dark:hover:bg-amber-950 rounded-xl inline-flex items-center justify-center gap-1 whitespace-nowrap transition-all duration-150 active:scale-[0.97] disabled:opacity-45 cursor-pointer"
+                                            className="h-11 sm:h-8 px-2.5 text-xs font-semibold text-amber-800 dark:text-amber-300 bg-amber-50/90 dark:bg-amber-950/45 border border-amber-200 dark:border-amber-800/80 hover:bg-amber-100 dark:hover:bg-amber-950 rounded-xl inline-flex items-center justify-center gap-1 whitespace-nowrap transition-all duration-150 active:scale-[0.97] disabled:opacity-45 cursor-pointer"
                                           >
                                             <Coins className="w-3.5 h-3.5 shrink-0" />
                                             <span>{isReportingPartial ? 'Cancel' : 'Paid Part'}</span>
@@ -1184,7 +1184,7 @@ export const PaymentRequestBannerAndModal: React.FC<
                                                 )
                                               )
                                             }
-                                            className="h-9 sm:h-8 px-3 text-xs font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-50 hover:bg-emerald-600 hover:text-white dark:bg-emerald-500/15 dark:hover:bg-emerald-600 dark:hover:text-white border border-emerald-300/90 dark:border-emerald-500/45 hover:border-emerald-600 rounded-xl inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-all duration-150 active:scale-[0.97] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                                            className="h-11 sm:h-8 px-3 text-xs font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-50 hover:bg-emerald-600 hover:text-white dark:bg-emerald-500/15 dark:hover:bg-emerald-600 dark:hover:text-white border border-emerald-300/90 dark:border-emerald-500/45 hover:border-emerald-600 rounded-xl inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-all duration-150 active:scale-[0.97] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
                                           >
                                             <Check className="w-3.5 h-3.5 shrink-0" />
                                             <span>

@@ -1143,7 +1143,7 @@ export const AdminClubAndPolicySettings: React.FC<
                       onClick={() =>
                         handleCopyInviteLinkForClub(rosterModalClub.id)
                       }
-                      className="w-full sm:w-auto h-9 px-3.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
+                      className="w-full sm:w-auto h-11 sm:h-9 px-3.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
                     >
                       {copiedInviteClubId === rosterModalClub.id ? (
                         <>
@@ -1832,7 +1832,7 @@ export const AdminClubAndPolicySettings: React.FC<
                       <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
                         Direct Club Invite URL
                       </label>
-                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                      <div className="flex items-center gap-2">
                         <input
                           type="text"
                           readOnly
@@ -1842,24 +1842,26 @@ export const AdminClubAndPolicySettings: React.FC<
                           }
                           onFocus={(e) => e.currentTarget.select()}
                           aria-label="Direct Club Invite URL"
-                          className="flex-1 h-10 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600 rounded-xl px-3.5 text-xs font-mono text-slate-700 dark:text-slate-200 shadow-2xs transition-all focus:outline-none focus:border-emerald-600 focus:ring-3 focus:ring-emerald-500/15 select-all"
+                          className="flex-1 min-w-0 h-11 sm:h-10 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600 rounded-xl px-3.5 text-xs font-mono text-slate-700 dark:text-slate-200 shadow-2xs transition-all focus:outline-none focus:border-emerald-600 focus:ring-3 focus:ring-emerald-500/15 select-all"
                         />
                         <button
                           type="button"
                           onClick={() =>
                             handleCopyInviteLinkForClub(activeClub.id)
                           }
-                          className="h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap cursor-pointer shadow-xs"
+                          className="h-11 sm:h-10 max-sm:w-26 shrink-0 px-3.5 sm:px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap cursor-pointer shadow-xs"
                         >
                           {copiedInviteClubId === activeClub.id ? (
                             <>
                               <Check className="w-4 h-4 text-emerald-100 dark:text-white" />
-                              <span>Invite Link Copied!</span>
+                              <span className="sm:hidden">Copied!</span>
+                              <span className="hidden sm:inline">Invite Link Copied!</span>
                             </>
                           ) : (
                             <>
                               <Copy className="w-4 h-4" />
-                              <span>Copy Invite Link</span>
+                              <span className="sm:hidden">Copy link</span>
+                              <span className="hidden sm:inline">Copy Invite Link</span>
                             </>
                           )}
                         </button>
@@ -1882,7 +1884,7 @@ export const AdminClubAndPolicySettings: React.FC<
                             setShowClubSettingsModal(false);
                             onTriggerClubJoinPromptPreview(activeClub.id);
                           }}
-                          className="h-9 px-3.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
+                          className="h-11 sm:h-9 px-3.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
                         >
                           <Eye className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
                           <span>Preview Join Modal</span>

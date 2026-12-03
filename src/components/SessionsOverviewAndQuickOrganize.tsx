@@ -1666,18 +1666,18 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
                                 handleCopyInviteSnippet(e, session)
                               }
                               aria-label={copiedId === session.id ? 'Session invite copied' : 'Copy session invite'}
-                              className="h-11 w-11 sm:w-auto sm:h-7 px-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200/90 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white font-semibold shadow-2xs inline-flex items-center gap-1 transition-all duration-150 active:scale-[0.97] cursor-pointer"
+                              className="h-11 w-11 sm:w-auto sm:h-7 max-sm:px-0 sm:px-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200/90 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white font-semibold shadow-2xs inline-flex items-center justify-center gap-1 transition-all duration-150 active:scale-[0.97] cursor-pointer"
                             >
                               {copiedId === session.id ? (
                                 <>
-                                  <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                                  <Check className="w-4 h-4 sm:w-3 sm:h-3 text-emerald-600 dark:text-emerald-400" />
                                   <span className="hidden sm:inline text-emerald-700 dark:text-emerald-400">
                                     Copied
                                   </span>
                                 </>
                               ) : (
                                 <>
-                                  <Copy className="w-3 h-3 text-slate-500 dark:text-slate-400" />
+                                  <Copy className="w-4 h-4 sm:w-3 sm:h-3 text-slate-500 dark:text-slate-400" />
                                   <span className="hidden sm:inline">Invite</span>
                                 </>
                               )}
@@ -1692,10 +1692,10 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
                                 }}
                                 aria-label="Clone session for next week"
                                 title="Clone session for next week (+7 days)"
-                                className="h-11 sm:h-7 px-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200/90 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white font-semibold shadow-2xs inline-flex items-center gap-1 transition-all duration-150 active:scale-[0.97] cursor-pointer"
+                                className="h-11 sm:h-7 px-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200/90 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white font-semibold shadow-2xs inline-flex items-center justify-center gap-1 transition-all duration-150 active:scale-[0.97] cursor-pointer"
                               >
                                 <Repeat
-                                  className={`w-3 h-3 text-slate-500 dark:text-slate-400 ${
+                                  className={`w-4 h-4 sm:w-3 sm:h-3 text-slate-500 dark:text-slate-400 ${
                                     cloningId === session.id
                                       ? 'animate-spin'
                                       : ''

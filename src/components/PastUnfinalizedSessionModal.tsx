@@ -260,7 +260,7 @@ export const PastUnfinalizedSessionModal: React.FC<
                 type="button"
                 disabled={submitting}
                 onClick={onDismiss}
-                className="w-9 h-9 sm:w-8 sm:h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-all active:scale-95 cursor-pointer shrink-0 disabled:opacity-50"
+                className="w-11 h-11 sm:w-8 sm:h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-all active:scale-95 cursor-pointer shrink-0 disabled:opacity-50"
                 aria-label="Close finalize prompt"
               >
                 <X className="w-4 h-4" />

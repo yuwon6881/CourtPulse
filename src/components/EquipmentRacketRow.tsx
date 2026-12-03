@@ -83,7 +83,7 @@ const TrackPanel: React.FC<{
         </div>
       </div>
       {actions && (
-        <div className="grid grid-cols-2 gap-1.5 w-full sm:w-52 shrink-0">{actions}</div>
+        <div className="grid grid-cols-2 gap-2 sm:gap-1.5 w-full sm:w-52 shrink-0 max-sm:[&>button]:min-h-11">{actions}</div>
       )}
     </div>
     {meter}

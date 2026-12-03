@@ -2167,7 +2167,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                   onClick={() =>
                     void runTapRsvp(session.id, activePlayer, 'going', 100, 0)
                   }
-                  className="h-10 sm:h-9 px-4 rounded-xl font-semibold text-xs transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs flex-1 sm:flex-initial"
+                  className="h-11 sm:h-9 px-4 rounded-xl font-semibold text-xs transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs flex-1 sm:flex-initial"
                 >
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
                   <span>
@@ -2187,7 +2187,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                   onClick={() =>
                     void runTapRsvp(session.id, activePlayer, 'going', 100, 1)
                   }
-                  className="h-10 sm:h-9 px-3.5 rounded-xl font-semibold text-xs transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-white dark:bg-slate-800 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 shadow-2xs flex-1 sm:flex-initial"
+                  className="h-11 sm:h-9 px-3.5 rounded-xl font-semibold text-xs transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-white dark:bg-slate-800 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 shadow-2xs flex-1 sm:flex-initial"
                   title="Join and bring +1 guest (no account needed; guest share billed to you)"
                 >
                   <UserPlus className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -2204,14 +2204,14 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                     onClick={() =>
                       void runTapRsvp(session.id, activePlayer, 'going', 100, 1)
                     }
-                    className="h-10 sm:h-9 px-3.5 rounded-xl font-semibold text-xs transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-white dark:bg-slate-800 text-emerald-800 dark:text-emerald-300 border border-emerald-200/95 dark:border-emerald-700 hover:bg-emerald-50/80 dark:hover:bg-emerald-950/60 hover:border-emerald-300 shadow-2xs flex-1 sm:flex-initial"
+                    className="h-11 sm:h-9 px-3.5 rounded-xl font-semibold text-xs transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-white dark:bg-slate-800 text-emerald-800 dark:text-emerald-300 border border-emerald-200/95 dark:border-emerald-700 hover:bg-emerald-50/80 dark:hover:bg-emerald-950/60 hover:border-emerald-300 shadow-2xs flex-1 sm:flex-initial"
                     title="Bring a +1 guest without an account (guest fee billed to you)"
                   >
                     <UserPlus className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                     <span>+1 Guest</span>
                   </button>
                 ) : (
-                  <div className="h-10 sm:h-9 px-2.5 rounded-xl bg-white dark:bg-slate-800 border border-emerald-300 dark:border-emerald-700 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-900 dark:text-emerald-200 shadow-2xs">
+                  <div className="min-h-11 sm:min-h-0 sm:h-9 p-1 sm:py-0 px-2.5 rounded-xl bg-white dark:bg-slate-800 border border-emerald-300 dark:border-emerald-700 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-900 dark:text-emerald-200 shadow-2xs">
                     <UserPlus className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                     <span>
                       +{myGuestCount} {myGuestCount === 1 ? 'Guest' : 'Guests'}
@@ -2228,7 +2228,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                           Math.max(0, myGuestCount - 1)
                         )
                       }
-                      className="h-7 w-7 sm:h-6 sm:w-6 rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center text-slate-700 dark:text-slate-200 cursor-pointer"
+                      className="h-11 w-11 sm:h-6 sm:w-6 shrink-0 rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center text-slate-700 dark:text-slate-200 cursor-pointer"
                       aria-label="Remove 1 guest"
                       title={
                         canRemoveGuest
@@ -2255,7 +2255,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                           Math.min(4, myGuestCount + 1)
                         )
                       }
-                      className="h-7 w-7 sm:h-6 sm:w-6 rounded-lg bg-emerald-50 dark:bg-emerald-950/70 hover:bg-emerald-100 dark:hover:bg-emerald-900/80 disabled:opacity-40 flex items-center justify-center text-emerald-800 dark:text-emerald-300 cursor-pointer"
+                      className="h-11 w-11 sm:h-6 sm:w-6 shrink-0 rounded-lg bg-emerald-50 dark:bg-emerald-950/70 hover:bg-emerald-100 dark:hover:bg-emerald-900/80 disabled:opacity-40 flex items-center justify-center text-emerald-800 dark:text-emerald-300 cursor-pointer"
                       aria-label="Add another guest"
                       title="Add another guest"
                     >
@@ -2273,7 +2273,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                     setNowMs(Date.now());
                     setConfirmTapOutOpen(true);
                   }}
-                  className={`h-10 sm:h-9 px-3.5 rounded-xl font-semibold text-xs transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer disabled:cursor-not-allowed flex-1 sm:flex-initial ${
+                  className={`h-11 sm:h-9 px-3.5 rounded-xl font-semibold text-xs transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer disabled:cursor-not-allowed flex-1 sm:flex-initial ${
                     !policy.canTapOut
                       ? 'bg-slate-100/90 dark:bg-slate-800/70 text-slate-500 dark:text-slate-400 border border-slate-200/90 dark:border-slate-700/80 opacity-85'
                       : policy.isPenaltyWindow
@@ -2663,7 +2663,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowCostEditor((prev) => !prev)}
-                      className={`h-9 sm:h-8 px-2.5 rounded-lg border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                      className={`h-11 sm:h-8 px-2.5 rounded-lg border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                         showCostEditor
                           ? 'bg-slate-200/80 dark:bg-slate-700 border-slate-300 dark:border-slate-600 text-slate-900 dark:text-white'
                           : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
@@ -2685,7 +2685,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                           setFinalizeError(null);
                           setConfirmReopenSplitOpen(true);
                         }}
-                        className="h-9 sm:h-8 px-2.5 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/70 text-amber-900 dark:text-amber-300 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                        className="h-11 sm:h-8 px-2.5 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/70 text-amber-900 dark:text-amber-300 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                         title="Reopen session split and restore consumed wallet passes/credits"
                       >
                         <span>Reopen Split</span>
@@ -2698,7 +2698,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                         onClick={() => void handleSaveEstimate()}
                         disabled={!estimateDirty || isSavingEstimate}
                         title="Save these costs as the session estimate without finalizing the split or billing anyone"
-                        className="h-9 sm:h-8 px-3 text-xs font-semibold text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center"
+                        className="h-11 sm:h-8 px-3 text-xs font-semibold text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center"
                       >
                         {isSavingEstimate ? 'Saving…' : 'Save Estimate'}
                       </button>
@@ -2713,7 +2713,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                         setFinalizeAckUnallocated(false);
                         setConfirmFinalizeOpen(true);
                       }}
-                      className="col-span-2 sm:col-span-1 h-9 sm:h-8 px-3.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-emerald-600 inline-flex items-center justify-center"
+                      className="col-span-2 sm:col-span-1 h-11 sm:h-8 px-3.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-emerald-600 inline-flex items-center justify-center"
                     >
                       {isCompleted
                         ? `Recalculate (${money(draftTotalSessionFee)})`
@@ -3635,7 +3635,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                   <button
                     type="button"
                     onClick={() => void handleCopyMatchResults()}
-                    className="h-8 px-2.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
+                    className="h-11 sm:h-8 px-2.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
                     title="Copy match scores for group chat"
                   >
                     {copiedMatchResults ? (
@@ -4404,13 +4404,13 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                     readOnly
                     value={shareUrl}
                     onFocus={(e) => e.currentTarget.select()}
-                    className="font-mono text-xs text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-slate-800"
+                    className="max-sm:h-11 font-mono text-xs text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-slate-800"
                     containerClassName="flex-1 min-w-0"
                   />
                   <button
                     type="button"
                     onClick={handleCopyUrl}
-                    className={`h-11 sm:h-10 px-3.5 text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    className={`h-11 sm:h-10 max-sm:min-w-[6.25rem] px-3.5 text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                       copiedLink
                         ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700'
                         : 'text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700'
@@ -4524,7 +4524,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                     type="button"
                     onClick={() => setShowPaymentInfoModal(false)}
                     aria-label="Close payment info dialog"
-                    className="sm:hidden w-9 h-9 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 cursor-pointer shrink-0"
+                    className="sm:hidden w-11 h-11 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 cursor-pointer shrink-0"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -4668,7 +4668,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                               targetRsvpForPayment.feeShare.toFixed(2)
                             )
                           }
-                          className="h-8 px-3 text-xs font-semibold text-emerald-900 dark:text-emerald-200 bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 rounded-lg inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer shadow-2xs"
+                          className="h-11 sm:h-8 max-sm:min-w-20 px-3 text-xs font-semibold text-emerald-900 dark:text-emerald-200 bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 rounded-lg inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer shadow-2xs"
                         >
                           {copiedField === 'amount' ? (
                             <>
@@ -4707,7 +4707,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                               )
                             )
                           }
-                          className="h-8 px-3 text-xs font-semibold text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer shadow-2xs"
+                          className="h-11 sm:h-8 max-sm:min-w-20 px-3 text-xs font-semibold text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer shadow-2xs"
                         >
                           {copiedField === 'reference' ? (
                             <>
@@ -4731,14 +4731,17 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 min-w-0">
                           <Phone className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
-                          <span className="truncate">Phone (PayNow / Mobile)</span>
+                          <span className="truncate">
+                            <span className="sm:hidden">PayNow / Mobile</span>
+                            <span className="hidden sm:inline">Phone (PayNow / Mobile)</span>
+                          </span>
                         </span>
                         <button
                           type="button"
                           onClick={() =>
                             handleCopyField('phone', resolvedDetails.phoneNumber)
                           }
-                          className="h-8 px-3 text-xs font-semibold text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer shadow-2xs"
+                          className="h-11 sm:h-8 max-sm:min-w-20 px-3 text-xs font-semibold text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer shadow-2xs"
                         >
                           {copiedField === 'phone' ? (
                             <>
@@ -4787,7 +4790,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                               resolvedDetails.bankAccountNumber
                             )
                           }
-                          className="h-8 px-3 text-xs font-semibold text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer shadow-2xs"
+                          className="h-11 sm:h-8 max-sm:min-w-20 px-3 text-xs font-semibold text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer shadow-2xs"
                         >
                           {copiedField === 'bank' ? (
                             <>
