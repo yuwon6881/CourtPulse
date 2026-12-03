@@ -539,7 +539,7 @@ export const PaymentRequestBannerAndModal: React.FC<
                     <button
                       type="button"
                       onClick={onCloseAutoPrompt}
-                      className="w-full sm:w-auto h-10 sm:h-9 px-4 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-xl border border-slate-300 dark:border-slate-700 inline-flex items-center justify-center cursor-pointer"
+                      className="w-full sm:w-auto h-11 sm:h-9 px-4 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-xl border border-slate-300 dark:border-slate-700 inline-flex items-center justify-center cursor-pointer"
                     >
                       Close
                     </button>
@@ -550,7 +550,7 @@ export const PaymentRequestBannerAndModal: React.FC<
                           onCloseAutoPrompt();
                           onGoToLedger();
                         }}
-                        className="w-full sm:w-auto h-10 sm:h-9 px-4 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 dark:hover:bg-emerald-500 rounded-xl inline-flex items-center justify-center cursor-pointer shadow-xs"
+                        className="w-full sm:w-auto h-11 sm:h-9 px-4 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 dark:hover:bg-emerald-500 rounded-xl inline-flex items-center justify-center cursor-pointer shadow-xs"
                       >
                         View Full Ledger
                       </button>
@@ -1109,7 +1109,7 @@ export const PaymentRequestBannerAndModal: React.FC<
                                                 club: selectedGroup.club,
                                               })
                                             }
-                                            className="h-9 sm:h-8 px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl inline-flex items-center justify-center gap-1 whitespace-nowrap transition-all duration-150 active:scale-[0.97] disabled:opacity-45 cursor-pointer"
+                                            className="h-11 sm:h-8 px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl inline-flex items-center justify-center gap-1 whitespace-nowrap transition-all duration-150 active:scale-[0.97] disabled:opacity-45 cursor-pointer"
                                           >
                                             <Edit3 className="w-3.5 h-3.5 shrink-0" />
                                             <span>Edit Owe</span>
@@ -1124,7 +1124,7 @@ export const PaymentRequestBannerAndModal: React.FC<
                                                 onRejectSingle(rsvp.id)
                                               )
                                             }
-                                            className="h-9 sm:h-8 px-2.5 text-xs font-semibold text-rose-700 dark:text-rose-300 bg-white dark:bg-rose-950/35 border border-rose-200 dark:border-rose-800/70 hover:bg-rose-50 dark:hover:bg-rose-950/60 rounded-xl inline-flex items-center justify-center gap-1 whitespace-nowrap transition-all duration-150 active:scale-[0.97] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                                            className="h-11 sm:h-8 px-2.5 text-xs font-semibold text-rose-700 dark:text-rose-300 bg-white dark:bg-rose-950/35 border border-rose-200 dark:border-rose-800/70 hover:bg-rose-50 dark:hover:bg-rose-950/60 rounded-xl inline-flex items-center justify-center gap-1 whitespace-nowrap transition-all duration-150 active:scale-[0.97] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
                                           >
                                             <X className="w-3.5 h-3.5 shrink-0" />
                                             <span>Not Received</span>
@@ -1141,7 +1141,7 @@ export const PaymentRequestBannerAndModal: React.FC<
                                               )
                                             )
                                           }
-                                          className="h-9 sm:h-8 px-3 text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50/90 dark:bg-emerald-500/12 hover:bg-emerald-600 dark:hover:bg-emerald-600 hover:text-white dark:hover:text-white border border-emerald-200/90 dark:border-emerald-500/35 hover:border-emerald-600 rounded-xl inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-all duration-150 active:scale-[0.97] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                                          className="h-11 sm:h-8 px-3 text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50/90 dark:bg-emerald-500/12 hover:bg-emerald-600 dark:hover:bg-emerald-600 hover:text-white dark:hover:text-white border border-emerald-200/90 dark:border-emerald-500/35 hover:border-emerald-600 rounded-xl inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-all duration-150 active:scale-[0.97] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
                                         >
                                           <Check className="w-3.5 h-3.5 shrink-0" />
                                           <span>Confirm Received</span>
@@ -1267,7 +1267,7 @@ export const PaymentRequestBannerAndModal: React.FC<
                                           }
                                         });
                                       }}
-                                      className="h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap cursor-pointer disabled:opacity-50"
+                                      className="h-11 sm:h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap cursor-pointer disabled:opacity-50"
                                     >
                                       {isThisRowSubmitting ? 'Sending…' : 'Notify Owner'}
                                     </button>

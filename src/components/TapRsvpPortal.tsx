@@ -2616,10 +2616,10 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                             shuttlesUsed: Math.max(0, draft.shuttlesUsed - 1),
                           })
                         }
-                        className="h-7 w-7 sm:h-6 sm:w-6 rounded-md bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 cursor-pointer"
+                        className="h-9 w-9 sm:h-6 sm:w-6 rounded-lg sm:rounded-md bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 cursor-pointer"
                         title="Decrease shuttles by 1"
                       >
-                        <Minus className="w-3 h-3" />
+                        <Minus className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
                       </button>
                       <strong className="text-slate-900 dark:text-white px-1">
                         {draft.shuttlesUsed}
@@ -2639,10 +2639,10 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                             shuttlesUsed: draft.shuttlesUsed + 1,
                           })
                         }
-                        className="h-7 w-7 sm:h-6 sm:w-6 rounded-md bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 cursor-pointer"
+                        className="h-9 w-9 sm:h-6 sm:w-6 rounded-lg sm:rounded-md bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 cursor-pointer"
                         title="Increase shuttles by 1"
                       >
-                        <Plus className="w-3 h-3" />
+                        <Plus className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
                       </button>
                       <span className="text-slate-500 dark:text-slate-400">
                         × {money(draft.shuttleUnitCost)} ={' '}
@@ -3613,10 +3613,12 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
             className="space-y-4"
           >
             {/* Matches Sub-Toolbar: Filter + Log Match Toggle */}
-            <div className={`flex flex-wrap items-center justify-between gap-2.5 ${sessionMatches.length === 0 ? 'max-sm:hidden' : ''}`}>
-              <div className="flex flex-wrap items-center gap-2">
+            <div className={`flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5 ${sessionMatches.length === 0 ? 'max-sm:hidden' : ''}`}>
+              <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
                 <SegmentedControl
                   size="sm"
+                  fullWidth
+                  className="sm:w-auto"
                   options={[
                     {
                       value: 'all',
@@ -3631,26 +3633,6 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                     setSelectedMatchPlayerFilterId(null);
                   }}
                 />
-                {sessionMatches.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyMatchResults()}
-                    className="h-11 sm:h-8 px-2.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
-                    title="Copy match scores for group chat"
-                  >
-                    {copiedMatchResults ? (
-                      <>
-                        <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                        <span className="text-emerald-700 dark:text-emerald-400">Results Copied</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
-                        <span>Copy Results</span>
-                      </>
-                    )}
-                  </button>
-                )}
                 <AnimatePresence initial={false}>
                   {savedMatchNotice && (
                     <motion.span
@@ -3668,28 +3650,51 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                 </AnimatePresence>
               </div>
 
-              {canManageClub && onRecordMatch && (
-                <button
-                  type="button"
-                  onClick={() => setShowLogMatchDrawer((prev) => !prev)}
-                  aria-expanded={showLogMatchDrawer || sessionMatches.length === 0}
-                  className={`h-11 sm:h-8 px-3.5 rounded-xl sm:rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                    showLogMatchDrawer
-                      ? 'bg-slate-200 dark:bg-slate-700 text-slate-900 dark:text-white'
-                      : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs'
-                  }`}
-                >
-                  <Plus
-                    className={`w-3.5 h-3.5 transition-transform ${
-                      showLogMatchDrawer ? 'rotate-45' : ''
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                {sessionMatches.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyMatchResults()}
+                    className="flex-1 sm:flex-initial h-11 sm:h-8 px-3 sm:px-2.5 rounded-xl sm:rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
+                    title="Copy match scores for group chat"
+                  >
+                    {copiedMatchResults ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <span className="text-emerald-700 dark:text-emerald-400">Results Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
+                        <span>Copy Results</span>
+                      </>
+                    )}
+                  </button>
+                )}
+
+                {canManageClub && onRecordMatch && (
+                  <button
+                    type="button"
+                    onClick={() => setShowLogMatchDrawer((prev) => !prev)}
+                    aria-expanded={showLogMatchDrawer || sessionMatches.length === 0}
+                    className={`flex-1 sm:flex-initial h-11 sm:h-8 px-3.5 rounded-xl sm:rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                      showLogMatchDrawer
+                        ? 'bg-slate-200 dark:bg-slate-700 text-slate-900 dark:text-white'
+                        : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs'
                     }`}
-                  />
-                  <span>
-                    <span className="sm:hidden">{showLogMatchDrawer ? 'Hide logger' : 'Log match'}</span>
-                    <span className="hidden sm:inline">{showLogMatchDrawer ? 'Close Logger' : 'Log Match Score'}</span>
-                  </span>
-                </button>
-              )}
+                  >
+                    <Plus
+                      className={`w-3.5 h-3.5 transition-transform ${
+                        showLogMatchDrawer ? 'rotate-45' : ''
+                      }`}
+                    />
+                    <span>
+                      <span className="sm:hidden">{showLogMatchDrawer ? 'Hide logger' : 'Log match'}</span>
+                      <span className="hidden sm:inline">{showLogMatchDrawer ? 'Close Logger' : 'Log Match Score'}</span>
+                    </span>
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* Clean, Compact Horizontal Scoreboard Match Logger (Pre-bound to this session) */}
@@ -4344,6 +4349,9 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.16 }}
             className="fixed inset-0 z-50 bg-slate-950/55 dark:bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label={canManageClub && isCompleted ? 'Share Invite & Split Summary' : 'Share Session Invite'}
             {...backdropClose(() => setShowInviteModal(false))}
           >
             <motion.section
@@ -4487,6 +4495,9 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.16 }}
             className="fixed inset-0 z-50 bg-slate-950/55 dark:bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Payment Info"
             {...backdropClose(() => setShowPaymentInfoModal(false))}
           >
             <motion.section
@@ -4537,7 +4548,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                       onClick={() =>
                         setEditingPaymentConfig(!editingPaymentConfig)
                       }
-                      className="flex-1 sm:flex-initial h-9 px-3.5 text-xs font-semibold text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700 rounded-xl inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="flex-1 sm:flex-initial h-11 sm:h-9 px-3.5 text-xs font-semibold text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700 rounded-xl inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <Edit3 className="w-3.5 h-3.5 shrink-0" />
                       <span>
@@ -4640,7 +4651,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                     </div>
                     <button
                       type="submit"
-                      className="w-full sm:w-auto h-10 px-4 text-xs font-semibold text-white dark:text-slate-900 bg-slate-900 dark:bg-white hover:bg-slate-800 dark:hover:bg-slate-200 rounded-xl inline-flex items-center justify-center whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                      className="w-full sm:w-auto h-11 sm:h-10 px-4 text-xs font-semibold text-white dark:text-slate-900 bg-slate-900 dark:bg-white hover:bg-slate-800 dark:hover:bg-slate-200 rounded-xl inline-flex items-center justify-center whitespace-nowrap shrink-0 transition-colors cursor-pointer"
                     >
                       Save Payment Info
                     </button>
@@ -5340,6 +5351,9 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.16 }}
             className="fixed inset-0 z-50 bg-slate-950/55 dark:bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Edit Session"
             {...backdropClose(() => setShowEditSessionModal(false))}
           >
             <motion.form
@@ -5528,11 +5542,28 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                   >
                     <SegmentedControl
                       size="sm"
+                      fullWidth
                       value={editSessStatus}
                       onChange={setEditSessStatus}
                       options={[
-                        { value: 'pending', label: 'Proposed (Unbooked)' },
-                        { value: 'booked', label: 'Confirmed (Booked)' },
+                        {
+                          value: 'pending',
+                          label: (
+                            <>
+                              <span className="sm:hidden">Proposed</span>
+                              <span className="hidden sm:inline">Proposed (Unbooked)</span>
+                            </>
+                          ),
+                        },
+                        {
+                          value: 'booked',
+                          label: (
+                            <>
+                              <span className="sm:hidden">Booked</span>
+                              <span className="hidden sm:inline">Confirmed (Booked)</span>
+                            </>
+                          ),
+                        },
                         // A session only becomes completed by finalizing its split; offering it
                         // earlier would silently save "in play" instead.
                         ...(session.feeSplitFinalized || session.bookingStatus === 'completed'

@@ -152,6 +152,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
           <SegmentedControl
             size="sm"
+            fullWidth
+            className="sm:w-auto"
             options={[
               {
                 value: 'light',
@@ -343,7 +345,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenClubsView}
-                className="h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:hover:bg-emerald-500 text-white text-xs font-semibold transition-colors cursor-pointer shadow-xs"
+                className="h-11 sm:h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:hover:bg-emerald-500 text-white text-xs font-semibold transition-colors cursor-pointer shadow-xs"
               >
                 Browse Clubs
               </button>
@@ -427,7 +429,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           setLeaveClubError(null);
                           setPendingLeaveClub(club);
                         }}
-                        className="h-8 sm:h-7 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-rose-200 dark:hover:border-rose-800/80 hover:bg-rose-50 dark:hover:bg-rose-950/50 text-rose-700 dark:text-rose-400 disabled:opacity-45 disabled:cursor-not-allowed text-[11px] font-semibold inline-flex items-center gap-1 transition-colors shrink-0 cursor-pointer"
+                        className="h-10 sm:h-7 px-3 sm:px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-rose-200 dark:hover:border-rose-800/80 hover:bg-rose-50 dark:hover:bg-rose-950/50 text-rose-700 dark:text-rose-400 disabled:opacity-45 disabled:cursor-not-allowed text-xs sm:text-[11px] font-semibold inline-flex items-center gap-1 transition-colors shrink-0 cursor-pointer"
                       >
                         <LogOut className="w-3 h-3" />
                         <span>Leave Club</span>

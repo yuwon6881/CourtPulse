@@ -415,7 +415,7 @@ export const EquipmentLockerView: React.FC<EquipmentLockerViewProps> = ({
               <div className="p-6 text-center space-y-3">
                 <p className="text-xs text-slate-400 dark:text-slate-500">No shuttle tubes recorded.</p>
                 {isEditable && (
-                  <Button size="sm" onClick={() => setModal({ kind: 'add_tube' })}>
+                  <Button size="sm" className="hidden sm:inline-flex" onClick={() => setModal({ kind: 'add_tube' })}>
                     <Plus className="w-3.5 h-3.5" />
                     Add tube
                   </Button>

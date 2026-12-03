@@ -114,7 +114,7 @@ export const EquipmentStringingHistory: React.FC<StringingHistoryProps> = ({
             </StyledSelect>
 
             {hasArchivedLogs && onClearArchived && (
-              <Button size="sm" className="shrink-0" onClick={onClearArchived}>
+              <Button size="sm" className="shrink-0 max-sm:min-h-11" onClick={onClearArchived}>
                 Clear old logs
               </Button>
             )}
@@ -165,6 +165,7 @@ export const EquipmentStringingHistory: React.FC<StringingHistoryProps> = ({
               <div className="flex items-center gap-1.5">
                 <Button
                   size="sm"
+                  className="max-sm:min-h-11 max-sm:min-w-11"
                   disabled={history.page <= 1}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
                   aria-label="Previous history page"
@@ -173,6 +174,7 @@ export const EquipmentStringingHistory: React.FC<StringingHistoryProps> = ({
                 </Button>
                 <Button
                   size="sm"
+                  className="max-sm:min-h-11 max-sm:min-w-11"
                   disabled={!history.hasMore}
                   onClick={() => setPage((p) => Math.min(history.totalPages, p + 1))}
                   aria-label="Next history page"

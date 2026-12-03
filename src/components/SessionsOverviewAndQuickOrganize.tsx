@@ -694,6 +694,9 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
             exit={{ opacity: 0 }}
             transition={{ duration: 0.15 }}
             className="fixed inset-0 z-50 bg-slate-950/55 dark:bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label={cloneSourceSession ? 'Clone Session (+7d)' : 'Schedule Session'}
             {...backdropClose(closeSessionModal)}
           >
             <motion.section
@@ -726,7 +729,7 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
                 <button
                   type="button"
                   onClick={closeSessionModal}
-                  className="w-9 h-9 sm:w-8 sm:h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/30 shrink-0 cursor-pointer"
+                  className="w-11 h-11 sm:w-8 sm:h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/30 shrink-0 cursor-pointer"
                   aria-label="Close modal"
                 >
                   <X className="w-4 h-4" />
@@ -1000,7 +1003,7 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
                                 ),
                               })
                             }
-                            className={`flex-1 h-6 rounded-md text-[11px] font-mono font-semibold transition-colors cursor-pointer ${
+                            className={`flex-1 h-9 sm:h-6 rounded-lg sm:rounded-md text-xs sm:text-[11px] font-mono font-semibold transition-colors cursor-pointer ${
                               isSelected
                                 ? 'bg-emerald-600 text-white shadow-2xs'
                                 : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300'
@@ -1066,7 +1069,7 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
                           key={cap}
                           type="button"
                           onClick={() => updateParsed({ maxPlayers: cap })}
-                          className={`flex-1 h-6 rounded-md text-[11px] font-mono font-semibold transition-colors cursor-pointer ${
+                          className={`flex-1 h-9 sm:h-6 rounded-lg sm:rounded-md text-xs sm:text-[11px] font-mono font-semibold transition-colors cursor-pointer ${
                             parsed.maxPlayers === cap
                               ? 'bg-emerald-600 text-white shadow-2xs'
                               : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300'
@@ -1110,18 +1113,18 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
                 )}
                 </div>
 
-                <div className="flex flex-wrap items-center justify-end gap-2 px-4 sm:px-6 py-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-4 border-t border-slate-100 dark:border-slate-800/90 bg-slate-50/75 dark:bg-slate-950/60 shrink-0">
+                <div className="flex items-center justify-end gap-2 px-4 sm:px-6 py-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-4 border-t border-slate-100 dark:border-slate-800/90 bg-slate-50/75 dark:bg-slate-950/60 shrink-0">
                   <button
                     type="button"
                     onClick={closeSessionModal}
-                    className="h-11 sm:h-10 px-4 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 sm:bg-slate-100 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 sm:border-transparent rounded-xl inline-flex items-center justify-center transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 cursor-pointer"
+                    className="flex-1 sm:flex-initial h-11 sm:h-10 px-4 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 sm:bg-slate-100 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 sm:border-transparent rounded-xl inline-flex items-center justify-center transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={isSubmittingModal}
-                    className="min-h-11 sm:h-10 sm:min-h-0 px-4 sm:px-5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 dark:hover:bg-emerald-500 border border-emerald-700/20 dark:border-emerald-500/40 rounded-xl inline-flex items-center justify-center gap-1.5 sm:whitespace-nowrap transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-emerald-500/20 shadow-[0_1px_2px_rgba(6,78,59,0.22),inset_0_1px_0_rgba(255,255,255,0.16)] dark:shadow-xs cursor-pointer disabled:opacity-60"
+                    className="flex-[1.6] sm:flex-initial min-h-11 sm:h-10 sm:min-h-0 px-4 sm:px-5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 dark:hover:bg-emerald-500 border border-emerald-700/20 dark:border-emerald-500/40 rounded-xl inline-flex items-center justify-center gap-1.5 sm:whitespace-nowrap transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-emerald-500/20 shadow-[0_1px_2px_rgba(6,78,59,0.22),inset_0_1px_0_rgba(255,255,255,0.16)] dark:shadow-xs cursor-pointer disabled:opacity-60"
                   >
                     {cloneSourceSession ? (
                       <Repeat className="w-4 h-4" />

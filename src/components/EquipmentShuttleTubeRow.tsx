@@ -34,7 +34,7 @@ export const EquipmentShuttleTubeRow = React.memo<ShuttleTubeRowProps>(
           </div>
 
           {!readOnly && (
-            <div className="grid grid-cols-2 gap-1.5 w-full sm:w-52 shrink-0">
+            <div className="grid grid-cols-2 gap-2 sm:gap-1.5 w-full sm:w-52 shrink-0 max-sm:[&>button]:min-h-11">
               {isFinished ? (
                 <>
                   <Button size="sm" variant="success" onClick={() => onRestockTube(tube.id)}>

@@ -41,7 +41,7 @@ const TONE_BADGE: Record<StatTone, string> = {
 const StatTile: React.FC<{
   icon: React.ReactNode;
   tone: StatTone;
-  label: string;
+  label: React.ReactNode;
   value: React.ReactNode;
   index: number;
 }> = ({ icon, tone, label, value, index }) => (
@@ -94,7 +94,12 @@ export const EquipmentLockerStats: React.FC<{ summary: EquipmentIndex['summary']
       index={3}
       tone="violet"
       icon={<Activity className="w-4 h-4" />}
-      label="Average tension today"
+      label={
+        <>
+          <span className="sm:hidden">Avg tension</span>
+          <span className="hidden sm:inline">Average tension today</span>
+        </>
+      }
       value={summary.meanEffectiveTension !== null ? `${summary.meanEffectiveTension} lbs` : '—'}
     />
   </div>

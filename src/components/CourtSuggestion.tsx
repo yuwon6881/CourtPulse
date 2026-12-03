@@ -64,17 +64,18 @@ export const CourtSuggestion: React.FC<CourtSuggestionProps> = ({
             )}
             {advice.totalCost !== null && <span className="font-mono"> )</span>}
           </span>
-          <span className="text-slate-500 dark:text-slate-400">
-            · {advice.goingCount} going · {statusNote}
+          <span className="text-slate-500 dark:text-slate-400 basis-full sm:basis-auto">
+            <span className="hidden sm:inline">· </span>
+            {advice.goingCount} going · {statusNote}
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-2 sm:gap-1.5 shrink-0 w-full sm:w-auto">
           {onApply && advice.totalCost !== null && !applied && (
             <button
               type="button"
               onClick={() => onApply(advice.recommendedCourts, advice.totalCost as number)}
-              className="h-6 px-2.5 rounded-md bg-amber-500/90 hover:bg-amber-600 text-white text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap shadow-2xs"
+              className="flex-1 sm:flex-initial h-9 sm:h-6 px-3 sm:px-2.5 rounded-lg sm:rounded-md bg-amber-500/90 hover:bg-amber-600 text-white text-xs sm:text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap shadow-2xs"
             >
               Use {formatCourtCount(advice.recommendedCourts)} ({money(advice.totalCost)})
             </button>
@@ -83,7 +84,7 @@ export const CourtSuggestion: React.FC<CourtSuggestionProps> = ({
             <button
               type="button"
               onClick={() => setShowDetails((prev) => !prev)}
-              className="h-6 px-2 rounded-md text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-amber-100/60 dark:hover:bg-amber-900/40 inline-flex items-center gap-1 transition-colors cursor-pointer"
+              className="h-9 sm:h-6 px-3 sm:px-2 rounded-lg sm:rounded-md text-xs sm:text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-amber-100/60 dark:hover:bg-amber-900/40 inline-flex items-center justify-center gap-1 transition-colors cursor-pointer"
             >
               <span>{showDetails ? 'Hide' : 'Compare'}</span>
               <ChevronDown

@@ -271,7 +271,7 @@ export const PastUnfinalizedSessionModal: React.FC<
             <div className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-4">
               {/* Session switcher when multiple past sessions are pending */}
               {sessions.length > 1 && (
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
                   {sessions.map((s) => {
                     const isActive = s.id === activeSession.id;
                     const sDate = getSessionDateDisplay(s.sessionDate);
@@ -281,7 +281,7 @@ export const PastUnfinalizedSessionModal: React.FC<
                         type="button"
                         disabled={submitting}
                         onClick={() => setSelectedId(s.id)}
-                        className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap border transition-colors cursor-pointer shrink-0 ${
+                        className={`min-h-9 sm:min-h-0 px-3 sm:px-2.5 py-1.5 rounded-lg text-xs sm:text-[11px] font-semibold whitespace-nowrap border transition-colors cursor-pointer shrink-0 ${
                           isActive
                             ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-400 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200'
                             : 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -355,9 +355,10 @@ export const PastUnfinalizedSessionModal: React.FC<
               {/* Cost confirmation inputs */}
               {readiness.canFinalize ? (
                 <div className="space-y-3">
-                  <div className="grid grid-cols-3 gap-2.5">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                     <StyledInput
                       label="Court Fee"
+                      containerClassName="col-span-2 sm:col-span-1"
                       prefixText={getClubCurrencySymbol(activeClub)}
                       type="number"
                       min={0}
@@ -490,12 +491,12 @@ export const PastUnfinalizedSessionModal: React.FC<
                 Not Now
               </button>
 
-              <div className="flex flex-wrap items-center justify-end gap-2">
+              <div className="flex items-center justify-end gap-2 w-full sm:w-auto">
                 <button
                   type="button"
                   disabled={submitting}
                   onClick={() => onReviewSession(activeSession.id)}
-                  className="min-h-11 sm:min-h-9 px-3.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold inline-flex items-center justify-center gap-1 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50"
+                  className="flex-1 sm:flex-initial min-h-11 sm:min-h-9 px-3.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold inline-flex items-center justify-center gap-1 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50"
                 >
                   <span><span className="sm:hidden">Review</span><span className="hidden sm:inline">Review Session</span></span>
                   <ChevronRight className="w-3.5 h-3.5" />
@@ -506,7 +507,7 @@ export const PastUnfinalizedSessionModal: React.FC<
                     type="button"
                     disabled={submitting || !feeCheck.ok}
                     onClick={() => void handleConfirmFinalize()}
-                    className="min-h-11 sm:min-h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:hover:bg-emerald-500 disabled:bg-slate-300 dark:disabled:bg-slate-700 dark:disabled:text-slate-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer shadow-xs"
+                    className="flex-1 sm:flex-initial min-h-11 sm:min-h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:hover:bg-emerald-500 disabled:bg-slate-300 dark:disabled:bg-slate-700 dark:disabled:text-slate-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer shadow-xs"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                     <span>{submitting ? 'Finalizing...' : 'Finalize Split'}</span>

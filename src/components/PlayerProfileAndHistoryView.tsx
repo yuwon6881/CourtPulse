@@ -1197,20 +1197,20 @@ export const PlayerProfileAndHistoryView: React.FC<
           {matchHistoryEnabled && (
             <>
               {/* Metric 1: Rating & Next Division Progress */}
-              <div className="bg-slate-50/70 dark:bg-slate-950/60 rounded-xl border border-slate-200/70 dark:border-slate-800 p-3.5 space-y-2">
-                <div className="flex items-center justify-between text-xs">
+              <div className="bg-slate-50/70 dark:bg-slate-950/60 rounded-xl border border-slate-200/70 dark:border-slate-800 p-3 sm:p-3.5 space-y-2 min-w-0">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-0.5 sm:gap-2 text-xs">
                   <span className="text-slate-600 dark:text-slate-400 font-semibold">Club Rating</span>
-                  <span className="font-mono tabular-nums text-[11px] text-slate-600 dark:text-slate-400">
+                  <span className="font-mono tabular-nums text-[11px] text-slate-500 dark:text-slate-400 truncate">
                     {tierMilestone.pointsNeeded > 0
                       ? `${tierMilestone.pointsNeeded} pts to ${tierMilestone.nextLabel}`
                       : tierMilestone.nextLabel}
                   </span>
                 </div>
-                <div className="flex items-baseline justify-between font-mono tabular-nums">
-                  <span className="text-2xl font-bold text-slate-900 dark:text-white">
+                <div className="flex items-baseline justify-between gap-1 font-mono tabular-nums">
+                  <span className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
                     {targetRankedPlayer.ratingScore}
                   </span>
-                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 shrink-0">
                     Tier {targetRankedPlayer.tier}
                   </span>
                 </div>
@@ -1225,44 +1225,53 @@ export const PlayerProfileAndHistoryView: React.FC<
               </div>
 
               {/* Metric 2: Career Win Rate & Format Split */}
-              <div className="bg-slate-50/70 dark:bg-slate-950/60 rounded-xl border border-slate-200/70 dark:border-slate-800 p-3.5 space-y-2">
-                <div className="flex items-center justify-between text-xs">
+              <div className="bg-slate-50/70 dark:bg-slate-950/60 rounded-xl border border-slate-200/70 dark:border-slate-800 p-3 sm:p-3.5 space-y-2 min-w-0">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-0.5 sm:gap-2 text-xs">
                   <span className="text-slate-600 dark:text-slate-400 font-semibold">Career Record</span>
-                  <span className="font-mono tabular-nums text-slate-700 dark:text-slate-300 font-semibold">
+                  <span className="font-mono tabular-nums text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 font-semibold">
                     {targetRankedPlayer.gamesPlayed} Games
                   </span>
                 </div>
-                <div className="flex items-baseline justify-between font-mono tabular-nums">
-                  <span className="text-2xl font-bold text-slate-900 dark:text-white">
+                <div className="flex items-baseline justify-between gap-1 font-mono tabular-nums">
+                  <span className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
                     {targetRankedPlayer.winRate.toFixed(0)}%
                   </span>
-                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 shrink-0">
                     {targetRankedPlayer.wins}W–{targetRankedPlayer.losses}L
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-600 dark:text-slate-400 font-mono tabular-nums">
-                  Doubles {targetRankedPlayer.doublesWins}–
-                  {targetRankedPlayer.doublesLosses} · Singles{' '}
-                  {targetRankedPlayer.singlesWins}–{targetRankedPlayer.singlesLosses}
+                <p className="text-[11px] text-slate-600 dark:text-slate-400 font-mono tabular-nums flex flex-wrap gap-x-2 gap-y-0.5">
+                  <span>
+                    <span className="sm:hidden">D</span>
+                    <span className="hidden sm:inline">Doubles</span>{' '}
+                    {targetRankedPlayer.doublesWins}–{targetRankedPlayer.doublesLosses}
+                  </span>
+                  <span aria-hidden="true" className="hidden sm:inline">·</span>
+                  <span>
+                    <span className="sm:hidden">S</span>
+                    <span className="hidden sm:inline">Singles</span>{' '}
+                    {targetRankedPlayer.singlesWins}–{targetRankedPlayer.singlesLosses}
+                  </span>
                 </p>
               </div>
 
               {/* Metric 3: Point Differential & Rally Efficiency */}
-              <div className="bg-slate-50/70 dark:bg-slate-950/60 rounded-xl border border-slate-200/70 dark:border-slate-800 p-3.5 space-y-2">
-                <div className="flex items-center justify-between text-xs">
+              <div className="bg-slate-50/70 dark:bg-slate-950/60 rounded-xl border border-slate-200/70 dark:border-slate-800 p-3 sm:p-3.5 space-y-2 min-w-0">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-0.5 sm:gap-2 text-xs">
                   <span className="text-slate-600 dark:text-slate-400 font-semibold">
-                    Avg Point Diff / Game
+                    <span className="sm:hidden">Avg Pt Diff</span>
+                    <span className="hidden sm:inline">Avg Point Diff / Game</span>
                   </span>
-                  <span className="font-mono tabular-nums text-slate-600 dark:text-slate-400 text-[11px]">
+                  <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400 text-[11px]">
                     Net{' '}
                     {targetRankedPlayer.pointDiff >= 0
                       ? `+${targetRankedPlayer.pointDiff}`
                       : targetRankedPlayer.pointDiff}
                   </span>
                 </div>
-                <div className="flex items-baseline justify-between font-mono tabular-nums">
+                <div className="flex items-baseline justify-between gap-1 font-mono tabular-nums">
                   <span
-                    className={`text-2xl font-bold ${
+                    className={`text-xl sm:text-2xl font-bold ${
                       targetRankedPlayer.avgPointDiff >= 0
                         ? 'text-emerald-700 dark:text-emerald-400'
                         : 'text-slate-700 dark:text-slate-300'
@@ -1272,31 +1281,33 @@ export const PlayerProfileAndHistoryView: React.FC<
                       ? `+${targetRankedPlayer.avgPointDiff.toFixed(1)}`
                       : targetRankedPlayer.avgPointDiff.toFixed(1)}
                   </span>
-                  <span className="text-xs text-slate-600 dark:text-slate-400">pts/game</span>
+                  <span className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 shrink-0">pts/g</span>
                 </div>
-                <p className="text-[11px] text-slate-600 dark:text-slate-400 font-mono tabular-nums">
-                  {targetRankedPlayer.pointsScored} scored ·{' '}
-                  {targetRankedPlayer.pointsConceded} conceded
+                <p className="text-[11px] text-slate-600 dark:text-slate-400 font-mono tabular-nums flex flex-wrap gap-x-2 gap-y-0.5">
+                  <span>{targetRankedPlayer.pointsScored} for</span>
+                  <span aria-hidden="true" className="hidden sm:inline">·</span>
+                  <span>{targetRankedPlayer.pointsConceded} agst</span>
                 </p>
               </div>
             </>
           )}
 
           {/* Metric 4: Attendance & Wallet Balance Summary */}
-          <div className="bg-slate-50/70 dark:bg-slate-950/60 rounded-xl border border-slate-200/70 dark:border-slate-800 p-3.5 space-y-2">
-            <div className="flex items-center justify-between text-xs">
+          <div className="bg-slate-50/70 dark:bg-slate-950/60 rounded-xl border border-slate-200/70 dark:border-slate-800 p-3 sm:p-3.5 space-y-2 min-w-0">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-0.5 sm:gap-2 text-xs">
               <span className="text-slate-600 dark:text-slate-400 font-semibold">
-                Sessions &amp; Balance
+                <span className="sm:hidden">Sessions</span>
+                <span className="hidden sm:inline">Sessions &amp; Balance</span>
               </span>
-              <span className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400 font-semibold">
+              <span className="font-mono tabular-nums text-[11px] sm:text-xs text-emerald-700 dark:text-emerald-400 font-semibold">
                 {attendanceStats.reliabilityRate}% Reliable
               </span>
             </div>
-            <div className="flex items-baseline justify-between font-mono tabular-nums">
-              <span className="text-2xl font-bold text-slate-900 dark:text-white">
+            <div className="flex items-baseline justify-between gap-1 font-mono tabular-nums">
+              <span className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
                 {attendanceStats.attendedCount}
               </span>
-              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <span className="text-[11px] sm:text-xs font-semibold text-slate-700 dark:text-slate-300 truncate">
                 {financialStats.totalUnpaidAmount > 0
                   ? `Owes ${allClubsMoney(financialStats.totalUnpaidAmount)}`
                   : creditBal > 0
@@ -1304,13 +1315,13 @@ export const PlayerProfileAndHistoryView: React.FC<
                   : `${allClubsMoney(0)} Owed`}
               </span>
             </div>
-            <p className="text-[11px] text-slate-600 dark:text-slate-400 font-mono tabular-nums">
+            <p className="text-[11px] text-slate-600 dark:text-slate-400 font-mono tabular-nums truncate">
               {freePasses > 0
-                ? `${freePasses} Free Pass${freePasses > 1 ? 'es' : ''} · `
+                ? `${freePasses} Pass${freePasses > 1 ? 'es' : ''} · `
                 : isWaived
-                ? 'VIP Fee Waiver · '
+                ? 'VIP Waiver · '
                 : ''}
-              Paid {allClubsMoney(financialStats.totalPaidAmount)} lifetime
+              Paid {allClubsMoney(financialStats.totalPaidAmount)}
             </p>
           </div>
         </div>

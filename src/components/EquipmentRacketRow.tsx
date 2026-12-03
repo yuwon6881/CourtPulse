@@ -150,12 +150,12 @@ export const EquipmentRacketRow = React.memo<RacketRowProps>(
 
     return (
       <article className="p-4 sm:p-5 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0 flex-wrap">
+        <div className="flex items-start sm:items-center justify-between gap-2">
+          <div className="min-w-0 flex flex-col sm:flex-row sm:items-center sm:gap-2">
             <h3 className="text-sm font-bold text-slate-900 dark:text-white truncate">{displayTitle}</h3>
             {displayTitle !== fullModelText && (
               <>
-                <Dot />
+                <span className="hidden sm:inline"><Dot /></span>
                 <span className="text-xs text-slate-500 dark:text-slate-400 truncate">{fullModelText}</span>
               </>
             )}

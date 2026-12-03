@@ -420,7 +420,7 @@ export const LeaderboardAndTierView: React.FC<LeaderboardAndTierViewProps> = ({
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="h-8 px-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+                className="h-11 sm:h-8 px-4 sm:px-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
               >
                 Clear Search
               </button>
@@ -636,33 +636,27 @@ export const LeaderboardAndTierView: React.FC<LeaderboardAndTierViewProps> = ({
                             </span>
                           )}
                         </div>
-                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
+                        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-slate-600 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
                           {posLabel && (
-                            <>
-                              <span
-                                className={`font-sans ${
-                                  isTopThree
-                                    ? 'font-semibold text-emerald-700 dark:text-emerald-400'
-                                    : 'text-slate-500 dark:text-slate-400'
-                                }`}
-                              >
-                                {posLabel}
-                              </span>
-                              <span aria-hidden="true">·</span>
-                            </>
+                            <span
+                              className={`font-sans ${
+                                isTopThree
+                                  ? 'font-semibold text-emerald-700 dark:text-emerald-400'
+                                  : 'text-slate-500 dark:text-slate-400'
+                              }`}
+                            >
+                              {posLabel}
+                            </span>
                           )}
                           <span>
                             {p.displayWins}W–{p.displayLosses}L (
                             {p.displayWinRate.toFixed(0)}%)
                           </span>
                           {formatFilter === 'all' && (
-                            <>
-                              <span aria-hidden="true">·</span>
-                              <span className="text-slate-500 dark:text-slate-400">
-                                S {p.singlesWins}–{p.singlesLosses} / D{' '}
-                                {p.doublesWins}–{p.doublesLosses}
-                              </span>
-                            </>
+                            <span className="text-slate-500 dark:text-slate-400 basis-full">
+                              S {p.singlesWins}–{p.singlesLosses} / D{' '}
+                              {p.doublesWins}–{p.doublesLosses}
+                            </span>
                           )}
                         </div>
                       </div>
@@ -765,7 +759,7 @@ export const LeaderboardAndTierView: React.FC<LeaderboardAndTierViewProps> = ({
                       type="button"
                       onClick={() => setExpandedPlayerId(null)}
                       aria-label="Close modal"
-                      className="w-9 h-9 sm:w-8 sm:h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 shrink-0 cursor-pointer"
+                      className="w-11 h-11 sm:w-8 sm:h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 shrink-0 cursor-pointer"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -882,7 +876,7 @@ export const LeaderboardAndTierView: React.FC<LeaderboardAndTierViewProps> = ({
                           setExpandedPlayerId(null);
                           onOpenProfileView(targetId);
                         }}
-                        className="h-11 sm:h-9 px-3.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold cursor-pointer"
+                        className="flex-1 sm:flex-initial h-11 sm:h-9 px-3.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold cursor-pointer"
                       >
                         <span className="sm:hidden">View profile</span><span className="hidden sm:inline">View Full Profile</span>
                       </button>
@@ -892,7 +886,7 @@ export const LeaderboardAndTierView: React.FC<LeaderboardAndTierViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setExpandedPlayerId(null)}
-                      className="h-11 sm:h-9 px-4 rounded-xl bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-900 text-xs font-semibold cursor-pointer"
+                      className="flex-1 sm:flex-initial h-11 sm:h-9 px-4 rounded-xl bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-900 text-xs font-semibold cursor-pointer"
                     >
                       Close
                     </button>

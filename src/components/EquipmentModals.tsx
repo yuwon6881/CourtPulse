@@ -167,7 +167,7 @@ export const RestringModal: React.FC<RestringModalProps> = ({
           }}
           placeholder="e.g. Yonex Exbolt 65 or BG80"
         />
-        <div className="flex flex-wrap items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-1">
           {POPULAR_STRINGS.map((preset) => (
             <button
               key={preset}
@@ -176,7 +176,7 @@ export const RestringModal: React.FC<RestringModalProps> = ({
                 setStringModel(preset);
                 if (stringError) setStringError('');
               }}
-              className={`h-6 px-2 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+              className={`h-9 sm:h-6 px-2.5 sm:px-2 rounded-lg sm:rounded-md text-xs sm:text-[11px] font-medium transition-colors cursor-pointer ${
                 stringModel.trim() === preset
                   ? 'bg-emerald-600 text-white'
                   : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300'

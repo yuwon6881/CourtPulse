@@ -140,7 +140,7 @@ export const SharedSessionPreviewScreen: React.FC<
             <button
               type="button"
               onClick={onSignIn}
-              className="h-9 px-2.5 sm:px-3.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 rounded-xl transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap"
+              className="h-10 sm:h-9 px-2.5 sm:px-3.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 rounded-xl transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap"
             >
               <LogIn className="w-3.5 h-3.5 text-slate-600 dark:text-slate-400" />
               <span>Sign In</span>
@@ -148,7 +148,7 @@ export const SharedSessionPreviewScreen: React.FC<
             <button
               type="button"
               onClick={onJoinSession}
-              className="h-9 px-2.5 sm:px-3.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap"
+              className="h-10 sm:h-9 px-2.5 sm:px-3.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap"
             >
               <UserPlus className="w-3.5 h-3.5" />
               <span>Sign Up</span>
@@ -910,14 +910,14 @@ export const VerifyEmailScreen: React.FC<VerifyEmailScreenProps> = ({
             type="button"
             disabled={busy}
             onClick={handleResend}
-            className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+            className="min-h-11 sm:min-h-0 font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
           >
             Resend email
           </button>
           <button
             type="button"
             onClick={onSignOut}
-            className="font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+            className="min-h-11 sm:min-h-0 font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer"
           >
             Use a different account
           </button>
@@ -1133,7 +1133,7 @@ export const ProfileSetupScreen: React.FC<ProfileSetupScreenProps> = ({
                     type="button"
                     disabled={busy}
                     onClick={() => void run(() => onRequestClaim(p.id))}
-                    className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 dark:hover:bg-emerald-500 text-white text-xs font-semibold shrink-0 cursor-pointer shadow-2xs"
+                    className="h-10 sm:h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 dark:hover:bg-emerald-500 text-white text-xs font-semibold shrink-0 cursor-pointer shadow-2xs"
                   >
                     This is me
                   </button>
@@ -1147,7 +1147,7 @@ export const ProfileSetupScreen: React.FC<ProfileSetupScreenProps> = ({
       <button
         type="button"
         onClick={onSignOut}
-        className="w-full text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+        className="w-full min-h-11 sm:min-h-0 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer"
       >
         Sign out
       </button>
@@ -1266,7 +1266,7 @@ export const ClubJoinPromptModal: React.FC<ClubJoinPromptModalProps> = ({
           </p>
         )}
 
-        <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-2.5 pt-1 [&>button]:justify-center">
+        <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-2.5 pt-1 max-sm:[&>button]:flex-1 [&>button]:justify-center">
           <button
             type="button"
             onClick={onDismiss}

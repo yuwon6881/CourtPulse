@@ -130,7 +130,7 @@ const NotificationRow: React.FC<NotificationRowProps> = ({
         }}
         aria-label={`Dismiss notification: ${item.title}`}
         title="Dismiss"
-        className="absolute top-2 right-2 w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700 cursor-pointer"
+        className="absolute top-1.5 right-1.5 w-10 h-10 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700 cursor-pointer"
       >
         <X className="w-3.5 h-3.5" />
       </button>
@@ -876,12 +876,12 @@ export const BrowserNotificationManager: React.FC<BrowserNotificationManagerProp
                         </span>
                       )}
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5 sm:gap-2">
                       {isAllowed && feed.length > 0 && (
                         <button
                           type="button"
                           onClick={handleClearAll}
-                          className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-rose-700 dark:hover:text-rose-400 hover:underline cursor-pointer"
+                          className="min-h-10 sm:min-h-0 px-1.5 text-xs sm:text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-rose-700 dark:hover:text-rose-400 hover:underline cursor-pointer"
                         >
                           Clear all
                         </button>
@@ -890,7 +890,7 @@ export const BrowserNotificationManager: React.FC<BrowserNotificationManagerProp
                         type="button"
                         onClick={() => setBellMenuOpen(false)}
                         aria-label="Close notifications panel"
-                        className="w-7 h-7 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 cursor-pointer"
+                        className="w-10 h-10 sm:w-7 sm:h-7 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 cursor-pointer"
                       >
                         <X className="w-4 h-4" />
                       </button>
@@ -916,7 +916,7 @@ export const BrowserNotificationManager: React.FC<BrowserNotificationManagerProp
                         onClick={() => {
                           handleRequestBrowserPermission();
                         }}
-                        className="h-10 sm:h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                        className="h-11 sm:h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
                       >
                         <Check className="w-3.5 h-3.5" />
                         <span>Allow Notifications</span>

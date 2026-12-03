@@ -1993,6 +1993,9 @@ export const SiteAdminUserManagement: React.FC<
             exit={{ opacity: 0 }}
             transition={{ duration: 0.16 }}
             className="fixed inset-0 z-50 bg-slate-950/55 dark:bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Add Member"
             {...backdropClose(() => setShowCreateForm(false))}
           >
             <motion.section
@@ -2019,7 +2022,7 @@ export const SiteAdminUserManagement: React.FC<
                   type="button"
                   onClick={() => setShowCreateForm(false)}
                   aria-label="Close add member modal"
-                  className="w-9 h-9 sm:w-8 sm:h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-400 cursor-pointer shrink-0"
+                  className="w-11 h-11 sm:w-8 sm:h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-400 cursor-pointer shrink-0"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -2068,7 +2071,7 @@ export const SiteAdminUserManagement: React.FC<
                   </div>
                 </div>
 
-                <div className="px-4 sm:px-6 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 flex flex-wrap items-center justify-end gap-2 shrink-0 max-sm:[&>button]:min-h-11">
+                <div className="px-4 sm:px-6 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 flex flex-wrap items-center justify-end gap-2 shrink-0 max-sm:[&>button]:flex-1 max-sm:[&>button]:min-h-11">
                   <button
                     type="button"
                     onClick={() => setShowCreateForm(false)}
@@ -2117,6 +2120,9 @@ export const SiteAdminUserManagement: React.FC<
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.16 }}
                 className="fixed inset-0 z-50 bg-slate-950/55 dark:bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+                role="dialog"
+                aria-modal="true"
+                aria-label={`${club.name} members`}
                 {...backdropClose(() => setInspectedPlatformClubId(null))}
               >
                 <motion.div
@@ -2146,7 +2152,7 @@ export const SiteAdminUserManagement: React.FC<
                       type="button"
                       onClick={() => setInspectedPlatformClubId(null)}
                       aria-label="Close club members modal"
-                      className="w-9 h-9 sm:w-8 sm:h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-400 cursor-pointer shrink-0"
+                      className="w-11 h-11 sm:w-8 sm:h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-400 cursor-pointer shrink-0"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -2166,7 +2172,7 @@ export const SiteAdminUserManagement: React.FC<
                             setInspectedPlatformClubId(null);
                             setAdminWorkspaceTab('owned_club');
                           }}
-                          className="w-full sm:w-auto h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                          className="w-full sm:w-auto h-11 sm:h-8 px-3 rounded-xl sm:rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           Open Club Ledger →
                         </button>
@@ -2459,7 +2465,7 @@ export const SiteAdminUserManagement: React.FC<
                       <button
                         type="button"
                         onClick={() => setEditingPlayerId(null)}
-                        className="w-9 h-9 sm:w-8 sm:h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer shrink-0"
+                        className="w-11 h-11 sm:w-8 sm:h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer shrink-0"
                         aria-label="Close modal"
                       >
                         <X className="w-4 h-4" />
