@@ -87,9 +87,15 @@ const ClubVisibilityBadge: React.FC<{ club: Pick<Club, 'visibility'> }> = ({
     </span>
   );
 
-const VISIBILITY_OPTIONS: { value: ClubVisibility; label: string }[] = [
-  { value: 'public', label: 'Public · Anyone can join' },
-  { value: 'private', label: 'Private · Owner approves' },
+const VISIBILITY_OPTIONS: { value: ClubVisibility; label: React.ReactNode }[] = [
+  {
+    value: 'public',
+    label: <><span className="sm:hidden">Public</span><span className="hidden sm:inline">Public · Anyone can join</span></>,
+  },
+  {
+    value: 'private',
+    label: <><span className="sm:hidden">Private</span><span className="hidden sm:inline">Private · Owner approves</span></>,
+  },
 ];
 
 interface AdminClubAndPolicySettingsProps {
@@ -1520,11 +1526,12 @@ export const AdminClubAndPolicySettings: React.FC<
                       </div>
                       <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                         {clubVisibility === 'private'
-                          ? 'Private: players can only request to join. You approve or decline each request from the Clubs page.'
-                          : 'Public: anyone can join instantly from the Clubs page or an invite link.'}
+                          ? <><span className="sm:hidden">Approve join requests from the Clubs page.</span><span className="hidden sm:inline">Private: players can only request to join. You approve or decline each request from the Clubs page.</span></>
+                          : <><span className="sm:hidden">Anyone can join without approval.</span><span className="hidden sm:inline">Public: anyone can join instantly from the Clubs page or an invite link.</span></>}
                       </p>
                       <SegmentedControl
                         size="sm"
+                        className="max-sm:w-full max-sm:[&>button]:min-h-11"
                         value={clubVisibility}
                         onChange={setClubVisibility}
                         options={VISIBILITY_OPTIONS}
@@ -1979,6 +1986,7 @@ export const AdminClubAndPolicySettings: React.FC<
                   </label>
                   <SegmentedControl
                     size="sm"
+                    className="max-sm:w-full max-sm:[&>button]:min-h-11"
                     value={newClubVisibility}
                     onChange={setNewClubVisibility}
                     options={VISIBILITY_OPTIONS}

@@ -442,9 +442,10 @@ export const EditOweAmountModal: React.FC<EditOweAmountModalProps> = ({
                     setRemainingInput('0.00');
                     setRemainingEdited(true);
                   }}
-                  className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                  className="text-xs sm:text-[11px] min-h-11 sm:min-h-0 font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
                 >
-                  Forgive remaining ({money(initialRemaining)}) → {money(0)} owed
+                  <span className="sm:hidden">Forgive balance</span>
+                  <span className="hidden sm:inline">Forgive remaining ({money(initialRemaining)}) → {money(0)} owed</span>
                 </button>
               ) : (
                 <span />
@@ -454,10 +455,11 @@ export const EditOweAmountModal: React.FC<EditOweAmountModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowCashPaidEditor(true)}
-                  className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:underline cursor-pointer inline-flex items-center gap-1"
+                  className="text-xs sm:text-[11px] min-h-11 sm:min-h-0 font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:underline cursor-pointer inline-flex items-center gap-1"
                 >
                   <Banknote className="w-3 h-3" />
-                  <span>Edit paid cash too</span>
+                  <span className="sm:hidden">Edit cash paid</span>
+                  <span className="hidden sm:inline">Edit paid cash too</span>
                 </button>
               )}
             </div>
@@ -465,8 +467,11 @@ export const EditOweAmountModal: React.FC<EditOweAmountModalProps> = ({
 
           {isValid && (
             <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/85 dark:bg-slate-950/60 px-3 py-2.5 text-xs text-slate-700 dark:text-slate-200 space-y-0.5">
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500 dark:text-slate-400">New bill status</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-500 dark:text-slate-400">
+                  <span className="sm:hidden">Bill status</span>
+                  <span className="hidden sm:inline">New bill status</span>
+                </span>
                 <span
                   className={`font-semibold ${
                     validRemaining <= 0.004
@@ -474,10 +479,19 @@ export const EditOweAmountModal: React.FC<EditOweAmountModalProps> = ({
                       : 'text-amber-700 dark:text-amber-300'
                   }`}
                 >
-                  {validRemaining <= 0.004 ? 'Settled (Paid)' : `Unpaid (${money(validRemaining)} due)`}
+                  <span className="sm:hidden">{validRemaining <= 0.004 ? 'Settled' : 'Unpaid'}</span>
+                  <span className="hidden sm:inline">{validRemaining <= 0.004 ? 'Settled (Paid)' : `Unpaid (${money(validRemaining)} due)`}</span>
                 </span>
               </div>
-              <div className="flex items-center justify-between font-mono tabular-nums">
+              <dl className="sm:hidden grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-3 gap-y-1 pt-1">
+                <dt className="text-slate-500 dark:text-slate-400">Cash paid</dt>
+                <dd className="text-right font-mono font-bold tabular-nums break-words">{money(validCashPaid)}</dd>
+                <dt className="text-slate-500 dark:text-slate-400">Still owed</dt>
+                <dd className="text-right font-mono font-bold tabular-nums break-words">{money(validRemaining)}</dd>
+                <dt className="text-slate-500 dark:text-slate-400">Paid + owed</dt>
+                <dd className="text-right font-mono font-bold tabular-nums break-words">{money(validCashPaid + validRemaining)}</dd>
+              </dl>
+              <div className="hidden sm:flex items-center justify-between font-mono tabular-nums">
                 <span className="font-sans text-slate-500 dark:text-slate-400">Cash paid + Still owed</span>
                 <span className="font-bold text-slate-900 dark:text-white">
                   {money(validCashPaid)} + {money(validRemaining)} = {money(validCashPaid + validRemaining)}

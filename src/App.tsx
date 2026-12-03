@@ -7446,6 +7446,7 @@ export default function App() {
                 activeClub={sessionsViewClub}
                 clubs={sessionTabClubs}
                 isAllClubsFilter={effectiveClubId === 'all'}
+                clubSelectorVisible={showTopClubSelectorOnTab}
                 sessions={clubSessions}
                 rsvps={clubRsvps}
                 matches={clubMatches}

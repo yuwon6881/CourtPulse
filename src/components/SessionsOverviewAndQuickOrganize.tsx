@@ -85,6 +85,7 @@ interface SessionsOverviewAndQuickOrganizeProps {
   activeClub: Club;
   clubs?: Club[];
   isAllClubsFilter?: boolean;
+  clubSelectorVisible?: boolean;
   sessions: Session[];
   rsvps: SessionRsvp[];
   matches: BadmintonMatch[];
@@ -119,6 +120,7 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
   activeClub,
   clubs = [],
   isAllClubsFilter = false,
+  clubSelectorVisible = false,
   sessions,
   rsvps,
   matches,
@@ -611,7 +613,7 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight font-display">
             Court Sessions
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+          <p className={`text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate ${clubSelectorVisible ? 'max-sm:hidden' : ''}`}>
             {isAllClubsFilter
               ? `All Joined Clubs (${clubs.length})`
               : activeClub.name}
@@ -1465,14 +1467,14 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
                                   {getTimeZoneShortLabel(sessionZone, nowMs)}
                                 </span>
                               </span>
-                              <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
+                              <span aria-hidden="true" className="hidden sm:inline text-slate-300 dark:text-slate-700">
                                 ·
                               </span>
                               <MapPin
-                                className="w-3 h-3 text-slate-400 dark:text-slate-500 shrink-0"
+                                className="hidden sm:block w-3 h-3 text-slate-400 dark:text-slate-500 shrink-0"
                                 aria-hidden="true"
                               />
-                              <span className="break-words">
+                              <span className="max-sm:basis-full break-words">
                                 {session.venue}
                                 {session.bookingStatus === 'booked' &&
                                 session.courtNumbers
@@ -1481,10 +1483,10 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
                               </span>
                               {isAllClubsFilter && (
                                 <>
-                                  <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
+                                  <span aria-hidden="true" className="hidden sm:inline text-slate-300 dark:text-slate-700">
                                     ·
                                   </span>
-                                  <span className="font-semibold text-slate-700 dark:text-slate-300 break-words">
+                                  <span className="max-sm:basis-full font-semibold text-slate-700 dark:text-slate-300 break-words">
                                     {sessionClub.name}
                                   </span>
                                 </>
@@ -1582,8 +1584,8 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
 
                       {/* Row 2: Roster fill, lineup, fee, and quick utilities */}
                       <div className="pt-2 sm:pt-3 border-t border-slate-100 dark:border-slate-800/90 flex flex-wrap sm:flex-nowrap sm:flex-col lg:flex-row items-center sm:items-stretch lg:items-center justify-between gap-2 sm:gap-3 text-xs text-slate-600 dark:text-slate-400">
-                        <div className="flex items-center gap-3 min-w-0 flex-1">
-                          <div className="w-22 shrink-0 space-y-1">
+                        <div className="flex items-center gap-3 min-w-0 sm:flex-1">
+                          <div className="w-16 sm:w-22 shrink-0 space-y-1">
                             <span className="font-mono tabular-nums font-bold text-slate-900 dark:text-white">
                               {goingHeadcount}/{session.maxPlayers}
                               <span className="font-sans font-medium text-slate-500 dark:text-slate-400">
@@ -1618,8 +1620,8 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
                           </p>
                         </div>
 
-                        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-x-3 gap-y-2 text-[11px] font-medium text-slate-500 dark:text-slate-400 shrink-0">
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <div className="contents sm:flex sm:flex-wrap sm:items-center sm:justify-end gap-x-3 gap-y-2 text-[11px] font-medium text-slate-500 dark:text-slate-400 shrink-0">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 max-sm:min-w-16 max-sm:flex-1 max-sm:text-[11px] max-sm:[overflow-wrap:anywhere]">
                             <span>
                               <span className="font-mono tabular-nums font-bold text-slate-800 dark:text-slate-200">
                                 {session.courtFee > 0
@@ -1657,7 +1659,7 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
                                 </>
                               )}
                           </div>
-                          <div className="flex items-center gap-1.5 shrink-0">
+                          <div className="flex items-center gap-1.5 shrink-0 max-sm:ml-auto max-sm:text-[11px]">
                             <button
                               type="button"
                               onClick={(e) =>
