@@ -2417,12 +2417,12 @@ export const SiteAdminUserManagement: React.FC<
 
                   {/* Compact Modal Header + Focused Section Tabs */}
                   <div className="px-4 sm:px-6 pt-3 sm:pt-4 pb-3 border-b border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3 shrink-0">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex items-start justify-between gap-2.5 sm:gap-3">
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
                         <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs flex items-center justify-center shrink-0 font-display">
                           {getInitials(player.name)}
                         </div>
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           <div className="flex items-baseline gap-2 min-w-0">
                             <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white font-display truncate">
                               {player.name}
@@ -2432,7 +2432,7 @@ export const SiteAdminUserManagement: React.FC<
                             </span>
                           </div>
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                            <span className="font-mono tabular-nums">
+                            <span className="font-mono tabular-nums whitespace-nowrap">
                               {player.ratingScore} pts ({player.wins}W–
                               {player.losses}L)
                             </span>
@@ -2444,32 +2444,32 @@ export const SiteAdminUserManagement: React.FC<
                                 </span>
                               </>
                             )}
-                            {onOpenPlayerProfile && (
-                              <>
-                                <span aria-hidden="true">·</span>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setEditingPlayerId(null);
-                                    onOpenPlayerProfile(player.id);
-                                  }}
-                                  className="font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer whitespace-nowrap"
-                                >
-                                  Profile →
-                                </button>
-                              </>
-                            )}
                           </div>
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setEditingPlayerId(null)}
-                        className="w-11 h-11 sm:w-8 sm:h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer shrink-0"
-                        aria-label="Close modal"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {onOpenPlayerProfile && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingPlayerId(null);
+                              onOpenPlayerProfile(player.id);
+                            }}
+                            className="h-11 sm:h-8 px-2.5 sm:px-3 rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-slate-50/90 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-emerald-700 dark:hover:text-emerald-400 inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer"
+                          >
+                            <span>Profile</span>
+                            <ArrowUpRight className="w-3.5 h-3.5 opacity-75 shrink-0" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setEditingPlayerId(null)}
+                          className="w-11 h-11 sm:w-8 sm:h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer shrink-0"
+                          aria-label="Close modal"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
 
                     {/* Focused Workspace Tabs (Only shown in Club Ledger Mode) */}
@@ -2799,10 +2799,10 @@ export const SiteAdminUserManagement: React.FC<
                                         transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
                                         className="px-3.5 sm:px-4 py-3.5 hover:bg-slate-50/75 dark:hover:bg-slate-800/30 transition-colors"
                                       >
-                                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
-                                          {/* Left: Session Title + Date/Status (with inline mobile amount on right) */}
-                                          <div className="flex items-start justify-between gap-3 min-w-0 flex-1">
-                                            <div className="min-w-0 space-y-0.5">
+                                        <div className="flex flex-col gap-2.5">
+                                          {/* Top Row: Session Title + Date/Status (Left) & Amount (Right) */}
+                                          <div className="flex items-start justify-between gap-3 min-w-0">
+                                            <div className="min-w-0 flex-1 space-y-1">
                                               {onOpenSessionLedger ? (
                                                 <button
                                                   type="button"
@@ -2824,14 +2824,14 @@ export const SiteAdminUserManagement: React.FC<
                                               )}
 
                                               <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
-                                                <span className="font-mono tabular-nums text-[11px] sm:text-xs">
+                                                <span className="font-mono tabular-nums text-[11px] sm:text-xs whitespace-nowrap">
                                                   {session.sessionDate}
                                                 </span>
                                                 <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
                                                   ·
                                                 </span>
                                                 <span
-                                                  className={`font-semibold ${
+                                                  className={`font-semibold whitespace-nowrap ${
                                                     isPending
                                                       ? 'text-blue-700 dark:text-blue-300'
                                                       : 'text-amber-700 dark:text-amber-300'
@@ -2848,7 +2848,7 @@ export const SiteAdminUserManagement: React.FC<
                                                     <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
                                                       ·
                                                     </span>
-                                                    <span className="font-mono tabular-nums text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                                                    <span className="font-mono tabular-nums text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
                                                       {ledgerMoney(confirmedPartialCash)} paid
                                                     </span>
                                                   </>
@@ -2858,7 +2858,7 @@ export const SiteAdminUserManagement: React.FC<
                                                     <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
                                                       ·
                                                     </span>
-                                                    <span className="text-[11px] font-medium text-blue-700 dark:text-blue-300">
+                                                    <span className="text-[11px] font-medium text-blue-700 dark:text-blue-300 whitespace-nowrap">
                                                       Reported {ledgerMoney(reportedPartial)}
                                                     </span>
                                                   </>
@@ -2866,17 +2866,13 @@ export const SiteAdminUserManagement: React.FC<
                                               </div>
                                             </div>
 
-                                            {/* Mobile-only amount top-right */}
-                                            <span className="sm:hidden text-sm font-bold font-mono tabular-nums text-slate-900 dark:text-white shrink-0 pt-0.5">
+                                            <span className="text-sm sm:text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white shrink-0 pt-0.5 whitespace-nowrap">
                                               {ledgerMoney(rsvp.feeShare)}
                                             </span>
                                           </div>
 
-                                          {/* Right: Desktop Amount + Right-Aligned Action Cluster */}
-                                          <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 dark:border-slate-800/80">
-                                            <span className="hidden sm:inline-block text-sm font-bold font-mono tabular-nums text-slate-900 dark:text-white text-right min-w-[4.25rem] shrink-0 mr-1">
-                                              {ledgerMoney(rsvp.feeShare)}
-                                            </span>
+                                          {/* Bottom Row: Right-Aligned Action Cluster */}
+                                          <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 pt-2.5 border-t border-slate-100 dark:border-slate-800/80">
 
                                             {hasSecondaryBillActions && (
                                               <Button
@@ -3036,7 +3032,7 @@ export const SiteAdminUserManagement: React.FC<
                                             {session.title}
                                           </span>
                                         )}
-                                        <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                                        <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums whitespace-nowrap">
                                           {session.sessionDate} ·{' '}
                                           <span className="font-sans">
                                             {covered
