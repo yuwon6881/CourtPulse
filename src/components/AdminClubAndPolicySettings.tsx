@@ -712,7 +712,7 @@ export const AdminClubAndPolicySettings: React.FC<
   return (
     <div className="space-y-6">
       {/* Page Header — Clean Club Workspace Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800 pb-4">
+      <div className="flex items-center justify-between gap-3 sm:gap-4 border-b border-slate-200/80 dark:border-slate-800 pb-4">
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight font-display">
@@ -737,7 +737,7 @@ export const AdminClubAndPolicySettings: React.FC<
         </div>
 
         {/* Admin / Club Owner Only Actions (Hidden when viewing a club not owned by the user) */}
-        <div className="flex flex-wrap items-center max-sm:justify-end gap-2 w-full sm:w-auto shrink-0">
+        <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
           {canManageActiveClub && onUpdateClubSettings && (
             <button
               type="button"
@@ -831,9 +831,7 @@ export const AdminClubAndPolicySettings: React.FC<
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-            {isClubOwnerTier
-              ? 'Managed Club'
-              : `My Clubs (${userJoinedClubs.length})`}
+            My Clubs ({userJoinedClubs.length})
           </h2>
         </div>
 
@@ -961,21 +959,26 @@ export const AdminClubAndPolicySettings: React.FC<
               return (
                 <div
                   key={club.id}
-                  className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs"
+                  className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs"
                 >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2 min-w-0">
-                      <p className="text-sm font-bold text-slate-900 dark:text-white truncate font-display">
-                        {club.name}
-                      </p>
-                      <ClubVisibilityBadge club={club} />
+                  <div className="min-w-0 space-y-1.5">
+                    <div className="flex items-start justify-between gap-2 min-w-0">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Building2 className="w-4 h-4 shrink-0 text-slate-500 dark:text-slate-400" />
+                        <h3 className="text-base font-bold text-slate-900 dark:text-white break-words sm:truncate font-display">
+                          {club.name}
+                        </h3>
+                      </div>
+                      <div className="shrink-0 text-xs">
+                        <ClubVisibilityBadge club={club} />
+                      </div>
                     </div>
-                    <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2 sm:truncate mt-0.5">
+                    <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2">
                       {club.description}
                     </p>
-                    <p className="text-[11px] text-slate-600 dark:text-slate-400 font-medium mt-1">
-                      Owner: {club.clubOwnerName || 'Club Owner'} · {memberCount}{' '}
-                      members
+                    <p className="text-xs text-slate-600 dark:text-slate-400">
+                      Run by {club.clubOwnerName || 'the club owner'} · {memberCount}{' '}
+                      {memberCount === 1 ? 'member' : 'members'}
                     </p>
                   </div>
                   {isPending ? (
@@ -1121,10 +1124,9 @@ export const AdminClubAndPolicySettings: React.FC<
                     </span>
                     <ClubVisibilityBadge club={rosterModalClub} />
                   </div>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 truncate mt-0.5">
-                    Owner: {rosterModalClub.clubOwnerName || 'Club owner'} · Free Tap-Out &gt;
-                    {rosterModalClub.freeCancelHours}h · Late{' '}
-                    {rosterModalClub.lateCancelFeePercent}%
+                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                    Run by {rosterModalClub.clubOwnerName || 'the club owner'} · Free cancel up to
+                    {' '}{rosterModalClub.freeCancelHours}h before
                   </p>
                 </div>
                 <button
@@ -1140,7 +1142,7 @@ export const AdminClubAndPolicySettings: React.FC<
               {/* Modal Body */}
               <div className="p-4 sm:p-5 overflow-y-auto overscroll-contain space-y-4 flex-1">
                 {/* Quick Actions Bar inside Club Modal: Invite Link + Owner Assignment */}
-                <div className="flex flex-wrap items-center justify-between gap-2.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 rounded-xl p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
                   <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                     <button
                       type="button"
@@ -1233,7 +1235,7 @@ export const AdminClubAndPolicySettings: React.FC<
                       className="h-9 text-xs"
                     />
                   </div>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
+                  <span className="hidden sm:inline text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
                     {rosterModalClub.visibility === 'private'
                       ? 'Private · new members need owner approval'
                       : 'Public · anyone can join via Club Invite Link'}
@@ -1267,9 +1269,9 @@ export const AdminClubAndPolicySettings: React.FC<
                     return (
                       <div
                         key={member.id}
-                        className="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-slate-50/80 dark:hover:bg-slate-800/60"
+                        className="px-3.5 py-2.5 flex items-center justify-between gap-2 hover:bg-slate-50/80 dark:hover:bg-slate-800/60"
                       >
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
                               {member.name}
@@ -1279,7 +1281,7 @@ export const AdminClubAndPolicySettings: React.FC<
                             </span>
                             {isClubOwner && (
                               <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                                · Club Owner
+                                · Owner
                               </span>
                             )}
                             {hasBenefits && (
@@ -1300,22 +1302,21 @@ export const AdminClubAndPolicySettings: React.FC<
                               </span>
                             )}
                           </div>
-                          <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
-                            Rating {member.ratingScore}
-                          </p>
                         </div>
 
-                        <div className="flex items-center gap-1.5 w-full sm:w-auto shrink-0">
+                        <div className="flex items-center gap-1.5 shrink-0">
                           {isOwnerOfRosterModalClub && onUpdatePlayerWallet && (
                             <button
                               type="button"
                               onClick={() =>
                                 openWalletModal(member, rosterModalClub.id)
                               }
-                              className="flex-1 sm:flex-initial h-8 px-3 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors shrink-0 cursor-pointer shadow-2xs"
+                              aria-label={`Passes and credit for ${member.name}`}
+                              title="Passes &amp; credit"
+                              className="w-11 sm:w-auto h-11 sm:h-8 sm:px-3 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors shrink-0 cursor-pointer shadow-2xs"
                             >
                               <Gift className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-                              <span>Passes &amp; Credit</span>
+                              <span className="hidden sm:inline">Passes &amp; Credit</span>
                             </button>
                           )}
 
@@ -1331,11 +1332,12 @@ export const AdminClubAndPolicySettings: React.FC<
                                     club: rosterModalClub,
                                   });
                                 }}
-                                className="h-8 px-2.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-rose-50 dark:hover:bg-rose-950/50 border border-slate-200 dark:border-slate-700 hover:border-rose-200 dark:hover:border-rose-800/80 text-rose-700 dark:text-rose-400 text-xs font-semibold inline-flex items-center gap-1 transition-colors shrink-0 cursor-pointer"
+                                aria-label={`Remove ${member.name}`}
+                                className="w-11 sm:w-auto h-11 sm:h-8 sm:px-2.5 justify-center rounded-xl bg-white dark:bg-slate-900 hover:bg-rose-50 dark:hover:bg-rose-950/50 border border-slate-200 dark:border-slate-700 hover:border-rose-200 dark:hover:border-rose-800/80 text-rose-700 dark:text-rose-400 text-xs font-semibold inline-flex items-center gap-1 transition-colors shrink-0 cursor-pointer"
                                 title={`Remove ${member.name} from ${rosterModalClub.name}`}
                               >
                                 <UserMinus className="w-3.5 h-3.5" />
-                                <span className="sm:inline">Remove</span>
+                                <span className="hidden sm:inline">Remove</span>
                               </button>
                             )}
                         </div>
@@ -1552,11 +1554,11 @@ export const AdminClubAndPolicySettings: React.FC<
                           <div className="flex items-center gap-2">
                             <Wallet className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
                             <h4 className="text-xs font-bold text-slate-900 dark:text-white">
-                              Exclude Club Owner from Session Fee Calculations
+                              Owner plays free
                             </h4>
                           </div>
                           <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                            When enabled, the club owner (<span className="font-semibold text-slate-900 dark:text-white">{activeClub.clubOwnerName || 'Club Owner'}</span>) is exempt (<span className="font-mono font-semibold">{formatClubCurrency(0, activeClub)}</span>) and session costs are split among the remaining players.
+                            When on, <span className="font-semibold text-slate-900 dark:text-white">{activeClub.clubOwnerName || 'the owner'}</span> pays nothing and the cost is split among everyone else.
                           </p>
                         </div>
 
@@ -1571,8 +1573,8 @@ export const AdminClubAndPolicySettings: React.FC<
                           />
                           <span className="text-xs font-bold text-slate-900 dark:text-white">
                             {excludeOwnerFromBilling
-                              ? `Owner Excluded (${formatClubCurrency(0, activeClub)})`
-                              : 'Owner Included'}
+                              ? 'On'
+                              : 'Off'}
                           </span>
                         </label>
                       </div>
@@ -1585,13 +1587,13 @@ export const AdminClubAndPolicySettings: React.FC<
                           <div className="flex items-center gap-2">
                             <BadmintonMatchIcon className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
                             <h4 className="text-xs font-bold text-slate-900 dark:text-white">
-                              Session Match History &amp; Club Standings
+                              Matches &amp; Standings
                             </h4>
                           </div>
                           <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                             {enableMatchHistoryAndStandings
-                              ? 'Active: Club owners can log match results inside sessions, view match history, and show the Standings leaderboard for this club.'
-                              : 'Off: Match logging, match history, and the Standings tab are hidden for this club. Sessions, RSVPs, and fee splits continue normally.'}
+                              ? 'Log match scores in sessions and show the Standings tab.'
+                              : 'Match logging and Standings are hidden. Sessions and fee splits work as usual.'}
                           </p>
                         </div>
 
@@ -1605,7 +1607,7 @@ export const AdminClubAndPolicySettings: React.FC<
                             className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 accent-emerald-600 cursor-pointer focus:ring-emerald-500 transition-colors"
                           />
                           <span className="text-xs font-bold text-slate-900 dark:text-white">
-                            {enableMatchHistoryAndStandings ? 'Active' : 'Off'}
+                            {enableMatchHistoryAndStandings ? 'On' : 'Off'}
                           </span>
                         </label>
                       </div>
@@ -1619,17 +1621,17 @@ export const AdminClubAndPolicySettings: React.FC<
                           <div className="flex items-center gap-2">
                             <BadmintonMatchIcon className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
                             <h4 className="text-xs font-bold text-slate-900 dark:text-white">
-                              Match Scoring &amp; Default Target Points
+                              Default winning score
                             </h4>
                           </div>
                           <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                            Set the default winning score pre-filled in the Match Logger (e.g. 11, 15, 21, or 30 pts). Matches played to fewer than 21 points or time-capped games with any score can always be logged.
+                            Pre-filled when logging a match. Shorter or time-capped games can still be logged.
                           </p>
                         </div>
 
                         <div className="w-full sm:w-32 shrink-0">
                           <StyledInput
-                            label="Target (pts)"
+                            label="Points"
                             type="number"
                             min={1}
                             max={100}
@@ -1649,10 +1651,7 @@ export const AdminClubAndPolicySettings: React.FC<
                         </div>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mr-1">
-                          Quick Presets:
-                        </span>
+                      <div className="grid grid-cols-4 gap-1.5">
                         {[11, 15, 21, 30].map((pts) => {
                           const isSelected = Number(defaultMatchTargetPoints) === pts;
                           return (
@@ -1668,13 +1667,13 @@ export const AdminClubAndPolicySettings: React.FC<
                                   }));
                                 }
                               }}
-                              className={`h-9 sm:h-7 px-3 sm:px-2.5 rounded-lg text-xs font-mono font-semibold transition-colors cursor-pointer ${
+                              className={`h-11 sm:h-8 rounded-lg text-xs font-mono font-semibold transition-colors cursor-pointer ${
                                 isSelected
                                   ? 'bg-emerald-600 text-white shadow-2xs'
                                   : 'bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
                               }`}
                             >
-                              {pts} pts{pts === 21 ? ' (Std)' : ''}
+                              {pts}
                             </button>
                           );
                         })}
@@ -1687,10 +1686,10 @@ export const AdminClubAndPolicySettings: React.FC<
                       <div>
                         <h4 className="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
                           <Sliders className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
-                          <span>Tap-Out Cutoffs &amp; Penalty Weights</span>
+                          <span>Cancellations &amp; fees</span>
                         </h4>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                          Members can always leave an uncompleted session; withdrawing within the free-cancel window applies the Late Fee (%) weight instead of a full No-Show Fee (%).
+                          Leaving after the free-cancel window closes costs the late fee; a no-show pays the no-show fee.
                         </p>
                       </div>
                       <StyledSelect
@@ -1711,7 +1710,7 @@ export const AdminClubAndPolicySettings: React.FC<
                       <StyledSelect
                         label="Club Currency"
                         value={clubCurrency}
-                        helperText="Session fees, shares and balances for this club show in this currency. Changing it relabels existing amounts; it does not convert them."
+                        helperText="Changing it relabels amounts; it does not convert them."
                         onChange={(e) => setClubCurrency(e.target.value)}
                       >
                         {CLUB_CURRENCY_OPTIONS.map((opt) => (
@@ -1837,7 +1836,7 @@ export const AdminClubAndPolicySettings: React.FC<
                   <div className="space-y-4">
                     <div className="space-y-2">
                       <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                        Direct Club Invite URL
+                        Club invite link
                       </label>
                       <div className="flex items-center gap-2">
                         <input
@@ -1879,10 +1878,10 @@ export const AdminClubAndPolicySettings: React.FC<
                       <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div>
                           <p className="text-xs font-bold text-slate-900 dark:text-white">
-                            Test Member Join Invitation Modal
+                            What invitees see
                           </p>
                           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                            Preview the onboarding modal that appears when a player opens your club invite link.
+                            The join screen a player gets when opening your link.
                           </p>
                         </div>
                         <button

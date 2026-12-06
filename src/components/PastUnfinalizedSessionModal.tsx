@@ -251,8 +251,9 @@ export const PastUnfinalizedSessionModal: React.FC<
                       : 'Finalize Past Session?'}
                   </h2>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    This session&apos;s scheduled time has passed and its fee
-                    split is still pending.
+                    {sessions.length > 1
+                      ? 'These sessions have ended but are not split yet.'
+                      : 'This session has ended but is not split yet.'}
                   </p>
                 </div>
               </div>
@@ -315,7 +316,7 @@ export const PastUnfinalizedSessionModal: React.FC<
                   <p className="text-sm font-bold text-slate-900 dark:text-white font-display leading-snug break-words">
                     {activeSession.title}
                   </p>
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-600 dark:text-slate-400">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-600 dark:text-slate-400">
                     <span className="inline-flex items-center gap-1 font-mono tabular-nums text-slate-700 dark:text-slate-300">
                       <Clock className="w-3 h-3 shrink-0 text-slate-400" />
                       {activeSession.startTime}–{activeSession.endTime}{' '}
@@ -323,31 +324,17 @@ export const PastUnfinalizedSessionModal: React.FC<
                         {getTimeZoneShortLabel(clubTimeZone)}
                       </span>
                     </span>
-                    <span aria-hidden="true">·</span>
                     <span className="inline-flex items-center gap-1 break-words">
                       <MapPin className="w-3 h-3 shrink-0 text-slate-400" />
                       {activeSession.venue}
                     </span>
                   </div>
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-600 dark:text-slate-400">
                     <span className="inline-flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-300">
                       <Users className="w-3 h-3 shrink-0 text-slate-400" />
                       {goingHeadcount} going
                     </span>
-                    {activeClub && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span>{activeClub.name}</span>
-                      </>
-                    )}
-                    {activeSession.bookingStatus === 'pending' && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="text-amber-700 dark:text-amber-400 font-semibold">
-                          Proposed (Unbooked)
-                        </span>
-                      </>
-                    )}
+                    {activeClub && <span className="break-words">{activeClub.name}</span>}
                   </div>
                 </div>
               </div>
@@ -423,10 +410,9 @@ export const PastUnfinalizedSessionModal: React.FC<
                   </div>
 
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                    Finalizing locks attendance, calculates each player&apos;s
-                    fee share, and automatically applies eligible VIP waivers,
-                    free passes, and club credits. Need to mark a no-show first?
-                    Tap <strong>Review Session</strong>.
+                    Finalizing locks attendance and bills each player; passes,
+                    waivers and credit apply automatically. Need to mark a
+                    no-show? Tap <strong>Review</strong>.
                   </p>
 
                   {feeCheck.notice && (

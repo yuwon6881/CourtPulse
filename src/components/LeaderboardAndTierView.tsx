@@ -11,6 +11,7 @@ import {
   BASE_PLAYER_RATING,
   computeSkillRatings,
   formatMatchSideLabel,
+  getSessionDateDisplay,
   getPlayerSideInMatch,
   isPlayerInMatch,
   sortMatchesNewestFirst,
@@ -602,7 +603,6 @@ export const LeaderboardAndTierView: React.FC<LeaderboardAndTierViewProps> = ({
               {displayedPlayers.map((p) => {
                 const isSelf = activePlayer?.id === p.id;
                 const isTopThree = p.rank <= 3;
-                const posLabel = getPositionLabel(p.rank);
 
                 return (
                   <button
@@ -636,29 +636,10 @@ export const LeaderboardAndTierView: React.FC<LeaderboardAndTierViewProps> = ({
                             </span>
                           )}
                         </div>
-                        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-slate-600 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
-                          {posLabel && (
-                            <span
-                              className={`font-sans ${
-                                isTopThree
-                                  ? 'font-semibold text-emerald-700 dark:text-emerald-400'
-                                  : 'text-slate-500 dark:text-slate-400'
-                              }`}
-                            >
-                              {posLabel}
-                            </span>
-                          )}
-                          <span>
-                            {p.displayWins}W–{p.displayLosses}L (
-                            {p.displayWinRate.toFixed(0)}%)
-                          </span>
-                          {formatFilter === 'all' && (
-                            <span className="text-slate-500 dark:text-slate-400 basis-full">
-                              S {p.singlesWins}–{p.singlesLosses} / D{' '}
-                              {p.doublesWins}–{p.doublesLosses}
-                            </span>
-                          )}
-                        </div>
+                        <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5 tabular-nums">
+                          {p.displayWins}W–{p.displayLosses}L ·{' '}
+                          {p.displayWinRate.toFixed(0)}%
+                        </p>
                       </div>
                     </div>
 
@@ -852,7 +833,7 @@ export const LeaderboardAndTierView: React.FC<LeaderboardAndTierViewProps> = ({
                                 <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 font-mono tabular-nums">
                                   {matchSession && (
                                     <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                                      {matchSession.sessionDate}
+                                      {getSessionDateDisplay(matchSession.sessionDate).compactLabel}
                                     </span>
                                   )}
                                   <span className="font-bold text-slate-900 dark:text-white">

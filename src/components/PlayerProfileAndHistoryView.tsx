@@ -32,6 +32,7 @@ import {
   getRsvpCashPaid,
   getRsvpGuestCount,
   getRsvpWalletLedger,
+  getSessionDateDisplay,
   getSessionGoingHeadcount,
   isPlayerInMatch,
   isSessionCompletedOrPast,
@@ -1199,12 +1200,7 @@ export const PlayerProfileAndHistoryView: React.FC<
               {/* Metric 1: Rating & Next Division Progress */}
               <div className="bg-slate-50/70 dark:bg-slate-950/60 rounded-xl border border-slate-200/70 dark:border-slate-800 p-3 sm:p-3.5 space-y-2 min-w-0">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-0.5 sm:gap-2 text-xs">
-                  <span className="text-slate-600 dark:text-slate-400 font-semibold">Club Rating</span>
-                  <span className="font-mono tabular-nums text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                    {tierMilestone.pointsNeeded > 0
-                      ? `${tierMilestone.pointsNeeded} pts to ${tierMilestone.nextLabel}`
-                      : tierMilestone.nextLabel}
-                  </span>
+                  <span className="text-slate-600 dark:text-slate-400 font-semibold">Rating</span>
                 </div>
                 <div className="flex items-baseline justify-between gap-1 font-mono tabular-nums">
                   <span className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
@@ -1219,17 +1215,23 @@ export const PlayerProfileAndHistoryView: React.FC<
                     initial={{ width: 0 }}
                     animate={{ width: `${tierMilestone.progressPct}%` }}
                     transition={{ duration: 0.4, ease: 'easeOut' }}
-                    className="h-full bg-slate-900 dark:bg-emerald-500 rounded-full"
+                    className="h-full bg-emerald-600 dark:bg-emerald-500 rounded-full"
                   />
                 </div>
+                <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                  {tierMilestone.pointsNeeded > 0
+                    ? `${tierMilestone.pointsNeeded} to ${tierMilestone.nextLabel}`
+                    : tierMilestone.nextLabel}
+                </p>
               </div>
 
               {/* Metric 2: Career Win Rate & Format Split */}
               <div className="bg-slate-50/70 dark:bg-slate-950/60 rounded-xl border border-slate-200/70 dark:border-slate-800 p-3 sm:p-3.5 space-y-2 min-w-0">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-0.5 sm:gap-2 text-xs">
-                  <span className="text-slate-600 dark:text-slate-400 font-semibold">Career Record</span>
-                  <span className="font-mono tabular-nums text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 font-semibold">
-                    {targetRankedPlayer.gamesPlayed} Games
+                  <span className="text-slate-600 dark:text-slate-400 font-semibold">Win rate</span>
+                  <span className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
+                    {targetRankedPlayer.gamesPlayed}{' '}
+                    {targetRankedPlayer.gamesPlayed === 1 ? 'game' : 'games'}
                   </span>
                 </div>
                 <div className="flex items-baseline justify-between gap-1 font-mono tabular-nums">
@@ -1240,17 +1242,12 @@ export const PlayerProfileAndHistoryView: React.FC<
                     {targetRankedPlayer.wins}W–{targetRankedPlayer.losses}L
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-600 dark:text-slate-400 font-mono tabular-nums flex flex-wrap gap-x-2 gap-y-0.5">
+                <p className="text-[11px] text-slate-600 dark:text-slate-400 tabular-nums flex flex-wrap gap-x-2 gap-y-0.5">
                   <span>
-                    <span className="sm:hidden">D</span>
-                    <span className="hidden sm:inline">Doubles</span>{' '}
-                    {targetRankedPlayer.doublesWins}–{targetRankedPlayer.doublesLosses}
+                    Doubles {targetRankedPlayer.doublesWins}–{targetRankedPlayer.doublesLosses}
                   </span>
-                  <span aria-hidden="true" className="hidden sm:inline">·</span>
                   <span>
-                    <span className="sm:hidden">S</span>
-                    <span className="hidden sm:inline">Singles</span>{' '}
-                    {targetRankedPlayer.singlesWins}–{targetRankedPlayer.singlesLosses}
+                    Singles {targetRankedPlayer.singlesWins}–{targetRankedPlayer.singlesLosses}
                   </span>
                 </p>
               </div>
@@ -1259,14 +1256,7 @@ export const PlayerProfileAndHistoryView: React.FC<
               <div className="bg-slate-50/70 dark:bg-slate-950/60 rounded-xl border border-slate-200/70 dark:border-slate-800 p-3 sm:p-3.5 space-y-2 min-w-0">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-0.5 sm:gap-2 text-xs">
                   <span className="text-slate-600 dark:text-slate-400 font-semibold">
-                    <span className="sm:hidden">Avg Pt Diff</span>
-                    <span className="hidden sm:inline">Avg Point Diff / Game</span>
-                  </span>
-                  <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400 text-[11px]">
-                    Net{' '}
-                    {targetRankedPlayer.pointDiff >= 0
-                      ? `+${targetRankedPlayer.pointDiff}`
-                      : targetRankedPlayer.pointDiff}
+                    Points per game
                   </span>
                 </div>
                 <div className="flex items-baseline justify-between gap-1 font-mono tabular-nums">
@@ -1281,12 +1271,9 @@ export const PlayerProfileAndHistoryView: React.FC<
                       ? `+${targetRankedPlayer.avgPointDiff.toFixed(1)}`
                       : targetRankedPlayer.avgPointDiff.toFixed(1)}
                   </span>
-                  <span className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 shrink-0">pts/g</span>
                 </div>
-                <p className="text-[11px] text-slate-600 dark:text-slate-400 font-mono tabular-nums flex flex-wrap gap-x-2 gap-y-0.5">
-                  <span>{targetRankedPlayer.pointsScored} for</span>
-                  <span aria-hidden="true" className="hidden sm:inline">·</span>
-                  <span>{targetRankedPlayer.pointsConceded} agst</span>
+                <p className="text-[11px] text-slate-600 dark:text-slate-400 tabular-nums">
+                  {targetRankedPlayer.pointsScored} won · {targetRankedPlayer.pointsConceded} lost
                 </p>
               </div>
             </>
@@ -1299,8 +1286,8 @@ export const PlayerProfileAndHistoryView: React.FC<
                 <span className="sm:hidden">Sessions</span>
                 <span className="hidden sm:inline">Sessions &amp; Balance</span>
               </span>
-              <span className="font-mono tabular-nums text-[11px] sm:text-xs text-emerald-700 dark:text-emerald-400 font-semibold">
-                {attendanceStats.reliabilityRate}% Reliable
+              <span className="tabular-nums text-[11px] sm:text-xs text-emerald-700 dark:text-emerald-400 font-semibold">
+                {attendanceStats.reliabilityRate}% showed up
               </span>
             </div>
             <div className="flex items-baseline justify-between gap-1 font-mono tabular-nums">
@@ -1312,7 +1299,7 @@ export const PlayerProfileAndHistoryView: React.FC<
                   ? `Owes ${allClubsMoney(financialStats.totalUnpaidAmount)}`
                   : creditBal > 0
                   ? `${walletMoney(creditBal)} Credit`
-                  : `${allClubsMoney(0)} Owed`}
+                  : 'All paid'}
               </span>
             </div>
             <p className="text-[11px] text-slate-600 dark:text-slate-400 font-mono tabular-nums truncate">
@@ -1430,12 +1417,12 @@ export const PlayerProfileAndHistoryView: React.FC<
                             <span className="font-semibold text-slate-900 dark:text-white truncate">
                               {pr.partnerName}
                             </span>
-                            <span className="font-mono text-slate-500 dark:text-slate-400 text-[11px]">
+                            <span className="hidden sm:inline font-mono text-slate-500 dark:text-slate-400 text-[11px]">
                               {pr.partnerTag}
                             </span>
                             {idx === 0 && pr.winRate >= 50 && (
-                              <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                                · Top Synergy
+                              <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap shrink-0">
+                                · Best pair
                               </span>
                             )}
                           </div>
@@ -1462,7 +1449,7 @@ export const PlayerProfileAndHistoryView: React.FC<
                           </span>
                           <div className="w-20 h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden mt-1 ml-auto">
                             <div
-                              className="h-full bg-slate-900 dark:bg-emerald-500 rounded-full"
+                              className="h-full bg-emerald-600 dark:bg-emerald-500 rounded-full"
                               style={{
                                 width: `${Math.min(100, Math.max(6, pr.winRate))}%`,
                               }}
@@ -1527,7 +1514,7 @@ export const PlayerProfileAndHistoryView: React.FC<
                               <span className="font-semibold text-slate-900 dark:text-white truncate">
                                 vs {rr.opponentName}
                               </span>
-                              <span className="font-mono text-slate-500 dark:text-slate-400 text-[11px]">
+                              <span className="hidden sm:inline font-mono text-slate-500 dark:text-slate-400 text-[11px]">
                                 {rr.opponentTag}
                               </span>
                               {isNemesis && (
@@ -1562,7 +1549,7 @@ export const PlayerProfileAndHistoryView: React.FC<
                             </span>
                             <div className="w-20 h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden mt-1 ml-auto">
                               <div
-                                className="h-full bg-slate-900 dark:bg-emerald-500 rounded-full"
+                                className="h-full bg-emerald-600 dark:bg-emerald-500 rounded-full"
                                 style={{
                                   width: `${Math.min(
                                     100,
@@ -1641,7 +1628,7 @@ export const PlayerProfileAndHistoryView: React.FC<
                                 <>
                                   <span aria-hidden="true">·</span>
                                   <span>
-                                    {sess.sessionDate} ({sess.title})
+                                    {getSessionDateDisplay(sess.sessionDate).compactLabel} ({sess.title})
                                   </span>
                                 </>
                               )}
@@ -1699,8 +1686,8 @@ export const PlayerProfileAndHistoryView: React.FC<
                               {session.title}
                             </p>
                           )}
-                          <p className="text-[11px] text-slate-600 dark:text-slate-400 font-mono tabular-nums mt-0.5">
-                            {session.sessionDate} ·{' '}
+                          <p className="text-[11px] text-slate-600 dark:text-slate-400 tabular-nums mt-0.5">
+                            {getSessionDateDisplay(session.sessionDate).compactLabel} ·{' '}
                             {rsvp
                               ? rsvp.status === 'late_out'
                                 ? `Late Out (${rsvp.penaltyPercentApplied}%)`
@@ -1727,11 +1714,11 @@ export const PlayerProfileAndHistoryView: React.FC<
                                 }`}
                               >
                                 {rsvp.paidStatus === 'paid'
-                                  ? rsvp.paidMethod || 'Paid'
+                                  ? 'Paid'
                                   : rsvp.paidStatus === 'pending_approval'
                                   ? getRsvpCashPaid(rsvp) > 0
                                     ? `Pending (${moneyForClub(session.clubId, getRsvpCashPaid(rsvp))} paid)`
-                                    : 'Pending Approval'
+                                    : 'Awaiting check'
                                   : getRsvpCashPaid(rsvp) > 0
                                   ? `Part Paid (${moneyForClub(session.clubId, getRsvpCashPaid(rsvp))} paid)`
                                   : 'Unpaid'}
@@ -1739,7 +1726,7 @@ export const PlayerProfileAndHistoryView: React.FC<
                             </>
                           ) : (
                             <span className="text-[11px] text-slate-600 dark:text-slate-400 font-sans">
-                              Unfinalized
+                              Not split yet
                             </span>
                           )}
                         </div>
@@ -1886,7 +1873,7 @@ export const PlayerProfileAndHistoryView: React.FC<
                             <>
                               <span aria-hidden="true">·</span>
                               <span className="font-mono tabular-nums">
-                                {sess.sessionDate}
+                                {getSessionDateDisplay(sess.sessionDate).compactLabel}
                               </span>
                               <span aria-hidden="true">·</span>
                               <span>
@@ -1997,32 +1984,20 @@ export const PlayerProfileAndHistoryView: React.FC<
               </div>
 
               <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                  <span>
-                    Owner:{' '}
+                <div className="space-y-0.5">
+                  <p>
+                    Run by{' '}
                     <strong className="font-semibold text-slate-800 dark:text-slate-200">
-                      {selectedWalletClub.clubOwnerName || 'Club Organizer'}
+                      {selectedWalletClub.clubOwnerName || 'the club owner'}
                     </strong>
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span>
-                    Access:{' '}
-                    <strong className="font-semibold text-slate-800 dark:text-slate-200">
-                      {selectedWalletClub.visibility === 'private'
-                        ? 'Private Club'
-                        : 'Public Club'}
-                    </strong>
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span>
-                    Withdrawal Policy:{' '}
-                    <strong className="font-semibold text-slate-800 dark:text-slate-200">
-                      Free &gt;{selectedWalletClub.freeCancelHours}h prior ·{' '}
-                      {selectedWalletClub.lateCancelFeePercent}% fee &lt;
-                      {selectedWalletClub.freeCancelHours}h · No-Show{' '}
-                      {selectedWalletClub.noShowFeePercent}%
-                    </strong>
-                  </span>
+                    {' · '}
+                    {selectedWalletClub.visibility === 'private' ? 'Private' : 'Public'}
+                  </p>
+                  <p>
+                    Cancel free up to {selectedWalletClub.freeCancelHours}h before; later
+                    costs {selectedWalletClub.lateCancelFeePercent}%, a no-show{' '}
+                    {selectedWalletClub.noShowFeePercent}%.
+                  </p>
                 </div>
 
                 {financialStats.totalUnpaidAmount >
@@ -2195,7 +2170,7 @@ export const PlayerProfileAndHistoryView: React.FC<
                               ·
                             </span>
                             <span className="font-mono tabular-nums text-slate-600 dark:text-slate-400">
-                              {session.sessionDate} ({session.startTime}–
+                              {getSessionDateDisplay(session.sessionDate).compactLabel} ({session.startTime}–
                               {session.endTime}{' '}
                               {getTimeZoneShortLabel(sessionZone, nowMs)})
                             </span>
@@ -2584,7 +2559,7 @@ export const PlayerProfileAndHistoryView: React.FC<
                               ·
                             </span>
                             <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                              {session.sessionDate}
+                              {getSessionDateDisplay(session.sessionDate).compactLabel}
                             </span>
                             <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
                               ·
@@ -2671,14 +2646,14 @@ export const PlayerProfileAndHistoryView: React.FC<
             <div className="pb-3.5 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white font-display">
-                  Personal Profile Identity
+                  Your name
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Update your display name shown across rosters, matches, and standings.
+                  Shown on rosters, matches and standings.
                 </p>
               </div>
               <span className="text-xs font-mono text-slate-500 dark:text-slate-400 font-medium">
-                Player ID: {activePlayer.playerTag}
+                {activePlayer.playerTag}
               </span>
             </div>
 
@@ -2708,9 +2683,7 @@ export const PlayerProfileAndHistoryView: React.FC<
                     <span>Profile saved</span>
                   </span>
                 ) : (
-                  <span className="text-xs text-slate-500 dark:text-slate-400">
-                    Changes sync immediately across rosters, matches, and standings
-                  </span>
+                  <span aria-hidden="true" className="hidden sm:block" />
                 )}
                 <button
                   type="submit"
@@ -2741,7 +2714,7 @@ export const PlayerProfileAndHistoryView: React.FC<
                 <strong className="text-slate-900 dark:text-white">
                   {pendingTapOutSession.session.title}
                 </strong>{' '}
-                ({pendingTapOutSession.session.sessionDate}) inside the late
+                ({getSessionDateDisplay(pendingTapOutSession.session.sessionDate).compactLabel}) inside the late
                 cancellation window. A{' '}
                 <strong className="text-amber-800 dark:text-amber-300">
                   {pendingTapOutSession.penaltyPercent}% court fee weight
@@ -2754,7 +2727,7 @@ export const PlayerProfileAndHistoryView: React.FC<
                 <strong className="text-slate-900 dark:text-white">
                   {pendingTapOutSession.session.title}
                 </strong>{' '}
-                on {pendingTapOutSession.session.sessionDate} (
+                on {getSessionDateDisplay(pendingTapOutSession.session.sessionDate).compactLabel} (
                 {pendingTapOutSession.session.startTime}–
                 {pendingTapOutSession.session.endTime})? You are within the free
                 cancellation window ($0 fee).

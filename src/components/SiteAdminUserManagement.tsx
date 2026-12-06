@@ -40,6 +40,7 @@ import {
   getRsvpCashPaid,
   isCoveredRsvp,
   parseReportedPartialAmount,
+  getSessionDateDisplay,
 } from '../utils/badmintonLogic';
 import type { ActionResult } from '../utils/walletLedger';
 import {
@@ -1223,16 +1224,28 @@ export const SiteAdminUserManagement: React.FC<
                                 )}
                               </div>
                               <p className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
-                                {ownedClub ? (
-                                  <strong className="font-semibold text-emerald-800 dark:text-emerald-400">
-                                    Owner ({ownedClub.name})
-                                  </strong>
-                                ) : (
-                                  'Member'
-                                )}
-                                {joinedClubs.length > 0
-                                  ? ` · ${joinedClubs.map((c) => c.name).join(', ')}`
-                                  : ''}
+                                {(() => {
+                                  const otherClubs = joinedClubs.filter(
+                                    (c) => c.id !== ownedClub?.id
+                                  );
+                                  const others =
+                                    otherClubs.length === 0
+                                      ? ''
+                                      : otherClubs.length === 1
+                                      ? otherClubs[0].name
+                                      : `${otherClubs.length} clubs`;
+                                  if (ownedClub) {
+                                    return (
+                                      <>
+                                        <strong className="font-semibold text-emerald-800 dark:text-emerald-400">
+                                          Owns {ownedClub.name}
+                                        </strong>
+                                        {others ? ` · +${otherClubs.length} ${otherClubs.length === 1 ? 'club' : 'clubs'}` : ''}
+                                      </>
+                                    );
+                                  }
+                                  return others || 'No club yet';
+                                })()}
                               </p>
                             </div>
 
@@ -1419,22 +1432,23 @@ export const SiteAdminUserManagement: React.FC<
                           className="p-4 sm:px-5 hover:bg-slate-50/80 dark:hover:bg-slate-800/60 transition-colors cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                         >
                           <div className="min-w-0 space-y-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-sm font-bold text-slate-900 dark:text-white font-display">
-                                {club.name}
-                              </span>
-                              <span className="text-xs text-slate-600 dark:text-slate-400">
-                                · Owner:{' '}
-                                <strong className="font-semibold text-slate-900 dark:text-slate-200">
-                                  {club.clubOwnerName || 'Club owner'}
-                                </strong>
-                              </span>
-                              {isOwnedByMe && (
-                                <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                                  (Owned by You)
+                            <p className="text-sm font-bold text-slate-900 dark:text-white font-display">
+                              {club.name}
+                            </p>
+                            <p className="text-xs text-slate-600 dark:text-slate-400">
+                              {isOwnedByMe ? (
+                                <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                                  Run by you
                                 </span>
+                              ) : (
+                                <>
+                                  Run by{' '}
+                                  <strong className="font-semibold text-slate-900 dark:text-slate-200">
+                                    {club.clubOwnerName || 'the club owner'}
+                                  </strong>
+                                </>
                               )}
-                            </div>
+                            </p>
                             <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                               {club.description}
                             </p>
@@ -1584,17 +1598,17 @@ export const SiteAdminUserManagement: React.FC<
                     options={[
                       {
                         value: 'all',
-                        label: 'All Members',
+                        label: 'All',
                         count: ownedClubMemberSummaries.length,
                       },
                       {
                         value: 'owing',
-                        label: 'Due / Pending',
+                        label: 'Owing',
                         count: ownedClubCounts.owingOrPending,
                       },
                       {
                         value: 'perks',
-                        label: 'Credits & Waivers',
+                        label: 'Credit & VIP',
                         count: ownedClubCounts.perks,
                       },
                     ]}
@@ -1684,15 +1698,11 @@ export const SiteAdminUserManagement: React.FC<
                           </span>
                           {isClubOwner && (
                             <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                              · Club Owner
+                              · Owner
                             </span>
                           )}
                         </div>
-                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400">
-                          <span className="font-mono">
-                            {player.ratingScore} pts
-                          </span>
-                          <span>·</span>
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400 empty:hidden">
                           {clubWallet.waiveAllFees ? (
                             <span className="text-purple-700 dark:text-purple-300 font-semibold">
                               VIP Waived
@@ -1705,9 +1715,7 @@ export const SiteAdminUserManagement: React.FC<
                             <span className="text-sky-700 dark:text-sky-300 font-mono font-semibold">
                               {ledgerMoney(clubWallet.creditBalance)} Credit
                             </span>
-                          ) : (
-                            <span className="text-slate-500 dark:text-slate-400">Standard</span>
-                          )}
+                          ) : null}
                         </div>
                       </div>
 
@@ -2239,7 +2247,7 @@ export const SiteAdminUserManagement: React.FC<
                                   </span>
                                 </div>
                                 <span className="font-mono tabular-nums text-[11px] text-slate-700 dark:text-slate-300 shrink-0 text-right">
-                                  {m.ratingScore} pts · {m.wins}W–{m.losses}L
+                                  {m.wins}W–{m.losses}L
                                 </span>
                               </div>
                             );
@@ -2253,7 +2261,7 @@ export const SiteAdminUserManagement: React.FC<
                               <th className="py-2.5 px-3.5">Member</th>
                               <th className="py-2.5 px-3">Club Role</th>
                               <th className="py-2.5 px-3.5 text-right">
-                                Rating &amp; W–L
+                                W–L
                               </th>
                             </tr>
                           </thead>
@@ -2292,7 +2300,7 @@ export const SiteAdminUserManagement: React.FC<
                                     )}
                                   </td>
                                   <td className="py-2.5 px-3.5 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
-                                    {m.ratingScore} pts · {m.wins}W–{m.losses}L
+                                    {m.wins}W–{m.losses}L
                                   </td>
                                 </tr>
                               );
@@ -2432,17 +2440,12 @@ export const SiteAdminUserManagement: React.FC<
                             </span>
                           </div>
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                            <span className="font-mono tabular-nums whitespace-nowrap">
-                              {player.ratingScore} pts ({player.wins}W–
-                              {player.losses}L)
-                            </span>
-                            {showClubFinancials && managedOwnedClub && (
-                              <>
-                                <span aria-hidden="true">·</span>
-                                <span className="truncate max-w-[160px] sm:max-w-[220px]">
-                                  {managedOwnedClub.name}
-                                </span>
-                              </>
+                            {showClubFinancials && managedOwnedClub ? (
+                              <span className="truncate">{managedOwnedClub.name}</span>
+                            ) : (
+                              <span className="font-mono tabular-nums whitespace-nowrap">
+                                {player.ratingScore} pts · {player.wins}W–{player.losses}L
+                              </span>
                             )}
                           </div>
                         </div>
@@ -2825,7 +2828,7 @@ export const SiteAdminUserManagement: React.FC<
 
                                               <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
                                                 <span className="font-mono tabular-nums text-[11px] sm:text-xs whitespace-nowrap">
-                                                  {session.sessionDate}
+                                                  {getSessionDateDisplay(session.sessionDate).compactLabel}
                                                 </span>
                                                 <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
                                                   ·
@@ -3033,7 +3036,7 @@ export const SiteAdminUserManagement: React.FC<
                                           </span>
                                         )}
                                         <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums whitespace-nowrap">
-                                          {session.sessionDate} ·{' '}
+                                          {getSessionDateDisplay(session.sessionDate).compactLabel} ·{' '}
                                           <span className="font-sans">
                                             {covered
                                               ? rsvp.paidMethod || 'Covered'
@@ -3357,17 +3360,10 @@ export const SiteAdminUserManagement: React.FC<
                         transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
                         className="space-y-5"
                       >
-                        <div
-                          className={`grid grid-cols-1 ${
-                            isSiteAdmin ? 'sm:grid-cols-2' : 'sm:grid-cols-1'
-                          } gap-3.5`}
-                        >
+                        {isSiteAdmin && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                           <StyledInput
-                            label={
-                              isSiteAdmin
-                                ? 'Full Name'
-                                : 'Full Name (Site Admin editable)'
-                            }
+                            label="Full Name"
                             type="text"
                             maxLength={80}
                             readOnly={!isSiteAdmin}
@@ -3413,17 +3409,13 @@ export const SiteAdminUserManagement: React.FC<
                             </StyledSelect>
                           )}
                         </div>
+                        )}
 
                         {/* Joined Clubs with Remove Member Option */}
                         <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-3.5 space-y-2.5">
-                          <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
-                            <span className="font-semibold text-slate-800 dark:text-slate-200">
-                              Joined Clubs ({joinedClubs.length})
-                            </span>
-                            <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                              Organizers can remove members from managed clubs
-                            </span>
-                          </div>
+                          <span className="block text-xs font-semibold text-slate-800 dark:text-slate-200">
+                            Joined Clubs ({joinedClubs.length})
+                          </span>
                           {joinedClubs.length > 0 ? (
                             <div className="divide-y divide-slate-200/70 dark:divide-slate-800 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 overflow-hidden">
                               {joinedClubs.map((c) => {
@@ -3477,25 +3469,16 @@ export const SiteAdminUserManagement: React.FC<
                         </div>
 
                         {/* Destructive Actions safely tucked inside Details tab */}
-                        {((isSiteAdmin &&
+                        {isSiteAdmin &&
                           player.id !== activePlayer.id &&
-                          players.length > 1) ||
-                          (!isSiteAdmin &&
-                            managedOwnedClub &&
-                            onRemoveMemberFromClub &&
-                            managedOwnedClub.clubOwnerPlayerId !==
-                              player.id)) && (
+                          players.length > 1 && (
                           <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                             <div className="space-y-0.5">
                               <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 block">
-                                {isSiteAdmin
-                                  ? 'Account Removal'
-                                  : 'Club Membership'}
+                                Account Removal
                               </span>
                               <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
-                                {isSiteAdmin
-                                  ? 'Permanently delete this user from the platform.'
-                                  : `Remove ${player.name} from ${managedOwnedClub?.name}.`}
+                                Permanently delete this user from the platform.
                               </span>
                             </div>
 
@@ -3515,26 +3498,6 @@ export const SiteAdminUserManagement: React.FC<
                                 </button>
                               )}
 
-                            {!isSiteAdmin &&
-                              managedOwnedClub &&
-                              onRemoveMemberFromClub &&
-                              managedOwnedClub.clubOwnerPlayerId !==
-                                player.id && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setEditingPlayerId(null);
-                                    setPendingRemoveFromClub({
-                                      player,
-                                      club: managedOwnedClub,
-                                    });
-                                  }}
-                                  className="h-9 px-3.5 rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50/70 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-950/80 text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer shrink-0"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5 shrink-0" />
-                                  <span>Remove from Club</span>
-                                </button>
-                              )}
                           </div>
                         )}
                       </motion.div>
@@ -3549,14 +3512,14 @@ export const SiteAdminUserManagement: React.FC<
                         <button
                           type="button"
                           onClick={() => setEditingPlayerId(null)}
-                          className="flex-1 sm:flex-initial h-10 sm:h-9 px-4 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl inline-flex items-center justify-center whitespace-nowrap cursor-pointer"
+                          className="flex-1 sm:flex-initial h-11 sm:h-9 px-4 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl inline-flex items-center justify-center whitespace-nowrap cursor-pointer"
                         >
                           Cancel
                         </button>
                         <button
                           type="submit"
                           disabled={!hasProfileChanges}
-                          className={`flex-1 sm:flex-initial h-10 sm:h-9 px-4 text-xs font-semibold rounded-xl inline-flex items-center justify-center whitespace-nowrap transition-colors ${
+                          className={`flex-1 sm:flex-initial h-11 sm:h-9 px-4 text-xs font-semibold rounded-xl inline-flex items-center justify-center whitespace-nowrap transition-colors ${
                             hasProfileChanges
                               ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs cursor-pointer'
                               : 'bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-500 cursor-not-allowed'
@@ -3569,13 +3532,13 @@ export const SiteAdminUserManagement: React.FC<
                       <>
                         <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                           {activeTab === 'details'
-                            ? 'Read-only club member view'
+                            ? ''
                             : 'Changes apply immediately'}
                         </span>
                         <button
                           type="button"
                           onClick={() => setEditingPlayerId(null)}
-                          className="h-10 sm:h-9 px-5 bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white border border-slate-900 dark:border-slate-700 text-xs font-semibold rounded-xl inline-flex items-center justify-center whitespace-nowrap cursor-pointer shrink-0"
+                          className="h-11 sm:h-9 px-5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl inline-flex items-center justify-center whitespace-nowrap cursor-pointer shrink-0 shadow-xs"
                         >
                           Done
                         </button>

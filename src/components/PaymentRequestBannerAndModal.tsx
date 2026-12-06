@@ -27,6 +27,7 @@ import {
   getClubCurrencyCode,
   getClubCurrencySymbol,
   getRsvpCashPaid,
+  getSessionDateDisplay,
   getRsvpWalletLedger,
   parseClubPaymentDetails,
   parseReportedPartialAmount,
@@ -807,7 +808,7 @@ export const PaymentRequestBannerAndModal: React.FC<
                         );
                       })()}
 
-                      <div className="p-4 rounded-xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/75 space-y-3 text-xs">
+                      <div className="space-y-3 text-xs">
                         <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/80 dark:border-slate-700/80">
                           <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5">
                             <User className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
@@ -835,7 +836,7 @@ export const PaymentRequestBannerAndModal: React.FC<
                                     selectedGroup.paymentDetails.phoneNumber
                                   )
                                 }
-                                className="h-11 sm:h-7 max-sm:min-w-20 px-2.5 text-xs font-semibold text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-lg inline-flex items-center justify-center gap-1 shrink-0 transition-colors cursor-pointer"
+                                className="h-11 sm:h-7 px-2 -mr-2 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline rounded-lg inline-flex items-center justify-center gap-1 shrink-0 cursor-pointer"
                               >
                                 {copiedField ===
                                 `phone_${selectedGroup.club.id}` ? (
@@ -845,7 +846,7 @@ export const PaymentRequestBannerAndModal: React.FC<
                                   </>
                                 ) : (
                                   <>
-                                    <Copy className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+                                    <Copy className="w-3.5 h-3.5" />
                                     <span>Copy</span>
                                   </>
                                 )}
@@ -876,7 +877,7 @@ export const PaymentRequestBannerAndModal: React.FC<
                                       .bankAccountNumber
                                   )
                                 }
-                                className="h-11 sm:h-7 max-sm:min-w-20 px-2.5 text-xs font-semibold text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-lg inline-flex items-center justify-center gap-1 shrink-0 transition-colors cursor-pointer"
+                                className="h-11 sm:h-7 px-2 -mr-2 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline rounded-lg inline-flex items-center justify-center gap-1 shrink-0 cursor-pointer"
                               >
                                 {copiedField ===
                                 `bank_${selectedGroup.club.id}` ? (
@@ -886,7 +887,7 @@ export const PaymentRequestBannerAndModal: React.FC<
                                   </>
                                 ) : (
                                   <>
-                                    <Copy className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+                                    <Copy className="w-3.5 h-3.5" />
                                     <span>Copy</span>
                                   </>
                                 )}
@@ -936,8 +937,8 @@ export const PaymentRequestBannerAndModal: React.FC<
                                   <span className="font-semibold text-slate-900 dark:text-white truncate block">
                                     {session.title}
                                   </span>
-                                  <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                                    {session.sessionDate}
+                                  <span className="text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
+                                    {getSessionDateDisplay(session.sessionDate).compactLabel}
                                     {cashPaid > 0
                                       ? ` · Paid ${formatClubCurrency(cashPaid, selectedGroup.club)}`
                                       : ''}
@@ -1017,8 +1018,8 @@ export const PaymentRequestBannerAndModal: React.FC<
                                     {session.title}
                                   </p>
                                   <p className="text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-relaxed">
-                                    <span className="font-mono tabular-nums text-[11px] sm:text-xs text-slate-600 dark:text-slate-300">
-                                      {session.sessionDate}
+                                    <span className="tabular-nums text-[11px] sm:text-xs text-slate-600 dark:text-slate-300">
+                                      {getSessionDateDisplay(session.sessionDate).compactLabel}
                                     </span>
                                     <span
                                       aria-hidden="true"

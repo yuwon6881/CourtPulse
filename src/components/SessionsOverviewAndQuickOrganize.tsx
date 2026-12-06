@@ -55,12 +55,15 @@ import {
 import { getTimeZoneShortLabel, resolveClubTimeZone } from '../utils/clubTime';
 import {
   buildSessionDefaultsFromHistory,
+  estimateShuttlesFromHistory,
   suggestCourtFeeFromHistory,
 } from '../utils/sessionDefaults';
 import {
   buildCloneSessionDraft,
+  buildSessionCostDraft,
   computeEndTimeFromDuration,
   computeSessionCollectionSummary,
+  computeSessionCostDisplayTotals,
   doesPastSessionNeedAction,
   filterPastSessions,
   getDurationMinutes,
@@ -336,7 +339,7 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
         ? `Avg ${formatClubCurrency(feeSuggestion.courtFee, ownedClub)}`
         : undefined
       : feeSuggestion
-      ? `Est. ${feeSuggestion.courts}c × ${feeSuggestion.hours}h`
+      ? `${feeSuggestion.courts} ${feeSuggestion.courts === 1 ? 'court' : 'courts'} × ${feeSuggestion.hours}h`
       : undefined;
 
   const getClubForSession = (session: Session): Club => {
@@ -722,7 +725,7 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
                   <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400 mt-0.5 truncate">
                     {modalTargetClub.name}
                     {cloneSourceSession
-                      ? ` · From ${cloneSourceSession.sessionDate}`
+                      ? ` · From ${getSessionDateDisplay(cloneSourceSession.sessionDate).compactLabel}`
                       : ''}
                   </p>
                 </div>
@@ -930,7 +933,6 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
                   <div className="col-span-2 sm:col-span-4">
                     <StyledInput
                       label="Session Date"
-                      hint={getSessionDateDisplay(parsed.sessionDate).weekdayLong}
                       type="date"
                       value={parsed.sessionDate}
                       error={formErrors.sessionDate}
@@ -1131,7 +1133,10 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
                     ) : (
                       <Plus className="w-4 h-4" />
                     )}
-                    <span>
+                    <span className="sm:hidden">
+                      {cloneSourceSession ? 'Clone (+7d)' : 'Publish'}
+                    </span>
+                    <span className="hidden sm:inline">
                       {cloneSourceSession
                         ? parsed.bookingStatus === 'pending'
                           ? 'Clone Proposed Session (+7d)'
@@ -1166,7 +1171,7 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
                   Published: {recentlyPublishedSession.title}
                 </p>
                 <p className="text-emerald-800 dark:text-emerald-300 font-mono tabular-nums text-[11px]">
-                  {recentlyPublishedSession.sessionDate} · {recentlyPublishedSession.startTime}–
+                  {getSessionDateDisplay(recentlyPublishedSession.sessionDate).compactLabel} · {recentlyPublishedSession.startTime}–
                   {recentlyPublishedSession.endTime} · {recentlyPublishedSession.venue}
                 </p>
               </div>
@@ -1301,16 +1306,6 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
                       className="h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer shadow-2xs"
                     >
                       Show All Upcoming ({futureSessions.length})
-                    </button>
-                  )}
-                  {canScheduleSession && ownedClub && (
-                    <button
-                      type="button"
-                      onClick={handleOpenOrganizer}
-                      className="h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-2xs"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Schedule Session</span>
                     </button>
                   )}
                   {pastSessions.length > 0 && (
@@ -1842,7 +1837,18 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
                       }).length
                     : 0;
                   const myLosses = myMatches.length - myWins;
-                  const finalTotal = session.courtFee + session.shuttleFee;
+                  // Same figures the session detail shows: before finalizing, an unentered
+                  // shuttle count is estimated from the club's recent finalized sessions.
+                  const estimatedShuttles =
+                    session.feeSplitFinalized || session.shuttlesUsed > 0
+                      ? 0
+                      : estimateShuttlesFromHistory(sessions, session.clubId, session.id);
+                  const costDraft = buildSessionCostDraft(session, estimatedShuttles);
+                  const finalTotal = computeSessionCostDisplayTotals(
+                    session,
+                    costDraft
+                  ).summaryTotalFee;
+                  const shownShuttles = costDraft.shuttlesUsed;
                   const estPerPlayer =
                     finalTotal > 0 && goingHeadcount > 0
                       ? finalTotal / goingHeadcount
@@ -1896,7 +1902,11 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
                                 {session.startTime}–{session.endTime}
                               </span>
                               <span aria-hidden="true">·</span>
-                              {didUserJoin ? (
+                              {canManageThisSession && !myRsvp ? (
+                                <span className="font-medium">
+                                  {goingHeadcount} played
+                                </span>
+                              ) : didUserJoin ? (
                                 <span className="font-semibold text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1">
                                   <CheckCircle2 className="w-3.5 h-3.5" />
                                   {myRsvp.attendanceOutcome === 'no_show'
@@ -1910,49 +1920,28 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
                                   Did Not Join
                                 </span>
                               )}
-                              <span aria-hidden="true">·</span>
-                              <span
-                                className={
-                                  !session.feeSplitFinalized
-                                    ? 'text-amber-700 dark:text-amber-400 font-semibold'
-                                    : collectionSummary.isAllSettled
-                                    ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
-                                    : 'text-blue-700 dark:text-blue-400 font-semibold'
-                                }
-                              >
-                                {!session.feeSplitFinalized
-                                  ? 'Pending Fee Split'
-                                  : collectionSummary.isAllSettled
-                                  ? 'All Settled'
-                                  : `${collectionSummary.paidCount}/${collectionSummary.totalBillable} Paid`}
-                              </span>
-                              {session.feeSplitFinalized &&
-                                canManageThisSession &&
-                                collectionSummary.pendingCount > 0 && (
-                                  <>
-                                    <span aria-hidden="true">·</span>
-                                    <span className="font-semibold text-blue-700 dark:text-blue-400">
-                                      {collectionSummary.pendingCount} awaiting check
-                                    </span>
-                                  </>
-                                )}
-                              <span aria-hidden="true">·</span>
-                              <span className="break-words">
-                                {session.venue}
-                              </span>
-                              {isAllClubsFilter && (
-                                <>
-                                  <span aria-hidden="true">·</span>
-                                  <span className="text-slate-700 dark:text-slate-300 font-semibold break-words">
-                                    {sessionClub.name}
-                                  </span>
-                                </>
-                              )}
                             </div>
+                            <p className="text-xs text-slate-600 dark:text-slate-400 break-words">
+                              {session.venue}
+                              {isAllClubsFilter && (
+                                <span className="text-slate-700 dark:text-slate-300 font-semibold">
+                                  {' '}
+                                  · {sessionClub.name}
+                                </span>
+                              )}
+                            </p>
                           </div>
                         </div>
 
-                        <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 dark:border-slate-800">
+                        <div
+                          className={`items-center justify-end gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 dark:border-slate-800 ${
+                            (canManageThisSession && !session.feeSplitFinalized) ||
+                            matchHistoryEnabled ||
+                            (permissionTier === 'admin' && onDeleteSession)
+                              ? 'flex'
+                              : 'hidden sm:flex'
+                          }`}
+                        >
                           {canManageThisSession && !session.feeSplitFinalized && (
                             <button
                               type="button"
@@ -1997,7 +1986,7 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
                             </button>
                           )}
 
-                          <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 group-hover:bg-slate-900 dark:group-hover:bg-emerald-600 group-hover:text-white text-slate-600 dark:text-slate-300 flex items-center justify-center transition-all duration-150 shrink-0">
+                          <div className="hidden sm:flex w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 group-hover:bg-slate-900 dark:group-hover:bg-emerald-600 group-hover:text-white text-slate-600 dark:text-slate-300 items-center justify-center transition-all duration-150 shrink-0">
                             <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform duration-150" />
                           </div>
                         </div>
@@ -2014,10 +2003,18 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
                             Total Cost
                           </span>
                           <p className="font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
-                            {formatClubCurrency(finalTotal, sessionClub)} ({goingHeadcount}p)
+                            {formatClubCurrency(finalTotal, sessionClub)}
+                            <span className="font-sans font-normal text-slate-500 dark:text-slate-400">
+                              {' '}
+                              · {goingHeadcount} {goingHeadcount === 1 ? 'player' : 'players'}
+                            </span>
                           </p>
-                          <p className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                            Court {formatClubCurrency(session.courtFee, sessionClub)} + {session.shuttlesUsed} shuttles
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {shownShuttles > 0
+                              ? `Court ${formatClubCurrency(session.courtFee, sessionClub)} + ${shownShuttles} shuttles${
+                                  estimatedShuttles > 0 ? ' (est.)' : ''
+                                }`
+                              : 'Court fee only'}
                           </p>
                         </div>
 
@@ -2037,13 +2034,12 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
                                 }`}
                               >
                                 {collectionSummary.paidCount}/{collectionSummary.totalBillable} settled
-                                {collectionSummary.unpaidAmount > 0 && (
-                                  <span className="text-amber-700 dark:text-amber-400 font-semibold">
-                                    {' '}
-                                    · {formatClubCurrency(collectionSummary.unpaidAmount, sessionClub)} due
-                                  </span>
-                                )}
                               </p>
+                              {collectionSummary.unpaidAmount > 0 && (
+                                <p className="font-mono tabular-nums text-amber-700 dark:text-amber-400 font-semibold">
+                                  {formatClubCurrency(collectionSummary.unpaidAmount, sessionClub)} due
+                                </p>
+                              )}
                               <div className="flex items-center gap-2 pt-0.5">
                                 <div className="w-20 h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                                   <motion.div
@@ -2061,19 +2057,24 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
                                   {collectionSummary.collectionPercent}%
                                 </span>
                               </div>
+                              {collectionSummary.pendingCount > 0 && (
+                                <p className="text-[11px] font-semibold text-blue-700 dark:text-blue-400">
+                                  {collectionSummary.pendingCount} to confirm
+                                </p>
+                              )}
                             </>
                           ) : didUserJoin && myRsvp ? (
                             !session.feeSplitFinalized ? (
                               <>
-                                <p className="font-mono tabular-nums font-bold text-amber-700 dark:text-amber-400">
-                                  Pending Split
+                                <p className="font-bold text-amber-700 dark:text-amber-400">
+                                  Not split yet
                                 </p>
-                                <p className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                                <p className="text-[11px] text-slate-500 dark:text-slate-400">
                                   {canManageThisSession
-                                    ? 'Tap to finalize fee split'
+                                    ? 'Tap to finalize'
                                     : estPerPlayer > 0
-                                    ? `Est. ~${formatClubCurrency(estPerPlayer, sessionClub)}/player`
-                                    : `Host (${sessionClub.clubOwnerName || 'Owner'}) hasn't finalized yet`}
+                                    ? `About ${formatClubCurrency(estPerPlayer, sessionClub)} each`
+                                    : `Waiting for ${sessionClub.clubOwnerName || 'the host'}`}
                                 </p>
                               </>
                             ) : sessionClub.clubOwnerPlayerId === activePlayer?.id ? (
@@ -2144,13 +2145,13 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
                         {matchHistoryEnabled && (
                           <div className="space-y-0.5">
                             <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 block">
-                              Your Match Record
+                              Your Matches
                             </span>
                             <p className="font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
                               {didUserJoin
                                 ? myMatches.length > 0
                                   ? `${myWins}W – ${myLosses}L`
-                                  : 'Attended'
+                                  : 'None logged'
                                 : '—'}
                             </p>
                           </div>
@@ -2191,7 +2192,7 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
                   <strong className="font-semibold text-slate-900 dark:text-white">
                     {pendingDeleteSession.title}
                   </strong>{' '}
-                  ({pendingDeleteSession.sessionDate} ·{' '}
+                  ({getSessionDateDisplay(pendingDeleteSession.sessionDate).compactLabel} ·{' '}
                   {pendingDeleteSession.venue}) from session histories?
                 </p>
                 <p className="text-slate-600 dark:text-slate-400">

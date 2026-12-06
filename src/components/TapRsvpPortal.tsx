@@ -1750,12 +1750,9 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                 >
                   {navSessions.map((s) => {
                     const d = getSessionDateDisplay(s.sessionDate);
-                    const settled =
-                      s.bookingStatus === 'completed' && s.feeSplitFinalized;
                     return (
                       <option key={s.id} value={s.id}>
-                        {d.compactLabel} · {s.title} (
-                        {settled ? 'Settled' : 'Open'})
+                        {d.compactLabel} · {s.title}
                       </option>
                     );
                   })}
@@ -1791,37 +1788,39 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
             <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight break-words font-display leading-snug">
               {session.title}
             </h1>
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
-              <span className="font-semibold text-slate-800 dark:text-slate-200">{dateLabel}</span>
-              <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
-                ·
-              </span>
-              <span
-                className="font-mono tabular-nums font-semibold text-slate-800 dark:text-slate-200"
-                title={`Times are in the club timezone (${clubTimeZone.replace(/_/g, ' ')})`}
-              >
-                {session.startTime}–{session.endTime}{' '}
-                <span className="font-sans text-[10px] font-semibold text-slate-500 dark:text-slate-400">
-                  {clubZoneLabel}
+            <div className="space-y-0.5 text-xs text-slate-600 dark:text-slate-400">
+              <p className="flex flex-wrap items-center gap-x-2">
+                <span className="font-semibold text-slate-800 dark:text-slate-200">{dateLabel}</span>
+                <span className="inline-flex items-center gap-2 whitespace-nowrap">
+                  <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
+                    ·
+                  </span>
+                  <span
+                    className="font-mono tabular-nums font-semibold text-slate-800 dark:text-slate-200"
+                    title={`Times are in the club timezone (${clubTimeZone.replace(/_/g, ' ')})`}
+                  >
+                    {session.startTime}–{session.endTime}{' '}
+                    <span className="font-sans text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                      {clubZoneLabel}
+                    </span>
+                  </span>
                 </span>
-              </span>
-              <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
-                ·
-              </span>
-              <span>
+              </p>
+              <p className="break-words">
                 {session.venue}
                 {session.courtNumbers ? ` (${session.courtNumbers})` : ''}
-              </span>
-              <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
-                ·
-              </span>
-              <span><span className="hidden sm:inline">Organized by </span>{session.organizerName}</span>
+              </p>
+              {session.organizerName && session.organizerName !== activePlayer?.name && (
+                <p>Hosted by {session.organizerName}</p>
+              )}
             </div>
           </div>
 
           <div className="flex flex-wrap max-sm:justify-end items-center gap-2 shrink-0 w-full md:w-auto">
-            {((canManageClub && onEditSessionDetails) ||
-              (permissionTier === 'admin' && (isPastOrCompleted || isSessionTimePast) && canDeleteCurrentSession)) && (
+            {Boolean(canManageClub && onEditSessionDetails) &&
+              permissionTier === 'admin' &&
+              (isPastOrCompleted || isSessionTimePast) &&
+              canDeleteCurrentSession && (
               <Button
                 size="lg"
                 className="sm:hidden"
@@ -1835,7 +1834,14 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
             )}
             <div
               id={sessionActionsId}
-              className={`order-last w-full justify-end gap-2 sm:contents ${sessionActionsOpen ? 'flex flex-wrap' : 'hidden'}`}
+              className={
+                Boolean(canManageClub && onEditSessionDetails) &&
+                permissionTier === 'admin' &&
+                (isPastOrCompleted || isSessionTimePast) &&
+                canDeleteCurrentSession
+                  ? `order-last w-full justify-end gap-2 sm:contents ${sessionActionsOpen ? 'flex flex-wrap' : 'hidden'}`
+                  : 'contents'
+              }
             >
               {canManageClub && onEditSessionDetails && (
                 <button
@@ -1871,7 +1877,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                       setDeleteSessionError(null);
                       setConfirmDeleteSessionOpen(true);
                     }}
-                    className="h-10 sm:h-9 px-3 sm:px-3.5 text-xs font-semibold rounded-xl bg-rose-50/80 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 hover:bg-rose-100 dark:hover:bg-rose-950/80 text-rose-700 dark:text-rose-400 inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
+                    className="h-11 sm:h-9 px-3 sm:px-3.5 text-xs font-semibold rounded-xl bg-rose-50/80 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 hover:bg-rose-100 dark:hover:bg-rose-950/80 text-rose-700 dark:text-rose-400 inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
                   >
                     <Trash2 className="w-3.5 h-3.5 shrink-0" />
                     <span>Remove</span>
@@ -2595,20 +2601,16 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
               <div className="rounded-xl bg-slate-50/90 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 px-3.5 py-2.5 space-y-2.5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
                   {/* Left: Scannable 1-line cost formula + quick inline shuttle stepper */}
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-slate-700 dark:text-slate-300">
-                    <span className="font-semibold text-slate-900 dark:text-white">
-                      Split:
-                    </span>
-                    <span className="font-mono tabular-nums">
-                      Court{' '}
-                      <strong className="text-slate-900 dark:text-white">
+                  <div className="flex-1 min-w-0 space-y-1.5 text-slate-700 dark:text-slate-300">
+                    <div className="flex items-center justify-between gap-3">
+                      <span>Court fee</span>
+                      <strong className="font-mono tabular-nums text-slate-900 dark:text-white">
                         {money(draftCourtFee)}
                       </strong>
-                      {draft.courtNumbers ? ` (${draft.courtNumbers})` : ''}
-                    </span>
-                    <span className="text-slate-300 dark:text-slate-700">+</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
                     <span className="inline-flex items-center gap-1 font-mono tabular-nums">
-                      <span>Shuttles</span>
+                      <span className="font-sans mr-1">Shuttles</span>
                       <button
                         type="button"
                         onClick={() =>
@@ -2645,17 +2647,24 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                         <Plus className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
                       </button>
                       <span className="text-slate-500 dark:text-slate-400">
-                        × {money(draft.shuttleUnitCost)} ={' '}
-                        <strong className="text-slate-900 dark:text-white">
-                          {money(draftShuttleFee)}
-                        </strong>
+                        × {money(draft.shuttleUnitCost)}
                       </span>
                     </span>
-                    <span className="text-slate-300 dark:text-slate-700">·</span>
-                    <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
-                      Total {money(draftTotalSessionFee)} (
-                      {chargeableRsvps.length} billed)
-                    </span>
+                      <strong className="font-mono tabular-nums text-slate-900 dark:text-white">
+                        {money(draftShuttleFee)}
+                      </strong>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 pt-1.5 border-t border-slate-200/80 dark:border-slate-800 font-semibold text-slate-900 dark:text-white">
+                      <span>
+                        Total{' '}
+                        <span className="font-normal text-slate-500 dark:text-slate-400">
+                          · {chargeableRsvps.length} paying
+                        </span>
+                      </span>
+                      <span className="font-mono tabular-nums">
+                        {money(draftTotalSessionFee)}
+                      </span>
+                    </div>
                   </div>
 
                   {/* Right: Compact Edit Costs Toggle + Reopen / Finalize Split Buttons */}
@@ -2863,10 +2872,10 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
 
             {/* Unified Roster & Fee Split Table */}
             <div className="space-y-2.5">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
                 <div className="flex items-center gap-2 min-w-0">
                   <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-                    Players &amp; Fee Shares ({rosterParticipantRows.length})
+                    Players ({rosterParticipantRows.length})
                   </h3>
                   {canManageClub && !isCompleted && (
                     <span className="hidden sm:inline text-xs text-slate-400 dark:text-slate-500 font-normal">
@@ -2875,7 +2884,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center justify-end gap-2">
                   {rosterParticipantRows.length >= 6 && (
                     <div className="w-full sm:w-48">
                       <StyledInput
@@ -2890,8 +2899,10 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                     </div>
                   )}
                   {canManageClub && isCompleted && (
+                    <div className="w-full sm:w-auto">
                     <SegmentedControl
                       size="sm"
+                      className="max-sm:flex max-sm:w-full"
                       options={[
                         { value: 'all', label: 'All', count: rosterParticipantRows.length },
                         {
@@ -2917,6 +2928,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                         )
                       }
                     />
+                    </div>
                   )}
 
                   {canApproveClubPayments &&
@@ -3128,8 +3140,8 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                           <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 shrink-0">
                             ·{' '}
                             {isOwnerExcluded
-                              ? `Club Owner (Excluded ${money(0)})`
-                              : 'Club Owner'}
+                              ? 'Owner · not billed'
+                              : 'Owner'}
                           </span>
                         )}
                         {rsvp.attendanceOutcome === 'no_show' ? (
@@ -3140,11 +3152,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                           <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 shrink-0">
                             · Late Out ({rsvp.penaltyPercentApplied}%)
                           </span>
-                        ) : (
-                          <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400 shrink-0">
-                            · Going
-                          </span>
-                        )}
+                        ) : null}
                         {canInspectFinancials && rsvpClubWallet.waiveAllFees && (
                           <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 shrink-0">
                             · VIP Fee Waived
@@ -4968,7 +4976,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                 <strong className="font-semibold text-slate-900 dark:text-white">
                   {session.title}
                 </strong>{' '}
-                ({session.sessionDate} · {session.startTime}–{session.endTime}{' '}
+                ({getSessionDateDisplay(session.sessionDate).compactLabel} · {session.startTime}–{session.endTime}{' '}
                 {clubZoneLabel})?
               </p>
               {policy.isPenaltyWindow ? (
@@ -5078,7 +5086,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                   <strong className="font-semibold text-slate-900 dark:text-white">
                     {session.title}
                   </strong>{' '}
-                  ({session.sessionDate})?
+                  ({getSessionDateDisplay(session.sessionDate).compactLabel})?
                 </p>
                 <p className="font-mono tabular-nums text-slate-800 dark:text-slate-200 font-semibold">
                   Court {money(modalFeeCheck.courtFee)} + Shuttles{' '}
@@ -5633,7 +5641,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                 <strong className="font-semibold text-slate-900 dark:text-white">
                   {session.title}
                 </strong>{' '}
-                ({session.sessionDate}) so you can adjust attendance or court/shuttle costs?
+                ({getSessionDateDisplay(session.sessionDate).compactLabel}) so you can adjust attendance or court/shuttle costs?
               </p>
               <p className="text-slate-600 dark:text-slate-400">
                 Any free session passes or prepaid club credits that were consumed when finalizing this session will be automatically restored to members&apos; wallets until you finalize again.
@@ -5685,7 +5693,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                 <strong className="font-semibold text-slate-900 dark:text-white">
                   {session.title}
                 </strong>{' '}
-                ({session.sessionDate})?
+                ({getSessionDateDisplay(session.sessionDate).compactLabel})?
               </p>
               <p className="text-slate-600 dark:text-slate-400">
                 All RSVPs and recorded matches for this session will be deleted, and any player ratings or wallet passes affected by this session will be rolled back automatically.
