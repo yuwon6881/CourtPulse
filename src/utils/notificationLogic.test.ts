@@ -5,6 +5,8 @@ import {
   NOTIFICATION_MAX_AGE_MS,
   evaluateClubAndSessionNotifications,
   formatRelativeTime,
+  mergeNotificationsIntoFeed,
+  mergeNotificationsIntoToasts,
   pruneNotificationFeed,
 } from './notificationLogic';
 import { Club, Player, Session, SessionRsvp } from '../types';
@@ -836,4 +838,194 @@ test('owner gets clear notification when member reports a partial payment amount
   assert.ok(pendingNotif);
   assert.match(pendingNotif.title, /Reported Partial Paid \(RM10\.00\)/);
   assert.match(pendingNotif.body, /RM12\.00/);
+});
+
+test('owner gets one consolidated notification when a player marks multiple sessions as paid', () => {
+  const s1: Session = { ...upcomingSession, id: 'sess_1', title: 'Friday Smash', bookingStatus: 'completed', feeSplitFinalized: true };
+  const s2: Session = { ...upcomingSession, id: 'sess_2', title: 'Sunday Doubles', bookingStatus: 'completed', feeSplitFinalized: true };
+  const s3: Session = { ...upcomingSession, id: 'sess_3', title: 'Tuesday Social', bookingStatus: 'completed', feeSplitFinalized: true };
+
+  const pendingRsvps: SessionRsvp[] = [
+    rsvpAt('going', 1000, { id: 'r1', sessionId: 'sess_1', feeShare: 15, paidStatus: 'pending_approval', paidMethod: 'PayNow' }),
+    rsvpAt('going', 2000, { id: 'r2', sessionId: 'sess_2', feeShare: 12, paidStatus: 'pending_approval', paidMethod: 'PayNow' }),
+    rsvpAt('going', 3000, { id: 'r3', sessionId: 'sess_3', feeShare: 18, paidStatus: 'pending_approval', paidMethod: 'PayNow' }),
+  ];
+
+  const out = evaluateClubAndSessionNotifications({
+    activePlayer: ownerPlayer,
+    clubs: [club],
+    sessions: [s1, s2, s3],
+    rsvps: pendingRsvps,
+    activityEvents: [
+      { id: 'ev1', type: 'player_paid', clubId: 'club_1', sessionId: 'sess_1', sessionTitle: s1.title, playerId: memberPlayer.id, playerName: memberPlayer.name, amount: 15, paidMethod: 'PayNow', createdAtMs: 1000 },
+      { id: 'ev2', type: 'player_paid', clubId: 'club_1', sessionId: 'sess_2', sessionTitle: s2.title, playerId: memberPlayer.id, playerName: memberPlayer.name, amount: 12, paidMethod: 'PayNow', createdAtMs: 2000 },
+      { id: 'ev3', type: 'player_paid', clubId: 'club_1', sessionId: 'sess_3', sessionTitle: s3.title, playerId: memberPlayer.id, playerName: memberPlayer.name, amount: 18, paidMethod: 'PayNow', createdAtMs: 3000 },
+    ],
+    prevSnapshot: null,
+    notifiedKeys: new Set(),
+    canManageClubById: () => true,
+  });
+
+  const paidAlerts = out.pendingToQueue.filter((p) => p.category === 'owner_player_paid');
+  assert.equal(paidAlerts.length, 1);
+  assert.match(paidAlerts[0].title, /Sarah Jenkins Pressed Paid \(S\$45\.00 · 3 sessions\)/);
+  assert.match(paidAlerts[0].body, /across 3 sessions/);
+  assert.equal(paidAlerts[0].replaceKey, `owner_player_paid:club_1:${memberPlayer.id}`);
+  assert.equal(paidAlerts[0].sessionCount, 3);
+});
+
+test('confirming multiple bills sequentially does not re-fire pending paid toasts during intermediate snapshots', () => {
+  const s1: Session = { ...upcomingSession, id: 'sess_1', title: 'Session 1', bookingStatus: 'completed', feeSplitFinalized: true };
+  const s2: Session = { ...upcomingSession, id: 'sess_2', title: 'Session 2', bookingStatus: 'completed', feeSplitFinalized: true };
+  const s3: Session = { ...upcomingSession, id: 'sess_3', title: 'Session 3', bookingStatus: 'completed', feeSplitFinalized: true };
+  const sessions = [s1, s2, s3];
+
+  const r1 = rsvpAt('going', 1000, { id: 'r1', sessionId: 'sess_1', feeShare: 10, paidStatus: 'pending_approval', paidMethod: 'PayNow' });
+  const r2 = rsvpAt('going', 1000, { id: 'r2', sessionId: 'sess_2', feeShare: 12, paidStatus: 'pending_approval', paidMethod: 'PayNow' });
+  const r3 = rsvpAt('going', 1000, { id: 'r3', sessionId: 'sess_3', feeShare: 14, paidStatus: 'pending_approval', paidMethod: 'PayNow' });
+
+  let snapshot: ReturnType<typeof evaluateClubAndSessionNotifications>['nextSnapshot'] | null = null;
+  let keys = new Set<string>();
+  const run = (rsvps: SessionRsvp[]) => {
+    const out = evaluateClubAndSessionNotifications({
+      activePlayer: ownerPlayer,
+      clubs: [club],
+      sessions,
+      rsvps,
+      activityEvents: [],
+      prevSnapshot: snapshot,
+      notifiedKeys: keys,
+      canManageClubById: () => true,
+    });
+    snapshot = out.nextSnapshot;
+    keys = new Set(out.notifiedKeys);
+    const emitted: typeof out.pendingToQueue = [];
+    for (const item of out.pendingToQueue) {
+      if (keys.has(item.dedupKey)) continue;
+      keys.add(item.dedupKey);
+      emitted.push(item);
+    }
+    return emitted.filter((p) => p.category === 'owner_player_paid');
+  };
+
+  // Initial notice for all 3 pending bills -> 1 grouped alert
+  assert.equal(run([r1, r2, r3]).length, 1);
+
+  // Host clicks Confirm All -> optimistic state sets all 3 to 'paid'
+  assert.equal(
+    run([
+      { ...r1, paidStatus: 'paid', paidMethod: 'Received' },
+      { ...r2, paidStatus: 'paid', paidMethod: 'Received' },
+      { ...r3, paidStatus: 'paid', paidMethod: 'Received' },
+    ]).length,
+    0
+  );
+
+  // Firestore commits tx #1; onSnapshot brings back r2 and r3 still 'pending_approval'
+  assert.equal(
+    run([{ ...r1, paidStatus: 'paid', paidMethod: 'Received' }, r2, r3]).length,
+    0
+  );
+
+  // Firestore commits tx #2; onSnapshot brings back r3 still 'pending_approval'
+  assert.equal(
+    run([
+      { ...r1, paidStatus: 'paid', paidMethod: 'Received' },
+      { ...r2, paidStatus: 'paid', paidMethod: 'Received' },
+      r3,
+    ]).length,
+    0
+  );
+
+  // If the host rejects r3 back to 'unpaid' and the player presses Paid again, owner IS notified
+  assert.equal(
+    run([
+      { ...r1, paidStatus: 'paid', paidMethod: 'Received' },
+      { ...r2, paidStatus: 'paid', paidMethod: 'Received' },
+      { ...r3, paidStatus: 'unpaid', paidMethod: 'Rejected' },
+    ]).length,
+    0
+  );
+  assert.equal(
+    run([
+      { ...r1, paidStatus: 'paid', paidMethod: 'Received' },
+      { ...r2, paidStatus: 'paid', paidMethod: 'Received' },
+      { ...r3, paidStatus: 'pending_approval', paidMethod: 'PayNow', updatedAt: 5000 },
+    ]).length,
+    1
+  );
+});
+
+test('mergeNotificationsIntoFeed and mergeNotificationsIntoToasts update in-place without stacking or remounting', () => {
+  const firstPaid: AppNotificationItem = {
+    id: 'toast_1',
+    dedupKey: 'k1',
+    category: 'owner_player_paid',
+    title: 'Sarah Jenkins Pressed Paid ($15.00)',
+    body: 'body 1',
+    clubId: 'club_1',
+    sessionId: 'sess_1',
+    createdAtMs: 1000,
+    read: false,
+    replaceKey: 'owner_player_paid:club_1:player_member',
+    mergeMode: 'replace',
+    sessionCount: 1,
+  };
+  const secondPaid: AppNotificationItem = {
+    ...firstPaid,
+    id: 'toast_2',
+    dedupKey: 'k2',
+    title: 'Sarah Jenkins Pressed Paid ($30.00 · 2 sessions)',
+    body: 'body 2',
+    sessionId: 'sess_2',
+    createdAtMs: 2000,
+    sessionCount: 2,
+  };
+
+  const mergedFeed = mergeNotificationsIntoFeed([firstPaid], [secondPaid]);
+  assert.equal(mergedFeed.length, 1);
+  assert.equal(mergedFeed[0].id, 'toast_1');
+  assert.match(mergedFeed[0].title, /2 sessions/);
+
+  const mergedToasts = mergeNotificationsIntoToasts([firstPaid], [secondPaid]);
+  assert.equal(mergedToasts.nextToasts.length, 1);
+  assert.equal(mergedToasts.nextToasts[0].id, 'toast_1');
+  assert.deepEqual(mergedToasts.activeIdsToSchedule, ['toast_1']);
+
+  // Sequential member payment confirmations accumulate into one toast and one bell row
+  const confirm1: AppNotificationItem = {
+    id: 'c_1',
+    dedupKey: 'mc_1',
+    category: 'member_payment_update',
+    title: 'Payment Confirmed · Session 1',
+    body: 'Bintang Prime BC: your payment for Session 1 is settled.',
+    clubId: 'club_1',
+    sessionId: 'sess_1',
+    createdAtMs: 10_000,
+    read: false,
+    replaceKey: 'member_payment_confirmed:club_1',
+    mergeMode: 'accumulate_paid',
+    sessionCount: 1,
+    clubName: 'Bintang Prime BC',
+  };
+  const confirm2: AppNotificationItem = {
+    ...confirm1,
+    id: 'c_2',
+    dedupKey: 'mc_2',
+    title: 'Payment Confirmed · Session 2',
+    sessionId: 'sess_2',
+    createdAtMs: 10_200,
+  };
+
+  const accFeed = mergeNotificationsIntoFeed([confirm1], [confirm2]);
+  assert.equal(accFeed.length, 1);
+  assert.equal(accFeed[0].id, 'c_1');
+  assert.equal(accFeed[0].title, 'Payment Confirmed · 2 sessions');
+  assert.equal(accFeed[0].sessionCount, 2);
+
+  const accToasts = mergeNotificationsIntoToasts([confirm1], [confirm2]);
+  assert.equal(accToasts.nextToasts.length, 1);
+  assert.equal(accToasts.nextToasts[0].id, 'c_1');
+  assert.equal(accToasts.nextToasts[0].title, 'Payment Confirmed · 2 sessions');
+  assert.deepEqual(accToasts.activeIdsToSchedule, ['c_1']);
 });

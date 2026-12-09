@@ -40,6 +40,14 @@ export interface AppNotificationItem {
   occurredAtMs?: number;
   read: boolean;
   openPaymentOnClick?: boolean;
+  /** When set, updates/replaces an existing bell item or active toast with the same key instead of stacking duplicates. */
+  replaceKey?: string;
+  /** How back-to-back alerts sharing a `replaceKey` combine in the bell and toast stack. */
+  mergeMode?: 'replace' | 'accumulate_paid' | 'accumulate_waived';
+  /** Number of sessions rolled up into this alert (defaults to 1). */
+  sessionCount?: number;
+  /** Club display name used when merging back-to-back payment confirmations. */
+  clubName?: string;
 }
 
 export interface ClubActivityNotificationEvent {
@@ -161,6 +169,109 @@ export function pruneNotificationFeed(
     return true;
   });
   return kept.length === items.length ? items : kept;
+}
+
+/** Window in which back-to-back member payment confirmations for the same club roll into one bell item. */
+const MEMBER_CONFIRM_MERGE_WINDOW_MS = 60 * 1000;
+
+function formatAccumulatedMemberPayment(
+  existing: AppNotificationItem,
+  incoming: AppNotificationItem
+): AppNotificationItem {
+  const totalCount = (existing.sessionCount ?? 1) + (incoming.sessionCount ?? 1);
+  const clubLabel = incoming.clubName || existing.clubName || 'Club';
+  const isWaived = incoming.mergeMode === 'accumulate_waived';
+  return {
+    ...incoming,
+    id: existing.id,
+    createdAtMs: Math.max(existing.createdAtMs, incoming.createdAtMs),
+    read: false,
+    sessionCount: totalCount,
+    clubName: clubLabel,
+    title: isWaived
+      ? `Fees Waived · ${totalCount} sessions`
+      : `Payment Confirmed · ${totalCount} sessions`,
+    body: isWaived
+      ? `${clubLabel}: your fees for ${totalCount} sessions were waived. Nothing to pay.`
+      : `${clubLabel}: your payments for ${totalCount} sessions are settled.`,
+  };
+}
+
+/**
+ * Merges newly created notifications into the stored bell feed.
+ * - `replace` items (e.g. a player's pending payments in a club) replace any earlier alert with the
+ *   same `replaceKey` so the header bell always shows one consolidated row instead of one per session.
+ * - `accumulate_paid` / `accumulate_waived` items roll into a recent unread alert with the same
+ *   `replaceKey` when multiple bills are confirmed back-to-back.
+ */
+export function mergeNotificationsIntoFeed(
+  existingFeed: AppNotificationItem[],
+  incoming: AppNotificationItem[],
+  maxItems = 40
+): AppNotificationItem[] {
+  let next = [...existingFeed];
+  for (const item of incoming) {
+    if (item.replaceKey) {
+      if (item.mergeMode === 'accumulate_paid' || item.mergeMode === 'accumulate_waived') {
+        const matchIdx = next.findIndex(
+          (n) =>
+            n.replaceKey === item.replaceKey &&
+            !n.read &&
+            Math.abs(item.createdAtMs - n.createdAtMs) <= MEMBER_CONFIRM_MERGE_WINDOW_MS
+        );
+        if (matchIdx !== -1) {
+          next[matchIdx] = formatAccumulatedMemberPayment(next[matchIdx], item);
+          continue;
+        }
+      } else {
+        const matchIdx = next.findIndex((n) => n.replaceKey === item.replaceKey);
+        if (matchIdx !== -1) {
+          next[matchIdx] = { ...item, id: next[matchIdx].id };
+          continue;
+        }
+      }
+    }
+    next = [item, ...next];
+  }
+  return next
+    .sort((a, b) => b.createdAtMs - a.createdAtMs)
+    .slice(0, maxItems);
+}
+
+/**
+ * Merges newly created notifications into the live bottom-right toast stack.
+ * Updating an active toast with a matching `replaceKey` in-place (preserving its React `id`) avoids
+ * unmount/remount stuttering when multiple confirmations arrive back-to-back.
+ */
+export function mergeNotificationsIntoToasts(
+  existingToasts: AppNotificationItem[],
+  incoming: AppNotificationItem[],
+  maxToasts = 4
+): { nextToasts: AppNotificationItem[]; activeIdsToSchedule: string[] } {
+  let next = [...existingToasts];
+  const activeIdsToSchedule: string[] = [];
+
+  for (const item of incoming) {
+    if (item.replaceKey) {
+      const matchIdx = next.findIndex((t) => t.replaceKey === item.replaceKey);
+      if (matchIdx !== -1) {
+        const updated =
+          item.mergeMode === 'accumulate_paid' || item.mergeMode === 'accumulate_waived'
+            ? formatAccumulatedMemberPayment(next[matchIdx], item)
+            : { ...item, id: next[matchIdx].id };
+        next[matchIdx] = updated;
+        activeIdsToSchedule.push(updated.id);
+        continue;
+      }
+    }
+    next = [item, ...next];
+    activeIdsToSchedule.push(item.id);
+  }
+
+  return {
+    nextToasts: next.slice(0, maxToasts),
+    activeIdsToSchedule,
+  };
 }
 
 /** "just now", "5m ago", "3h ago", "2d ago" for the bell. */
@@ -322,6 +433,31 @@ export function evaluateClubAndSessionNotifications(
   // 2A. Explicit activity events recorded from user actions
   const queuedInThisPass = new Set<string>();
 
+  interface PendingPaidEntry {
+    clubId: string;
+    playerId: string;
+    playerName: string;
+    sessionId: string;
+    sessionTitle: string;
+    feeShare: number;
+    reportedAmount: number;
+    isPartial: boolean;
+    paidMethod: string;
+    occurredAtMs?: number;
+    seenKey: string;
+    legacyDedupKey: string;
+    isNew: boolean;
+  }
+  const pendingPaidByClubPlayer = new Map<string, PendingPaidEntry[]>();
+  const addPendingPaidEntry = (entry: PendingPaidEntry) => {
+    const groupKey = `${entry.clubId}::${entry.playerId}`;
+    const list = pendingPaidByClubPlayer.get(groupKey) || [];
+    if (!list.some((existing) => existing.sessionId === entry.sessionId)) {
+      list.push(entry);
+      pendingPaidByClubPlayer.set(groupKey, list);
+    }
+  };
+
   activityEvents.forEach((ev) => {
     if (!isOwnerOrManagerOfClub(ev.clubId)) return;
     const evProcessedKey = `act_ev:${ev.id}`;
@@ -386,22 +522,24 @@ export function evaluateClubAndSessionNotifications(
       });
     } else if (ev.type === 'player_paid') {
       const amt = ev.amount || 0;
-      const formattedAmt = club
-        ? formatClubCurrency(amt, club)
-        : `$${amt.toFixed(2)}`;
+      const method = ev.paidMethod || '';
+      const reportedPartial = parseReportedPartialAmount(method);
+      const isPartial = reportedPartial !== null && reportedPartial < amt - 0.004;
       queuedInThisPass.add(`paid:${ev.sessionId}:${ev.playerId}`);
-      keys.add(
-        `owner_pending_paid:${ev.sessionId}:${ev.playerId}:${amt.toFixed(2)}`
-      );
-      pendingToQueue.push({
-        occurredAtMs: ev.createdAtMs ?? undefined,
-        dedupKey: `owner_ev_paid:${ev.id}`,
-        category: 'owner_player_paid',
-        title: `${ev.playerName} Pressed Paid (${formattedAmt})`,
-        body: `${ev.playerName} marked ${formattedAmt} as paid (${ev.paidMethod || 'Reported Paid'}) for "${ev.sessionTitle}" (${clubName}). Tap to verify receipt.`,
-        playerName: ev.playerName,
+      addPendingPaidEntry({
         clubId: ev.clubId,
+        playerId: ev.playerId,
+        playerName: ev.playerName,
         sessionId: ev.sessionId,
+        sessionTitle: ev.sessionTitle || 'Club Session',
+        feeShare: amt,
+        reportedAmount: isPartial && reportedPartial !== null ? reportedPartial : amt,
+        isPartial,
+        paidMethod: method,
+        occurredAtMs: ev.createdAtMs ?? undefined,
+        seenKey: `owner_paid_seen:${ev.sessionId}:${ev.playerId}:${amt.toFixed(2)}:${method}`,
+        legacyDedupKey: `owner_ev_paid:${ev.id}`,
+        isNew: true,
       });
     }
   });
@@ -480,9 +618,13 @@ export function evaluateClubAndSessionNotifications(
     const sessionTitle = sess?.title || 'Club Session';
     const clubName = club?.name || 'Club';
 
-    // Clear pending paid key if an RSVP is no longer in pending_approval (e.g. rejected back to unpaid)
-    if (r.paidStatus !== 'pending_approval') {
+    // Clear pending-paid keys only when the bill returns to 'unpaid' (e.g. rejected or reopened),
+    // never when it moves to 'paid'. Confirming multiple bills commits one Firestore transaction at
+    // a time after an optimistic 'paid' update; clearing on 'paid' caused intermediate snapshots
+    // (where remaining bills are still 'pending_approval') to re-fire duplicate paid toasts.
+    if (r.paidStatus === 'unpaid') {
       removeKeysByPrefix(`owner_pending_paid:${r.sessionId}:${r.playerId}:`);
+      removeKeysByPrefix(`owner_paid_seen:${r.sessionId}:${r.playerId}:`);
     }
 
     // Anytime an RSVP is in 'pending_approval' (user pressed the Paid button):
@@ -492,29 +634,26 @@ export function evaluateClubAndSessionNotifications(
       r.feeShare > 0 &&
       !queuedInThisPass.has(`paid:${r.sessionId}:${r.playerId}`)
     ) {
-      const formattedAmt = club
-        ? formatClubCurrency(r.feeShare, club)
-        : `$${r.feeShare.toFixed(2)}`;
-      const reportedPartial = parseReportedPartialAmount(r.paidMethod);
-      const partialLabel =
-        reportedPartial !== null && reportedPartial < r.feeShare - 0.004
-          ? club
-            ? formatClubCurrency(reportedPartial, club)
-            : `$${reportedPartial.toFixed(2)}`
-          : null;
-      pendingToQueue.push({
-        occurredAtMs: toEpochMs(r.updatedAt) ?? undefined,
-        dedupKey: `owner_pending_paid:${r.sessionId}:${r.playerId}:${r.feeShare.toFixed(2)}:${r.paidMethod || ''}`,
-        category: 'owner_player_paid',
-        title: partialLabel
-          ? `${r.playerName} Reported Partial Paid (${partialLabel})`
-          : `${r.playerName} Pressed Paid (${formattedAmt})`,
-        body: partialLabel
-          ? `${r.playerName} reported a partial payment of ${partialLabel} toward ${formattedAmt} owed for "${sessionTitle}" (${clubName}). Tap to record receipt.`
-          : `${r.playerName} marked ${formattedAmt} as paid (${r.paidMethod || 'Reported Paid'}) for "${sessionTitle}" (${clubName}). Tap to verify receipt.`,
-        playerName: r.playerName,
+      const method = r.paidMethod || '';
+      const reportedPartial = parseReportedPartialAmount(method);
+      const isPartial =
+        reportedPartial !== null && reportedPartial < r.feeShare - 0.004;
+      const legacyDedupKey = `owner_pending_paid:${r.sessionId}:${r.playerId}:${r.feeShare.toFixed(2)}:${method}`;
+      const seenKey = `owner_paid_seen:${r.sessionId}:${r.playerId}:${r.feeShare.toFixed(2)}:${method}`;
+      addPendingPaidEntry({
         clubId: r.clubId,
+        playerId: r.playerId,
+        playerName: r.playerName,
         sessionId: r.sessionId,
+        sessionTitle,
+        feeShare: r.feeShare,
+        reportedAmount: isPartial && reportedPartial !== null ? reportedPartial : r.feeShare,
+        isPartial,
+        paidMethod: method,
+        occurredAtMs: toEpochMs(r.updatedAt) ?? undefined,
+        seenKey,
+        legacyDedupKey,
+        isNew: !keys.has(seenKey) && !keys.has(legacyDedupKey),
       });
     }
 
@@ -605,6 +744,102 @@ export function evaluateClubAndSessionNotifications(
     }
   });
 
+  // Flush grouped owner_player_paid notifications: at most ONE notification per (club, player),
+  // emitted only when at least one pending session in that group has not been announced yet.
+  pendingPaidByClubPlayer.forEach((entries) => {
+    if (!entries.some((e) => e.isNew)) return;
+
+    entries.forEach((e) => {
+      if (!keys.has(e.seenKey)) {
+        keys.add(e.seenKey);
+        keysMutated = true;
+      }
+    });
+
+    const sorted = [...entries].sort(
+      (a, b) =>
+        (b.occurredAtMs ?? 0) - (a.occurredAtMs ?? 0) ||
+        a.sessionId.localeCompare(b.sessionId)
+    );
+    const primary = sorted[0];
+    const club = clubById.get(primary.clubId);
+    const clubName = club?.name || 'Club';
+    const replaceKey = `owner_player_paid:${primary.clubId}:${primary.playerId}`;
+
+    if (sorted.length === 1) {
+      const formattedAmt = club
+        ? formatClubCurrency(primary.feeShare, club)
+        : `$${primary.feeShare.toFixed(2)}`;
+      const partialLabel = primary.isPartial
+        ? club
+          ? formatClubCurrency(primary.reportedAmount, club)
+          : `$${primary.reportedAmount.toFixed(2)}`
+        : null;
+      pendingToQueue.push({
+        occurredAtMs: primary.occurredAtMs,
+        dedupKey: primary.legacyDedupKey,
+        category: 'owner_player_paid',
+        title: partialLabel
+          ? `${primary.playerName} Reported Partial Paid (${partialLabel})`
+          : `${primary.playerName} Pressed Paid (${formattedAmt})`,
+        body: partialLabel
+          ? `${primary.playerName} reported a partial payment of ${partialLabel} toward ${formattedAmt} owed for "${primary.sessionTitle}" (${clubName}). Tap to record receipt.`
+          : `${primary.playerName} marked ${formattedAmt} as paid (${primary.paidMethod || 'Reported Paid'}) for "${primary.sessionTitle}" (${clubName}). Tap to verify receipt.`,
+        playerName: primary.playerName,
+        clubId: primary.clubId,
+        sessionId: primary.sessionId,
+        replaceKey,
+        mergeMode: 'replace',
+        sessionCount: 1,
+      });
+      return;
+    }
+
+    const totalReported = Number(
+      sorted.reduce((sum, e) => sum + e.reportedAmount, 0).toFixed(2)
+    );
+    const formattedTotal = club
+      ? formatClubCurrency(totalReported, club)
+      : `$${totalReported.toFixed(2)}`;
+    const allPartial = sorted.every((e) => e.isPartial);
+    const anyPartial = sorted.some((e) => e.isPartial);
+    const shownTitles = sorted.slice(0, 2).map((e) => `"${e.sessionTitle}"`);
+    const extraCount = sorted.length - shownTitles.length;
+    const sessionSummary =
+      extraCount > 0
+        ? `${shownTitles.join(', ')} +${extraCount} more`
+        : shownTitles.join(', ');
+    const batchSig = sorted
+      .map((e) => `${e.sessionId}:${e.feeShare.toFixed(2)}:${e.paidMethod}`)
+      .sort()
+      .join('|');
+    const latestOccurredAt = sorted.reduce<number | undefined>(
+      (max, e) =>
+        e.occurredAtMs !== undefined
+          ? max === undefined
+            ? e.occurredAtMs
+            : Math.max(max, e.occurredAtMs)
+          : max,
+      undefined
+    );
+
+    pendingToQueue.push({
+      occurredAtMs: latestOccurredAt,
+      dedupKey: `owner_pending_paid_batch:${primary.clubId}:${primary.playerId}:${batchSig}`,
+      category: 'owner_player_paid',
+      title: allPartial
+        ? `${primary.playerName} Reported Partial Paid (${formattedTotal} · ${sorted.length} sessions)`
+        : `${primary.playerName} Pressed Paid (${formattedTotal} · ${sorted.length} sessions)`,
+      body: `${primary.playerName} marked ${formattedTotal} as paid across ${sorted.length} sessions (${sessionSummary}) in ${clubName}${anyPartial ? ' (includes partial payment)' : ''}. Tap to verify receipt.`,
+      playerName: primary.playerName,
+      clubId: primary.clubId,
+      sessionId: primary.sessionId,
+      replaceKey,
+      mergeMode: 'replace',
+      sessionCount: sorted.length,
+    });
+  });
+
   // 2C. A session just reached its player limit (someone else's join or guest change did it)
   if (prevSnapshot) {
     sessionsChangedByOthers.forEach((sessionId) => {
@@ -639,6 +874,15 @@ export function evaluateClubAndSessionNotifications(
   // 3. MEMBER ALERTS ABOUT CHANGES MADE BY THE HOST (need the previous snapshot):
   //    payment confirmed / not received / waived, courts booked, session time or venue changed
   // -------------------------------------------------------------------------
+  interface MemberConfirmedEntry {
+    club: Club;
+    session: Session;
+    rsvp: SessionRsvp;
+    stamp: string;
+    waived: boolean;
+  }
+  const memberConfirmedByClubKind = new Map<string, MemberConfirmedEntry[]>();
+
   sessions.forEach((session) => {
     const club = clubById.get(session.clubId);
     if (!club) return;
@@ -686,19 +930,10 @@ export function evaluateClubAndSessionNotifications(
         (prevMine.paidStatus === 'pending_approval' || wasFinalized)
       ) {
         const waived = (myRsvp.paidMethod || '').startsWith('Fee Waived');
-        pendingToQueue.push({
-          occurredAtMs: toEpochMs(myRsvp.updatedAt) ?? undefined,
-          dedupKey: `member_payment:${myRsvp.id}:paid:${stamp}`,
-          category: 'member_payment_update',
-          title: waived
-            ? `Fee Waived · ${session.title}`
-            : `Payment Confirmed · ${session.title}`,
-          body: waived
-            ? `${club.name}: your fee for ${session.title} (${session.sessionDate}) was waived. Nothing to pay.`
-            : `${club.name}: your payment for ${session.title} (${session.sessionDate}) is settled (${myRsvp.paidMethod || 'Received'}).`,
-          clubId: club.id,
-          sessionId: session.id,
-        });
+        const groupKey = `${club.id}::${waived ? 'waived' : 'paid'}`;
+        const list = memberConfirmedByClubKind.get(groupKey) || [];
+        list.push({ club, session, rsvp: myRsvp, stamp, waived });
+        memberConfirmedByClubKind.set(groupKey, list);
       } else if (
         prevMine.paidStatus === 'pending_approval' &&
         myRsvp.paidStatus === 'unpaid' &&
@@ -787,6 +1022,66 @@ export function evaluateClubAndSessionNotifications(
         });
       }
     }
+  });
+
+  // Flush member payment confirmations/waivers grouped by (club, kind) so confirming multiple bills
+  // at once produces one alert instead of a burst of separate toasts.
+  memberConfirmedByClubKind.forEach((entries) => {
+    const first = entries[0];
+    const { club, waived } = first;
+    const replaceKey = waived
+      ? `member_payment_waived:${club.id}`
+      : `member_payment_confirmed:${club.id}`;
+    const mergeMode = waived ? 'accumulate_waived' : 'accumulate_paid';
+
+    if (entries.length === 1) {
+      const { session, rsvp: myRsvp, stamp } = first;
+      pendingToQueue.push({
+        occurredAtMs: toEpochMs(myRsvp.updatedAt) ?? undefined,
+        dedupKey: `member_payment:${myRsvp.id}:paid:${stamp}`,
+        category: 'member_payment_update',
+        title: waived
+          ? `Fee Waived · ${session.title}`
+          : `Payment Confirmed · ${session.title}`,
+        body: waived
+          ? `${club.name}: your fee for ${session.title} (${session.sessionDate}) was waived. Nothing to pay.`
+          : `${club.name}: your payment for ${session.title} (${session.sessionDate}) is settled (${myRsvp.paidMethod || 'Received'}).`,
+        clubId: club.id,
+        sessionId: session.id,
+        replaceKey,
+        mergeMode,
+        sessionCount: 1,
+        clubName: club.name,
+      });
+      return;
+    }
+
+    const batchSig = entries
+      .map((e) => `${e.rsvp.id}:${e.stamp}`)
+      .sort()
+      .join('|');
+    const latestOccurredAt = entries.reduce<number | undefined>((max, e) => {
+      const ts = toEpochMs(e.rsvp.updatedAt) ?? undefined;
+      if (ts === undefined) return max;
+      return max === undefined ? ts : Math.max(max, ts);
+    }, undefined);
+    pendingToQueue.push({
+      occurredAtMs: latestOccurredAt,
+      dedupKey: `member_payment_batch:${club.id}:${waived ? 'waived' : 'paid'}:${batchSig}`,
+      category: 'member_payment_update',
+      title: waived
+        ? `Fees Waived · ${entries.length} sessions`
+        : `Payment Confirmed · ${entries.length} sessions`,
+      body: waived
+        ? `${club.name}: your fees for ${entries.length} sessions were waived. Nothing to pay.`
+        : `${club.name}: your payments for ${entries.length} sessions are settled.`,
+      clubId: club.id,
+      sessionId: first.session.id,
+      replaceKey,
+      mergeMode,
+      sessionCount: entries.length,
+      clubName: club.name,
+    });
   });
 
   // -------------------------------------------------------------------------

@@ -26,6 +26,8 @@ import {
   ClubActivityNotificationEvent,
   evaluateClubAndSessionNotifications,
   formatRelativeTime,
+  mergeNotificationsIntoFeed,
+  mergeNotificationsIntoToasts,
   NotificationCategory,
   pruneNotificationFeed,
   RsvpSnapshotEntry,
@@ -494,6 +496,8 @@ export const BrowserNotificationManager: React.FC<BrowserNotificationManagerProp
     loadStoredFeed(activePlayer.id)
   );
   const [activeToasts, setActiveToasts] = useState<AppNotificationItem[]>([]);
+  const activeToastsRef = useRef<AppNotificationItem[]>([]);
+  activeToastsRef.current = activeToasts;
   const [activityTick, setActivityTick] = useState<number>(0);
 
   const bellButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -683,17 +687,27 @@ export const BrowserNotificationManager: React.FC<BrowserNotificationManagerProp
       saveNotifiedKeys(activePlayer.id, keys);
 
       const latestFeed = loadStoredFeed(activePlayer.id);
-      const next = [...createdNow, ...latestFeed]
-        .sort((a, b) => b.createdAtMs - a.createdAtMs)
-        .slice(0, 40);
+      const next = mergeNotificationsIntoFeed(latestFeed, createdNow, 40);
       saveStoredFeed(activePlayer.id, next);
       setFeed(next);
 
-      setActiveToasts((prev) => [...createdNow, ...prev].slice(0, 4));
+      const mergedToasts = mergeNotificationsIntoToasts(
+        activeToastsRef.current,
+        createdNow,
+        4
+      );
+      activeToastsRef.current = mergedToasts.nextToasts;
+      setActiveToasts(mergedToasts.nextToasts);
 
+      mergedToasts.activeIdsToSchedule.forEach((toastId) => {
+        scheduleToastAutoDismiss(toastId);
+      });
       chronological.forEach((n) => {
-        scheduleToastAutoDismiss(n.id);
-        fireBrowserSystemNotification(n.title, n.body, n.dedupKey);
+        fireBrowserSystemNotification(
+          n.title,
+          n.body,
+          n.replaceKey || n.dedupKey
+        );
       });
     },
     [activePlayer.id, scheduleToastAutoDismiss]
