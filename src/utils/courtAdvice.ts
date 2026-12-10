@@ -315,3 +315,93 @@ export function describeCourtRate(
     rate.sampleSize === 1 ? 'session' : 'sessions'
   } ${scope}`;
 }
+
+export const MAX_EXTENDABLE_COURTS = 10;
+
+/**
+ * Normalizes a session's optional extendableToCourts setting.
+ * Returns 0 when not extendable (absent, invalid, or < 2), otherwise an integer in [2, 10].
+ */
+export function normalizeExtendableToCourts(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 0;
+  const floored = Math.floor(value);
+  if (floored < 2) return 0;
+  return Math.min(MAX_EXTENDABLE_COURTS, floored);
+}
+
+/**
+ * Computes a sensible expanded player cap when an organiser enables extendable courts
+ * on a booked session (e.g. 1 court / 8 players extendable to 3 courts -> 24 players).
+ */
+export function suggestExpandedMaxPlayers(
+  currentBookedCourts: number,
+  targetMaxCourts: number,
+  currentMaxPlayers: number
+): number {
+  const safeBooked = Math.max(1, Math.floor(currentBookedCourts || 1));
+  const safeTarget = Math.max(safeBooked, Math.floor(targetMaxCourts || safeBooked));
+  const perCourt = Math.max(4, Math.min(8, Math.round(currentMaxPlayers / safeBooked) || 6));
+  const scaled = Math.min(64, Math.max(2, perCourt * safeTarget));
+  return Math.max(currentMaxPlayers, scaled);
+}
+
+export interface CourtExpansionState {
+  bookedCourts: number;
+  maxExtendableCourts: number;
+  isExtendable: boolean;
+  remainingCourts: number;
+  goingCount: number;
+  recommendedCourts: number;
+  needsExpansion: boolean;
+  nextCourtCount: number;
+  costPerCourt: number | null;
+  suggestedCourtFee: number;
+  advice: CourtBookingAdvice;
+}
+
+/**
+ * Evaluates whether a booked session with extendable courts can or should expand
+ * as more players join.
+ */
+export function evaluateCourtExpansion(
+  session: Session,
+  sessionRsvps: SessionRsvp[],
+  club: Club,
+  options?: { pace?: RotationPace; history?: Session[] }
+): CourtExpansionState {
+  const bookedCourts = countCourts(session.courtNumbers) ?? 1;
+  const maxExtendableCourts = normalizeExtendableToCourts(session.extendableToCourts);
+  const isExtendable =
+    session.bookingStatus === 'booked' &&
+    !session.feeSplitFinalized &&
+    maxExtendableCourts > bookedCourts;
+  const remainingCourts = isExtendable ? maxExtendableCourts - bookedCourts : 0;
+
+  const advice = evaluateCourtBookingAdvice(session, sessionRsvps, club, options);
+  const recommendedCourts =
+    maxExtendableCourts > 0
+      ? Math.min(maxExtendableCourts, advice.recommendedCourts)
+      : advice.recommendedCourts;
+  const needsExpansion = isExtendable && recommendedCourts > bookedCourts;
+  const nextCourtCount = isExtendable
+    ? Math.min(maxExtendableCourts, Math.max(bookedCourts + 1, recommendedCourts))
+    : bookedCourts;
+  const suggestedCourtFee =
+    advice.costPerCourt !== null
+      ? round2(advice.costPerCourt * nextCourtCount)
+      : session.courtFee;
+
+  return {
+    bookedCourts,
+    maxExtendableCourts,
+    isExtendable,
+    remainingCourts,
+    goingCount: advice.goingCount,
+    recommendedCourts,
+    needsExpansion,
+    nextCourtCount,
+    costPerCourt: advice.costPerCourt,
+    suggestedCourtFee,
+    advice,
+  };
+}

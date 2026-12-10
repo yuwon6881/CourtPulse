@@ -59,6 +59,11 @@ import {
   suggestCourtFeeFromHistory,
 } from '../utils/sessionDefaults';
 import {
+  countCourts,
+  normalizeExtendableToCourts,
+  suggestExpandedMaxPlayers,
+} from '../utils/courtAdvice';
+import {
   buildCloneSessionDraft,
   buildSessionCostDraft,
   computeEndTimeFromDuration,
@@ -172,6 +177,7 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
   // Once the organizer types a fee, stop replacing it with the history estimate.
   const [feeTouched, setFeeTouched] = useState(false);
   const [paymentTiming, setPaymentTiming] = useState<PaymentTiming>('after');
+  const [extendableToCourts, setExtendableToCourts] = useState<number>(0);
   const [formErrors, setFormErrors] = useState<{
     venue?: string;
     courtNumbers?: string;
@@ -278,6 +284,7 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
     setQuickText('');
     setFeeTouched(false);
     setPaymentTiming('after');
+    setExtendableToCourts(0);
     setFormErrors({});
     setParsed(
       withSuggestedFee(
@@ -305,6 +312,7 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
     setQuickText('');
     setFeeTouched(true);
     setPaymentTiming(draft.paymentTiming);
+    setExtendableToCourts(normalizeExtendableToCourts(session.extendableToCourts));
     setFormErrors({});
     setParsed(draft);
     setShowOrganizerForm(true);
@@ -384,9 +392,9 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
     if (
       Number.isNaN(parsed.maxPlayers) ||
       parsed.maxPlayers < 2 ||
-      parsed.maxPlayers > 32
+      parsed.maxPlayers > 64
     ) {
-      nextErrors.maxPlayers = 'Max players must be between 2 and 32.';
+      nextErrors.maxPlayers = 'Max players must be between 2 and 64.';
     }
 
     if (Object.keys(nextErrors).length > 0) {
@@ -412,6 +420,8 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
           bookingStatus: parsed.bookingStatus,
           courtFee: parsed.courtFee,
           maxPlayers: parsed.maxPlayers,
+          extendableToCourts:
+            parsed.bookingStatus === 'booked' ? extendableToCourts : 0,
           paymentTiming,
         });
         setTimeout(() => setCloningId(null), 800);
@@ -438,9 +448,11 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
         bookingStatus: parsed.bookingStatus,
         courtFee: parsed.courtFee,
         shuttlesUsed: 0,
-        shuttleUnitCost: historyDefaults?.shuttleUnitCost ?? 3.0,
+        shuttleUnitCost: historyDefaults?.shuttleUnitCost ?? 0,
         shuttleFee: 0,
         maxPlayers: parsed.maxPlayers,
+        extendableToCourts:
+          parsed.bookingStatus === 'booked' ? extendableToCourts : 0,
         organizerName: activePlayer?.name || 'Organizer',
         paymentInfo: chosenClub.paymentInfo,
         feeSplitFinalized: false,
@@ -838,6 +850,9 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
                           courtNumbers:
                             nextStatus === 'pending' ? '' : parsed.courtNumbers,
                         });
+                        if (nextStatus === 'pending') {
+                          setExtendableToCourts(0);
+                        }
                         if (nextStatus === 'pending' && formErrors.courtNumbers) {
                           setFormErrors((prev) => ({
                             ...prev,
@@ -1050,7 +1065,7 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
                       label="Max Players"
                       type="number"
                       min={2}
-                      max={32}
+                      max={64}
                       value={parsed.maxPlayers}
                       error={formErrors.maxPlayers}
                       onChange={(e) => {
@@ -1083,6 +1098,68 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
                     </div>
                   </div>
                 </div>
+
+                {parsed.bookingStatus === 'booked' && (() => {
+                  const bookedNow = countCourts(parsed.courtNumbers) ?? 1;
+                  const options = [0, 2, 3, 4, 5, 6].filter(
+                    (n) => n === 0 || n > bookedNow
+                  );
+                  return (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="block text-xs font-semibold text-slate-800 dark:text-slate-200">
+                          Court Extension
+                        </span>
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                          {extendableToCourts > bookedNow
+                            ? `Booked ${bookedNow}, free to extend up to ${extendableToCourts}`
+                            : 'Fixed court count'}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {options.map((target) => {
+                          const isSelected =
+                            target === 0
+                              ? extendableToCourts <= bookedNow
+                              : extendableToCourts === target;
+                          return (
+                            <button
+                              key={target}
+                              type="button"
+                              onClick={() => {
+                                setExtendableToCourts(target);
+                                if (target > bookedNow) {
+                                  const suggested = suggestExpandedMaxPlayers(
+                                    bookedNow,
+                                    target,
+                                    parsed.maxPlayers
+                                  );
+                                  if (suggested > parsed.maxPlayers) {
+                                    updateParsed({ maxPlayers: suggested });
+                                  }
+                                }
+                              }}
+                              className={`h-9 sm:h-7 px-2.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                                isSelected
+                                  ? 'bg-emerald-600 text-white shadow-2xs'
+                                  : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300'
+                              }`}
+                            >
+                              {target === 0 ? 'Fixed' : `Up to ${target} courts`}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {extendableToCourts > bookedNow && (
+                        <p className="text-[11px] text-emerald-700 dark:text-emerald-400">
+                          Players can keep joining beyond {bookedNow}{' '}
+                          {bookedNow === 1 ? 'court' : 'courts'} (up to {parsed.maxPlayers}{' '}
+                          players) so you can book more courts as headcount grows.
+                        </p>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 <div className="space-y-1.5">
                   <label className="block text-xs font-semibold text-slate-800 dark:text-slate-200">
@@ -1478,6 +1555,18 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
                                 session.courtNumbers
                                   ? ` · ${session.courtNumbers}`
                                   : ''}
+                                {(() => {
+                                  const ext = normalizeExtendableToCourts(
+                                    session.extendableToCourts
+                                  );
+                                  const bookedNow =
+                                    countCourts(session.courtNumbers) ?? 1;
+                                  return session.bookingStatus === 'booked' &&
+                                    !session.feeSplitFinalized &&
+                                    ext > bookedNow
+                                    ? ` (extendable to ${ext})`
+                                    : '';
+                                })()}
                               </span>
                               {isAllClubsFilter && (
                                 <>

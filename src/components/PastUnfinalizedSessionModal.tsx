@@ -58,7 +58,7 @@ export const PastUnfinalizedSessionModal: React.FC<
   const [selectedId, setSelectedId] = useState<string>(sessions[0]?.id ?? '');
   const [courtFee, setCourtFee] = useState<number>(0);
   const [shuttlesUsed, setShuttlesUsed] = useState<number>(0);
-  const [shuttleUnitCost, setShuttleUnitCost] = useState<number>(3);
+  const [shuttleUnitCost, setShuttleUnitCost] = useState<number>(0);
   const [ackUnallocated, setAckUnallocated] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);

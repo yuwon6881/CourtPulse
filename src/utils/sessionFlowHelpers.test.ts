@@ -641,7 +641,7 @@ describe('session cost draft and Recalculate button totals', () => {
     assert.equal(editedTotals.summaryTotalFee, 48);
   });
 
-  it('updates both draft and summary totals on an unfinalized session and defaults unit cost to 3', () => {
+  it('updates both draft and summary totals on an unfinalized session and preserves 0 unit cost', () => {
     const open = makeSession({
       bookingStatus: 'booked',
       feeSplitFinalized: false,
@@ -653,7 +653,7 @@ describe('session cost draft and Recalculate button totals', () => {
 
     const initialDraft = buildSessionCostDraft(open, 3);
     assert.equal(initialDraft.shuttlesUsed, 3);
-    assert.equal(initialDraft.shuttleUnitCost, 3);
+    assert.equal(initialDraft.shuttleUnitCost, 0);
 
     const editedTotals = computeSessionCostDisplayTotals(open, {
       courtFee: 55,

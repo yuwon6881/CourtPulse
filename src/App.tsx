@@ -76,6 +76,7 @@ import {
 } from './utils/clubAccess';
 import { findLeaveClubBlocker } from './utils/leaveClub';
 import { normalizePaymentTiming } from './utils/paymentTiming';
+import { normalizeExtendableToCourts } from './utils/courtAdvice';
 import { useDismissOnOutside } from './utils/useDismissOnOutside';
 import {
   clearAllCourtPulseLocalData,
@@ -522,7 +523,8 @@ function parseSessionDoc(id: string, raw: Record<string, unknown>): Session {
     clubId: typeof raw.clubId === 'string' ? raw.clubId : 'club_bintang_prime',
     shuttlesUsed: typeof raw.shuttlesUsed === 'number' ? raw.shuttlesUsed : 0,
     shuttleUnitCost:
-      typeof raw.shuttleUnitCost === 'number' ? raw.shuttleUnitCost : 3.0,
+      typeof raw.shuttleUnitCost === 'number' ? raw.shuttleUnitCost : 0,
+    extendableToCourts: normalizeExtendableToCourts(raw.extendableToCourts),
     paymentTiming: normalizePaymentTiming(raw.paymentTiming),
     startsAt: asDate(raw.startsAt),
     lateCancelUntil: asDate(raw.lateCancelUntil),
@@ -4363,9 +4365,10 @@ export default function App() {
       bookingStatus: sessionData.bookingStatus,
       courtFee: clampNumber(sessionData.courtFee, 0, 100000),
       shuttlesUsed: 0,
-      shuttleUnitCost: clampNumber(sessionData.shuttleUnitCost || 3.0, 0, 1000),
+      shuttleUnitCost: clampNumber(sessionData.shuttleUnitCost ?? 0, 0, 1000),
       shuttleFee: 0,
       maxPlayers: clampNumber(sessionData.maxPlayers, 2, 64),
+      extendableToCourts: normalizeExtendableToCourts(sessionData.extendableToCourts),
       organizerName: clampString(sessionData.organizerName, 80, 'Organizer'),
       paymentInfo: clampString(sessionData.paymentInfo, 160, 'PayNow'),
       feeSplitFinalized: false,
@@ -4469,13 +4472,18 @@ export default function App() {
     // Graceful handling of already-enrolled players: abort immediately without mutating state or writing to Firestore
     if (status === 'going' && existingRsvp?.status === 'going') {
       const currentGuestCount = Math.max(0, Math.floor(Number(existingRsvp.guestCount || 0)));
-      // An organiser may also trim another player's guests (a decrease only; never silently add)
-      const managerTrimsGuests =
+      const nextGuestCount =
+        guestCount !== undefined
+          ? Math.max(0, Math.min(4, Math.floor(Number(guestCount))))
+          : currentGuestCount;
+      // An organiser may adjust any going player's guest count (0..4) before the split is finalized.
+      const managerAdjustsGuests =
         !isSelfRsvp &&
-        canManageClubById(session.clubId) &&
+        isManager &&
+        !session.feeSplitFinalized &&
         guestCount !== undefined &&
-        Math.max(0, Math.floor(Number(guestCount))) < currentGuestCount;
-      if ((!isSelfRsvp && !managerTrimsGuests) || guestCount === undefined || Math.floor(Number(guestCount)) === currentGuestCount) {
+        nextGuestCount !== currentGuestCount;
+      if ((!isSelfRsvp && !managerAdjustsGuests) || guestCount === undefined || nextGuestCount === currentGuestCount) {
         return fail('This player is already enrolled in this session.');
       }
     }
@@ -5003,6 +5011,7 @@ export default function App() {
       courtFee: number;
       courtNumbers: string;
       maxPlayers: number;
+      extendableToCourts?: number;
     }
   ): Promise<ActionResult> => {
     const session = sessions.find((s) => s.id === sessionId);
@@ -5013,6 +5022,9 @@ export default function App() {
     const cleanCourtFee = clampNumber(updates.courtFee, 0, 100000);
     const cleanCourts = clampString(updates.courtNumbers, 60, 'Court 1');
     const cleanMaxPlayers = clampNumber(updates.maxPlayers, 2, 64);
+    const cleanExtendableToCourts = normalizeExtendableToCourts(
+      updates.extendableToCourts ?? session.extendableToCourts
+    );
     // P1-3: A finalized session's fees are locked: the amounts every player owes were computed
     // from this court fee and status. Changing them needs Reopen or Recalculate, which also
     // fixes the shares; never move a finalized session off 'completed' here.
@@ -5042,6 +5054,7 @@ export default function App() {
               courtFee: cleanCourtFee,
               courtNumbers: cleanCourts,
               maxPlayers: cleanMaxPlayers,
+              extendableToCourts: cleanExtendableToCourts,
             }
           : s
       )
@@ -5062,6 +5075,7 @@ export default function App() {
           shuttleUnitCost: session.shuttleUnitCost,
           shuttleFee: session.shuttleFee,
           maxPlayers: cleanMaxPlayers,
+          extendableToCourts: cleanExtendableToCourts,
           organizerName: session.organizerName,
           paymentInfo: session.paymentInfo,
           feeSplitFinalized: session.feeSplitFinalized,
@@ -5090,6 +5104,7 @@ export default function App() {
       bookingStatus: BookingStatus;
       courtFee: number;
       maxPlayers: number;
+      extendableToCourts?: number;
       paymentTiming?: PaymentTiming;
     }
   ): Promise<ActionResult> => {
@@ -5100,6 +5115,9 @@ export default function App() {
 
     const cleanPaymentTiming = normalizePaymentTiming(
       updates.paymentTiming ?? session.paymentTiming
+    );
+    const cleanExtendableToCourts = normalizeExtendableToCourts(
+      updates.extendableToCourts ?? session.extendableToCourts
     );
     const cleanTitle = clampString(updates.title, 120, session.title);
     const cleanVenue = clampString(updates.venue, 120, session.venue);
@@ -5155,6 +5173,7 @@ export default function App() {
               bookingStatus: nextStatus,
               courtFee: cleanCourtFee,
               maxPlayers: cleanMaxPlayers,
+              extendableToCourts: cleanExtendableToCourts,
               paymentTiming: cleanPaymentTiming,
               ...instantsToState(nextInstants),
             }
@@ -5177,6 +5196,7 @@ export default function App() {
           shuttleUnitCost: session.shuttleUnitCost,
           shuttleFee: session.shuttleFee,
           maxPlayers: cleanMaxPlayers,
+          extendableToCourts: cleanExtendableToCourts,
           organizerName: session.organizerName,
           paymentInfo: session.paymentInfo,
           feeSplitFinalized: session.feeSplitFinalized,

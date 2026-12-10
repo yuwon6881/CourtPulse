@@ -78,10 +78,11 @@ service cloud.firestore {
       data.keys().hasOnly([
         'clubId', 'title', 'venue', 'courtNumbers', 'sessionDate', 'startTime', 'endTime',
         'bookingStatus', 'courtFee', 'shuttlesUsed', 'shuttleUnitCost', 'shuttleFee',
-        'maxPlayers', 'organizerName', 'paymentInfo', 'feeSplitFinalized', 'startsAt',
+        'maxPlayers', 'extendableToCourts', 'organizerName', 'paymentInfo', 'feeSplitFinalized', 'startsAt',
         'freeCancelUntil', 'lateCancelUntil', 'paymentTiming',
         'ownerId', 'createdAt', 'updatedAt'
       ]) &&
+      (!('extendableToCourts' in data) || (data.extendableToCourts is int && data.extendableToCourts >= 0 && data.extendableToCourts <= 10)) &&
       (!('paymentTiming' in data) || data.paymentTiming == 'before' || data.paymentTiming == 'after') &&
       (!('startsAt' in data) || data.startsAt is timestamp) &&
       (!('freeCancelUntil' in data) || data.freeCancelUntil is timestamp) &&

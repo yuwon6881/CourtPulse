@@ -240,7 +240,7 @@ export function parseShortInviteDoc(
               ? data.courtFee
               : 60,
           shuttlesUsed: 0,
-          shuttleUnitCost: 3.0,
+          shuttleUnitCost: 0,
           shuttleFee: 0,
           maxPlayers:
             typeof data.maxPlayers === 'number' && Number.isFinite(data.maxPlayers)

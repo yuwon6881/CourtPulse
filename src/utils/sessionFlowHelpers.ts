@@ -19,6 +19,7 @@ import {
   isSessionCompletedOrPast,
 } from './badmintonLogic';
 import { normalizePaymentTiming } from './paymentTiming';
+import { normalizeExtendableToCourts } from './courtAdvice';
 import { resolveClubTimeZone } from './clubTime';
 
 export interface SessionCollectionSummary {
@@ -508,12 +509,16 @@ export function resolveClonedSessionInput(
         ? Math.max(0, overrides.courtFee)
         : source.courtFee,
     shuttlesUsed: 0,
-    shuttleUnitCost: source.shuttleUnitCost || 3.0,
+    shuttleUnitCost: source.shuttleUnitCost,
     shuttleFee: 0,
     maxPlayers:
       overrides?.maxPlayers !== undefined && Number.isFinite(overrides.maxPlayers)
         ? Math.max(2, Math.min(64, Math.round(overrides.maxPlayers)))
         : source.maxPlayers,
+    extendableToCourts:
+      overrides?.extendableToCourts !== undefined
+        ? normalizeExtendableToCourts(overrides.extendableToCourts)
+        : normalizeExtendableToCourts(source.extendableToCourts),
     organizerName: source.organizerName,
     paymentInfo: source.paymentInfo,
     feeSplitFinalized: false,
@@ -543,7 +548,7 @@ export interface SessionCostDisplayTotals {
 
 /**
  * Builds the initial editable cost draft for a session.
- * Finalized sessions preserve an explicit 0 unit cost instead of falling back to 3.0.
+ * Preserves the session's shuttleUnitCost (including 0) instead of substituting a default price.
  */
 export function buildSessionCostDraft(
   session: Pick<
@@ -559,11 +564,7 @@ export function buildSessionCostDraft(
       : session.shuttlesUsed > 0
       ? session.shuttlesUsed
       : estimatedShuttles,
-    shuttleUnitCost: session.feeSplitFinalized
-      ? session.shuttleUnitCost
-      : session.shuttleUnitCost > 0
-      ? session.shuttleUnitCost
-      : 3.0,
+    shuttleUnitCost: session.shuttleUnitCost,
     courtNumbers: session.courtNumbers,
   };
 }

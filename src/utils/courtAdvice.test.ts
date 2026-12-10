@@ -5,7 +5,10 @@ import {
   deriveHistoricalCourtRate,
   describeCourtRate,
   evaluateCourtBookingAdvice,
+  evaluateCourtExpansion,
+  normalizeExtendableToCourts,
   plannedCourtCount,
+  suggestExpandedMaxPlayers,
 } from './courtAdvice.ts';
 import {
   buildSessionDefaultsFromHistory,
@@ -322,4 +325,59 @@ test('a weekday wins over "today"/"tomorrow", and the rest of the line still par
 test('"next" on its own, or before a non-day, changes nothing', () => {
   assert.equal(dateOf('next 7pm-9pm', WED), '2026-10-29');
   assert.equal(dateOf('next week', WED), '2026-10-29');
+});
+
+test('history defaults fall back to 0 shuttleUnitCost (never 3) when no history has a shuttle price', () => {
+  const history = [
+    makeSession({ id: 's1', sessionDate: '2026-10-15', shuttleUnitCost: 0 }),
+  ];
+  const defaults = buildSessionDefaultsFromHistory(history, 'club_a', new Date(2026, 9, 19, 9));
+  assert.ok(defaults);
+  assert.equal(defaults.shuttleUnitCost, 0);
+});
+
+test('normalizeExtendableToCourts and suggestExpandedMaxPlayers clamp cleanly', () => {
+  assert.equal(normalizeExtendableToCourts(undefined), 0);
+  assert.equal(normalizeExtendableToCourts(0), 0);
+  assert.equal(normalizeExtendableToCourts(1), 0);
+  assert.equal(normalizeExtendableToCourts(3), 3);
+  assert.equal(normalizeExtendableToCourts(3.8), 3);
+  assert.equal(normalizeExtendableToCourts(99), 10);
+
+  assert.equal(suggestExpandedMaxPlayers(1, 3, 8), 24);
+  assert.equal(suggestExpandedMaxPlayers(1, 2, 6), 12);
+  assert.equal(suggestExpandedMaxPlayers(1, 2, 20), 20);
+});
+
+test('evaluateCourtExpansion detects when a booked extendable session should add courts', () => {
+  const oneBooked = makeSession({
+    bookingStatus: 'booked',
+    courtNumbers: 'Court 1',
+    courtFee: 40,
+    maxPlayers: 24,
+    extendableToCourts: 3,
+  });
+
+  const fiveGoing = evaluateCourtExpansion(oneBooked, going(5), club);
+  assert.equal(fiveGoing.isExtendable, true);
+  assert.equal(fiveGoing.bookedCourts, 1);
+  assert.equal(fiveGoing.maxExtendableCourts, 3);
+  assert.equal(fiveGoing.remainingCourts, 2);
+  assert.equal(fiveGoing.needsExpansion, false);
+  assert.equal(fiveGoing.nextCourtCount, 2);
+  assert.equal(fiveGoing.suggestedCourtFee, 80);
+
+  const nineGoing = evaluateCourtExpansion(oneBooked, going(9), club);
+  assert.equal(nineGoing.isExtendable, true);
+  assert.equal(nineGoing.needsExpansion, true);
+  assert.equal(nineGoing.nextCourtCount, 2);
+  assert.equal(nineGoing.suggestedCourtFee, 80);
+
+  const alreadyMaxed = evaluateCourtExpansion(
+    { ...oneBooked, courtNumbers: '3 courts', courtFee: 120 },
+    going(18),
+    club
+  );
+  assert.equal(alreadyMaxed.isExtendable, false);
+  assert.equal(alreadyMaxed.remainingCourts, 0);
 });

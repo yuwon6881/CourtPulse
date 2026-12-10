@@ -98,7 +98,10 @@ import {
 import {
   countCourts,
   evaluateCourtBookingAdvice,
+  evaluateCourtExpansion,
   formatCourtCount,
+  normalizeExtendableToCourts,
+  suggestExpandedMaxPlayers,
 } from '../utils/courtAdvice';
 import {
   assignPlayerToMatchSlot,
@@ -188,6 +191,7 @@ interface TapRsvpPortalProps {
       courtFee: number;
       courtNumbers: string;
       maxPlayers: number;
+      extendableToCourts?: number;
     }
   ) => Promise<ActionResult>;
   onEditSessionDetails?: (
@@ -202,6 +206,7 @@ interface TapRsvpPortalProps {
       bookingStatus: BookingStatus;
       courtFee: number;
       maxPlayers: number;
+      extendableToCourts?: number;
       paymentTiming?: PaymentTiming;
     }
   ) => Promise<ActionResult>;
@@ -295,6 +300,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
   onTapRsvp,
   onMarkAttendanceOutcome,
   onRemoveRsvp,
+  onUpdateSessionBooking,
   onEditSessionDetails,
   onReopenSessionSplit,
   onSettleRsvpAdjustment,
@@ -448,8 +454,17 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
     useState<BookingStatus>('booked');
   const [editSessCourtFee, setEditSessCourtFee] = useState<number>(60);
   const [editSessMaxPlayers, setEditSessMaxPlayers] = useState<number>(8);
+  const [editSessExtendableToCourts, setEditSessExtendableToCourts] =
+    useState<number>(0);
   const [editSessPaymentTiming, setEditSessPaymentTiming] =
     useState<PaymentTiming>('after');
+  const [expandCourtsOpen, setExpandCourtsOpen] = useState(false);
+  const [expandCourtsLabel, setExpandCourtsLabel] = useState('');
+  const [expandCourtsFee, setExpandCourtsFee] = useState<number>(0);
+  const [isSavingExpandCourts, setIsSavingExpandCourts] = useState(false);
+  const [expandCourtsError, setExpandCourtsError] = useState<string | null>(
+    null
+  );
   const [editSessionError, setEditSessionError] = useState<string | null>(null);
   const [isSavingSessionEdit, setIsSavingSessionEdit] = useState(false);
   const [isSubmittingRsvp, setIsSubmittingRsvp] = useState(false);
@@ -1806,9 +1821,30 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                   </span>
                 </span>
               </p>
-              <p className="break-words">
-                {session.venue}
-                {session.courtNumbers ? ` (${session.courtNumbers})` : ''}
+              <p className="break-words flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span>
+                  {session.venue}
+                  {session.courtNumbers ? ` (${session.courtNumbers})` : ''}
+                </span>
+                {(() => {
+                  const ext = normalizeExtendableToCourts(
+                    session.extendableToCourts
+                  );
+                  const bookedNow = countCourts(session.courtNumbers) ?? 1;
+                  if (
+                    session.bookingStatus !== 'booked' ||
+                    isCompleted ||
+                    ext <= bookedNow
+                  ) {
+                    return null;
+                  }
+                  return (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/90 dark:border-emerald-800/80 text-emerald-800 dark:text-emerald-300 shrink-0">
+                      <Plus className="w-2.5 h-2.5 shrink-0" />
+                      <span>Extendable to {formatCourtCount(ext)}</span>
+                    </span>
+                  );
+                })()}
               </p>
               {session.organizerName && session.organizerName !== activePlayer?.name && (
                 <p>Hosted by {session.organizerName}</p>
@@ -1856,6 +1892,9 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                     setEditSessStatus(session.bookingStatus);
                     setEditSessCourtFee(session.courtFee);
                     setEditSessMaxPlayers(session.maxPlayers);
+                    setEditSessExtendableToCourts(
+                      normalizeExtendableToCourts(session.extendableToCourts)
+                    );
                     setEditSessPaymentTiming(normalizePaymentTiming(session.paymentTiming));
                     setEditSessionError(null);
                     setShowEditSessionModal(true);
@@ -2867,6 +2906,186 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                       />
                     );
                   })()}
+                {/* Expandable Courts Banner (when booked and configured to extend up to X courts) */}
+                {session.bookingStatus === 'booked' &&
+                  !isCompleted &&
+                  (() => {
+                    const expansion = evaluateCourtExpansion(
+                      {
+                        ...session,
+                        courtFee: draft.courtFee,
+                        courtNumbers: draft.courtNumbers,
+                      },
+                      sessionRsvps,
+                      activeClub,
+                      { history: sessions }
+                    );
+                    if (!expansion.isExtendable) return null;
+                    return (
+                      <div
+                        className={`rounded-lg border px-3 py-2 text-xs space-y-2 ${
+                          expansion.needsExpansion
+                            ? 'bg-amber-50/70 dark:bg-amber-950/35 border-amber-300/80 dark:border-amber-800/80'
+                            : 'bg-emerald-50/50 dark:bg-emerald-950/25 border-emerald-200/80 dark:border-emerald-800/70'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-slate-800 dark:text-slate-200 min-w-0">
+                            <span
+                              className={`font-semibold ${
+                                expansion.needsExpansion
+                                  ? 'text-amber-950 dark:text-amber-200'
+                                  : 'text-emerald-900 dark:text-emerald-200'
+                              }`}
+                            >
+                              {expansion.needsExpansion
+                                ? `Ready to extend (${expansion.goingCount} going on ${formatCourtCount(expansion.bookedCourts)})`
+                                : `${expansion.bookedCourts} of ${formatCourtCount(expansion.maxExtendableCourts)} booked`}
+                            </span>
+                            <span className="text-slate-500 dark:text-slate-400">
+                              ·{' '}
+                              {expansion.needsExpansion
+                                ? `Suggested: ${formatCourtCount(expansion.nextCourtCount)} (${money(expansion.suggestedCourtFee)})`
+                                : `Can add up to ${expansion.remainingCourts} more ${expansion.remainingCourts === 1 ? 'court' : 'courts'} as players join`}
+                            </span>
+                          </div>
+
+                          {!expandCourtsOpen && onUpdateSessionBooking && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setExpandCourtsLabel(
+                                  formatCourtCount(expansion.nextCourtCount)
+                                );
+                                setExpandCourtsFee(expansion.suggestedCourtFee);
+                                setExpandCourtsError(null);
+                                setExpandCourtsOpen(true);
+                              }}
+                              className={`h-9 sm:h-6 px-3 sm:px-2.5 rounded-lg sm:rounded-md text-xs sm:text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap shadow-2xs ${
+                                expansion.needsExpansion
+                                  ? 'bg-amber-500 hover:bg-amber-600 text-white'
+                                  : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                              }`}
+                            >
+                              <Plus className="w-3 h-3 shrink-0" />
+                              <span>
+                                Book{' '}
+                                {expansion.nextCourtCount ===
+                                expansion.bookedCourts + 1
+                                  ? '+1 Court'
+                                  : formatCourtCount(expansion.nextCourtCount)}
+                              </span>
+                            </button>
+                          )}
+                        </div>
+
+                        {expandCourtsOpen && (
+                          <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800 space-y-2">
+                            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                              <div className="sm:col-span-5">
+                                <StyledInput
+                                  label="Updated Courts"
+                                  type="text"
+                                  maxLength={60}
+                                  placeholder={`e.g. ${formatCourtCount(expansion.nextCourtCount)}`}
+                                  value={expandCourtsLabel}
+                                  onChange={(e) =>
+                                    setExpandCourtsLabel(e.target.value)
+                                  }
+                                  className="h-8 text-xs"
+                                />
+                              </div>
+                              <div className="sm:col-span-4">
+                                <StyledInput
+                                  label="New Total Court Fee"
+                                  prefixText={currencySymbol}
+                                  type="number"
+                                  min={0}
+                                  step={1}
+                                  value={expandCourtsFee}
+                                  onChange={(e) =>
+                                    setExpandCourtsFee(
+                                      parseFloat(e.target.value) || 0
+                                    )
+                                  }
+                                  className="font-mono tabular-nums h-8 text-xs"
+                                />
+                              </div>
+                              <div className="sm:col-span-3 flex items-center justify-end gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={isSavingExpandCourts}
+                                  onClick={() => {
+                                    setExpandCourtsOpen(false);
+                                    setExpandCourtsError(null);
+                                  }}
+                                  className="h-9 sm:h-8 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer"
+                                >
+                                  Cancel
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={
+                                    isSavingExpandCourts ||
+                                    !expandCourtsLabel.trim()
+                                  }
+                                  onClick={async () => {
+                                    const nextLabel = expandCourtsLabel.trim();
+                                    if (!nextLabel || !onUpdateSessionBooking) return;
+                                    const nextFee = Math.max(
+                                      0,
+                                      Number(expandCourtsFee) || 0
+                                    );
+                                    setIsSavingExpandCourts(true);
+                                    setExpandCourtsError(null);
+                                    try {
+                                      const res = await onUpdateSessionBooking(
+                                        session.id,
+                                        {
+                                          bookingStatus: session.bookingStatus,
+                                          courtFee: nextFee,
+                                          courtNumbers: nextLabel,
+                                          maxPlayers: session.maxPlayers,
+                                          extendableToCourts:
+                                            session.extendableToCourts,
+                                        }
+                                      );
+                                      if (!res.ok) {
+                                        setExpandCourtsError(
+                                          res.reason ||
+                                            'Unable to update booked courts.'
+                                        );
+                                        return;
+                                      }
+                                      updateDraft(session, {
+                                        courtNumbers: nextLabel,
+                                        courtFee: nextFee,
+                                      });
+                                      setExpandCourtsOpen(false);
+                                      setEstimateNotice({
+                                        kind: 'ok',
+                                        text: `Booked courts updated to ${nextLabel}.`,
+                                      });
+                                    } finally {
+                                      setIsSavingExpandCourts(false);
+                                    }
+                                  }}
+                                  className="h-9 sm:h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                                >
+                                  {isSavingExpandCourts ? 'Saving…' : 'Save'}
+                                </button>
+                              </div>
+                            </div>
+                            {expandCourtsError && (
+                              <p className="text-[11px] font-semibold text-rose-700 dark:text-rose-400">
+                                {expandCourtsError}
+                              </p>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
               </div>
             )}
 
@@ -3215,13 +3434,13 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                             />
                           )}
 
-                        {/* Organiser: drop one of this player's +1 guests without removing the player */}
+                        {/* Organiser: adjust this player's +1..+4 guest count before finalizing the split */}
                         {canManageClub &&
                           !isCompleted &&
                           !session.feeSplitFinalized &&
                           rsvp.status === 'going' &&
-                          guestCount > 0 &&
-                          rsvpPlayer && (
+                          rsvpPlayer &&
+                          (guestCount === 0 ? (
                             <button
                               type="button"
                               disabled={isSubmittingRsvp}
@@ -3231,17 +3450,73 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                                   rsvpPlayer,
                                   'going',
                                   100,
-                                  guestCount - 1
+                                  1,
+                                  undefined,
+                                  true
                                 )
                               }
-                              className="h-8 px-3 text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer select-none shadow-2xs text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 disabled:opacity-50 disabled:cursor-not-allowed"
-                              title={`Remove 1 guest from ${rsvp.playerName}`}
-                              aria-label={`Remove 1 guest from ${rsvp.playerName}`}
+                              className="h-8 px-2.5 text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-1 transition-all whitespace-nowrap shrink-0 cursor-pointer select-none shadow-2xs text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                              title={`Add a guest for ${rsvp.playerName}`}
+                              aria-label={`Add a guest for ${rsvp.playerName}`}
                             >
-                              <Minus className="w-3.5 h-3.5 shrink-0" />
-                              <span>1 Guest</span>
+                              <UserPlus className="w-3.5 h-3.5 shrink-0" />
+                              <span>+1 Guest</span>
                             </button>
-                          )}
+                          ) : (
+                            <div
+                              className="h-8 rounded-xl inline-flex items-center bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xs overflow-hidden shrink-0"
+                              role="group"
+                              aria-label={`Adjust guests for ${rsvp.playerName}`}
+                            >
+                              <button
+                                type="button"
+                                disabled={isSubmittingRsvp}
+                                onClick={() =>
+                                  void runTapRsvp(
+                                    session.id,
+                                    rsvpPlayer,
+                                    'going',
+                                    100,
+                                    Math.max(0, guestCount - 1),
+                                    undefined,
+                                    true
+                                  )
+                                }
+                                className="h-full px-2 text-slate-700 dark:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700 inline-flex items-center justify-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                title={`Remove 1 guest from ${rsvp.playerName}`}
+                                aria-label={`Remove 1 guest from ${rsvp.playerName}`}
+                              >
+                                <Minus className="w-3.5 h-3.5 shrink-0" />
+                              </button>
+                              <span className="px-1.5 text-xs font-mono tabular-nums font-semibold text-emerald-700 dark:text-emerald-300 select-none">
+                                +{guestCount}
+                              </span>
+                              <button
+                                type="button"
+                                disabled={isSubmittingRsvp || guestCount >= 4}
+                                onClick={() =>
+                                  void runTapRsvp(
+                                    session.id,
+                                    rsvpPlayer,
+                                    'going',
+                                    100,
+                                    Math.min(4, guestCount + 1),
+                                    undefined,
+                                    true
+                                  )
+                                }
+                                className="h-full px-2 text-slate-700 dark:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700 inline-flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                                title={
+                                  guestCount >= 4
+                                    ? 'Maximum 4 guests per player'
+                                    : `Add 1 guest for ${rsvp.playerName}`
+                                }
+                                aria-label={`Add 1 guest for ${rsvp.playerName}`}
+                              >
+                                <Plus className="w-3.5 h-3.5 shrink-0" />
+                              </button>
+                            </div>
+                          ))}
                         {/* Organiser: take this player off the roster (before the split is finalized) */}
                         {canManageClub &&
                           onRemoveRsvp &&
@@ -5398,8 +5673,12 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                     courtFee: Math.max(0, Number(editSessCourtFee) || 0),
                     maxPlayers: Math.max(
                       2,
-                      Math.min(32, Math.round(Number(editSessMaxPlayers) || 8))
+                      Math.min(64, Math.round(Number(editSessMaxPlayers) || 8))
                     ),
+                    extendableToCourts:
+                      editSessStatus === 'booked'
+                        ? editSessExtendableToCourts
+                        : 0,
                     paymentTiming: editSessPaymentTiming,
                   });
                   if (!editResult.ok) {
@@ -5509,7 +5788,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                       label="Max Players"
                       type="number"
                       min={2}
-                      max={32}
+                      max={64}
                       step={1}
                       value={editSessMaxPlayers}
                       onChange={(e) =>
@@ -5519,6 +5798,65 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                     />
                   </div>
                 </div>
+
+                {editSessStatus === 'booked' &&
+                  !session.feeSplitFinalized &&
+                  (() => {
+                    const bookedNow = countCourts(editSessCourts) ?? 1;
+                    const options = [0, 2, 3, 4, 5, 6].filter(
+                      (n) => n === 0 || n > bookedNow
+                    );
+                    return (
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="block text-xs font-semibold text-slate-800 dark:text-slate-200">
+                            Court Extension
+                          </span>
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {editSessExtendableToCourts > bookedNow
+                              ? `Booked ${bookedNow}, free to extend up to ${editSessExtendableToCourts}`
+                              : 'Fixed court count'}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {options.map((target) => {
+                            const isSelected =
+                              target === 0
+                                ? editSessExtendableToCourts <= bookedNow
+                                : editSessExtendableToCourts === target;
+                            return (
+                              <button
+                                key={target}
+                                type="button"
+                                onClick={() => {
+                                  setEditSessExtendableToCourts(target);
+                                  if (target > bookedNow) {
+                                    const suggested = suggestExpandedMaxPlayers(
+                                      bookedNow,
+                                      target,
+                                      editSessMaxPlayers
+                                    );
+                                    if (suggested > editSessMaxPlayers) {
+                                      setEditSessMaxPlayers(suggested);
+                                    }
+                                  }
+                                }}
+                                className={`h-9 sm:h-7 px-2.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                                  isSelected
+                                    ? 'bg-emerald-600 text-white shadow-2xs'
+                                    : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300'
+                                }`}
+                              >
+                                {target === 0
+                                  ? 'Fixed'
+                                  : `Up to ${target} courts`}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                 <div className="space-y-1.5">
                   <label className="block text-xs font-semibold text-slate-800 dark:text-slate-200">

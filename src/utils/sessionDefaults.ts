@@ -166,7 +166,7 @@ export function buildSessionDefaultsFromHistory(
     startTime: latest.startTime,
     endTime: latest.endTime,
     maxPlayers: latest.maxPlayers,
-    shuttleUnitCost: lastUnitCost ?? 3,
+    shuttleUnitCost: lastUnitCost ?? 0,
     sessionDate,
     sampleSize: clubSessions.length,
   };

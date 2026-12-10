@@ -75,6 +75,11 @@ export interface Session {
   shuttleUnitCost: number;
   shuttleFee: number;
   maxPlayers: number;
+  /**
+   * Optional max number of courts this booked session can extend to as more players join
+   * (e.g. 1 court booked now, extendable up to 3 courts). 0 or absent means fixed.
+   */
+  extendableToCourts?: number;
   organizerName: string;
   paymentInfo: string;
   feeSplitFinalized: boolean;
@@ -269,6 +274,7 @@ export interface CloneSessionOverrides {
   bookingStatus?: BookingStatus;
   courtFee?: number;
   maxPlayers?: number;
+  extendableToCourts?: number;
   paymentTiming?: PaymentTiming;
 }
 

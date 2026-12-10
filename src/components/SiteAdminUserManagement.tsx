@@ -3016,36 +3016,63 @@ export const SiteAdminUserManagement: React.FC<
                                   return (
                                     <div
                                       key={rsvp.id}
-                                      className="px-3.5 sm:px-4 py-2.5 flex items-center justify-between gap-3 text-xs"
+                                      className="px-3.5 sm:px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-3 text-xs"
                                     >
-                                      <div className="min-w-0 flex-1">
-                                        {onOpenSessionLedger ? (
+                                      <div className="min-w-0 flex-1 space-y-1 sm:space-y-0.5">
+                                        <div className="flex items-baseline justify-between gap-2 min-w-0">
+                                          <div className="min-w-0 flex-1">
+                                            {onOpenSessionLedger ? (
+                                              <button
+                                                type="button"
+                                                onClick={() => {
+                                                  setEditingPlayerId(null);
+                                                  onOpenSessionLedger(session.id);
+                                                }}
+                                                className="font-semibold text-slate-800 dark:text-slate-100 hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline truncate block max-w-full text-left cursor-pointer"
+                                              >
+                                                {session.title}
+                                              </button>
+                                            ) : (
+                                              <span className="font-semibold text-slate-800 dark:text-slate-100 truncate block">
+                                                {session.title}
+                                              </span>
+                                            )}
+                                          </div>
+                                          <span className="sm:hidden font-mono tabular-nums font-bold text-emerald-700 dark:text-emerald-400 shrink-0">
+                                            {covered
+                                              ? ledgerMoney(0)
+                                              : ledgerMoney(cashCollected)}
+                                          </span>
+                                        </div>
+
+                                        <div className="flex items-center justify-between gap-2 min-w-0">
+                                          <span className="min-w-0 flex-1 truncate block text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                                            {getSessionDateDisplay(session.sessionDate).compactLabel} ·{' '}
+                                            <span className="font-sans">
+                                              {covered
+                                                ? rsvp.paidMethod || 'Covered'
+                                                : `Paid ${ledgerMoney(cashCollected)}`}
+                                            </span>
+                                          </span>
                                           <button
                                             type="button"
-                                            onClick={() => {
-                                              setEditingPlayerId(null);
-                                              onOpenSessionLedger(session.id);
-                                            }}
-                                            className="font-semibold text-slate-800 dark:text-slate-100 hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline truncate block max-w-full text-left cursor-pointer"
+                                            disabled={Boolean(busyPaymentAction)}
+                                            onClick={() =>
+                                              setEditOweTarget({
+                                                rsvp,
+                                                sessionTitle: session.title,
+                                              })
+                                            }
+                                            className="sm:hidden h-8 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer transition-colors disabled:opacity-50"
+                                            title="Edit settled amount or paid cash"
                                           >
-                                            {session.title}
+                                            <Edit3 className="w-3 h-3 shrink-0" />
+                                            <span>Edit Owe</span>
                                           </button>
-                                        ) : (
-                                          <span className="font-semibold text-slate-800 dark:text-slate-100 truncate block">
-                                            {session.title}
-                                          </span>
-                                        )}
-                                        <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums whitespace-nowrap">
-                                          {getSessionDateDisplay(session.sessionDate).compactLabel} ·{' '}
-                                          <span className="font-sans">
-                                            {covered
-                                              ? rsvp.paidMethod || 'Covered'
-                                              : `Paid ${ledgerMoney(cashCollected)}`}
-                                          </span>
-                                        </span>
+                                        </div>
                                       </div>
 
-                                      <div className="flex items-center gap-2 shrink-0">
+                                      <div className="hidden sm:flex items-center gap-2 shrink-0">
                                         <span className="font-mono tabular-nums font-bold text-emerald-700 dark:text-emerald-400">
                                           {covered
                                             ? ledgerMoney(0)
@@ -3060,7 +3087,7 @@ export const SiteAdminUserManagement: React.FC<
                                               sessionTitle: session.title,
                                             })
                                           }
-                                          className="h-8 sm:h-7 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-50"
+                                          className="h-7 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-50"
                                           title="Edit settled amount or paid cash"
                                         >
                                           <Edit3 className="w-3 h-3 shrink-0" />
