@@ -40,6 +40,15 @@ export const RsvpPanel: React.FC<RsvpPanelProps> = ({
   onLeave,
 }) => {
   const going = status === 'going';
+  // A plus button that stops working has to say why
+  const guestStop =
+    !canAnswer || guests === 0
+      ? ''
+      : guests >= MAX_GUESTS
+      ? ` ${MAX_GUESTS} is the most one player can bring.`
+      : spotsLeft < 1
+      ? ' The session is full, so there is no room for another.'
+      : '';
   // The waiting-for-start-time notice reads the same in both places: say it once.
   const showPolicy = !(policy.phase === 'unavailable' && joinWindow.reason === policy.policySummary);
 
@@ -126,7 +135,7 @@ export const RsvpPanel: React.FC<RsvpPanelProps> = ({
             </div>
             {guests > 0 && (
               <p className="text-2xs text-white/85">
-                Your {guests === 1 ? 'guest is' : 'guests are'} billed to you.
+                Your {guests === 1 ? 'guest is' : 'guests are'} billed to you.{guestStop}
               </p>
             )}
           </motion.div>

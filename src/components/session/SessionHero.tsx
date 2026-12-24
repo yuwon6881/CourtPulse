@@ -56,6 +56,7 @@ export const SessionHero: React.FC<SessionHeroProps> = ({
 }) => {
   const date = getSessionDateDisplay(session.sessionDate);
   const spotsLeft = Math.max(0, session.maxPlayers - headcount);
+  const guestWord = `${guestCount} ${guestCount === 1 ? 'guest' : 'guests'}`;
   const live = proximity?.kind === 'live';
   const place = session.courtNumbers && session.courtNumbers !== 'TBD'
     ? `${session.venue}, ${session.courtNumbers}`
@@ -134,13 +135,12 @@ export const SessionHero: React.FC<SessionHeroProps> = ({
               />
               <p className="mt-2.5 text-2xs text-white/85">
                 {settled
-                  ? `${headcount} played`
+                  ? `${headcount} played${guestCount > 0 ? `, including ${guestWord}` : ''}`
                   : ended
                   ? 'Costs still to be split'
-                  : spotsLeft === 0
-                  ? 'Full'
-                  : `${spotsLeft} ${spotsLeft === 1 ? 'spot' : 'spots'} left`}
-                {guestCount > 0 && `, including ${guestCount} ${guestCount === 1 ? 'guest' : 'guests'}`}
+                  : `${spotsLeft === 0 ? 'Full' : `${spotsLeft} ${spotsLeft === 1 ? 'spot' : 'spots'} left`}${
+                      guestCount > 0 ? `, ${guestWord} coming` : ''
+                    }`}
               </p>
             </div>
             {children}

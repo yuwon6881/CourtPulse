@@ -47,6 +47,8 @@ export interface RosterActions {
   onSettleAdjustment?: (rsvp: SessionRsvp) => void;
 }
 
+const MAX_GUESTS = 4;
+
 interface RosterRowProps {
   view: RosterRowView;
   actions: RosterActions;
@@ -64,15 +66,14 @@ const RosterRow: React.FC<RosterRowProps> = ({ view, actions, showAttendance, bu
   const menu: ActionMenuItem[] = [];
   if (actions.onSetGuests) {
     const { onSetGuests } = actions;
-    if (guests < 4) {
-      menu.push({
-        label: guests === 0 ? 'Add a guest' : 'Add another guest',
-        description: `Billed to ${rsvp.playerName}`,
-        icon: <UserPlus />,
-        disabled: busy,
-        onSelect: () => onSetGuests(rsvp, guests + 1),
-      });
-    }
+    const atLimit = guests >= MAX_GUESTS;
+    menu.push({
+      label: guests === 0 ? 'Add a guest' : 'Add another guest',
+      description: atLimit ? `${MAX_GUESTS} is the most one player can bring` : `Billed to ${rsvp.playerName}`,
+      icon: <UserPlus />,
+      disabled: busy || atLimit,
+      onSelect: () => onSetGuests(rsvp, guests + 1),
+    });
     if (guests > 0) {
       menu.push({
         label: 'Remove a guest',

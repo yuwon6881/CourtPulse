@@ -189,7 +189,7 @@ export const ActionMenu: React.FC<ActionMenuProps> = ({
                       close();
                       item.onSelect();
                     }}
-                    className={`w-full min-h-11 px-3 py-2 rounded-xl flex items-center gap-3 text-left cursor-pointer transition-colors focus:outline-none disabled:opacity-45 disabled:cursor-not-allowed [&_svg]:size-[18px] [&_svg]:shrink-0 ${
+                    className={`w-full min-h-11 px-3 py-2 rounded-xl flex items-center gap-3 text-left cursor-pointer transition-colors focus:outline-none disabled:cursor-not-allowed disabled:bg-transparent! disabled:[&>svg]:opacity-45 [&_svg]:size-[18px] [&_svg]:shrink-0 ${
                       item.tone === 'danger'
                         ? 'text-rose-700 dark:text-rose-300 hover:bg-rose-50 focus-visible:bg-rose-50 dark:hover:bg-rose-400/12 dark:focus-visible:bg-rose-400/12'
                         : 'text-slate-800 dark:text-slate-100 hover:bg-slate-100 focus-visible:bg-slate-100 dark:hover:bg-white/8 dark:focus-visible:bg-white/8 [&_svg]:text-slate-500 dark:[&_svg]:text-slate-400'
@@ -197,7 +197,9 @@ export const ActionMenu: React.FC<ActionMenuProps> = ({
                   >
                     {item.icon}
                     <span className="min-w-0">
-                      <span className="block text-sm sm:text-xs font-semibold">{item.label}</span>
+                      <span className={`block text-sm sm:text-xs font-semibold ${item.disabled ? 'opacity-45' : ''}`}>
+                        {item.label}
+                      </span>
                       {item.description && (
                         <span className="block text-2xs text-slate-500 dark:text-slate-400">{item.description}</span>
                       )}

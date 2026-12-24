@@ -264,7 +264,7 @@ export const AddPlayerModal: React.FC<AddPlayerModalProps> = ({
                     <p className="text-sm font-semibold text-slate-900 dark:text-white">Guests</p>
                     <p className="text-xs text-slate-600 dark:text-slate-400 text-pretty">
                       {guests > 0
-                        ? `${selected.name} pays for ${party} spots.`
+                        ? `${selected.name} pays for ${party} spots.${guests >= MAX_GUESTS ? ` ${MAX_GUESTS} guests is the most.` : ''}`
                         : `Anyone ${selected.name.split(' ')[0]} brings along.`}
                     </p>
                   </div>
