@@ -1,15 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  AlertTriangle,
-  CalendarClock,
-  CheckCircle2,
-  ChevronRight,
-  Clock,
-  MapPin,
-  Users,
-  X,
-} from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { CalendarClock } from 'lucide-react';
 import { BookingStatus, Club, Session, SessionRsvp } from '../types';
 import {
   checkSessionFeeInputs,
@@ -21,9 +11,13 @@ import {
   getSessionGoingHeadcount,
 } from '../utils/badmintonLogic';
 import { getTimeZoneShortLabel, resolveClubTimeZone } from '../utils/clubTime';
-import { backdropClose } from '../utils/backdropClose';
 import { ActionResult } from '../utils/walletLedger';
-import { StyledInput } from './ui/FormControls';
+import { Button } from './ui/Button';
+import { ChoiceChips } from './ui/ChoiceChips';
+import { DateBlock } from './ui/DateBlock';
+import { FormAlertBanner, StyledInput } from './ui/FormControls';
+import { Modal } from './ui/Modal';
+import { NumberTicker } from './ui/NumberTicker';
 
 export interface PastUnfinalizedSessionModalProps {
   open: boolean;
@@ -95,17 +89,6 @@ export const PastUnfinalizedSessionModal: React.FC<
     activeSession?.shuttleUnitCost,
   ]);
 
-  useEffect(() => {
-    if (!open) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !submitting) {
-        onDismiss();
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [open, submitting, onDismiss]);
-
   const sessionRsvps = useMemo(() => {
     if (!activeSession) return [];
     return rsvps.filter((r) => r.sessionId === activeSession.id);
@@ -159,7 +142,7 @@ export const PastUnfinalizedSessionModal: React.FC<
     }
     if (splitDetails?.hasUnallocated && !ackUnallocated) {
       setErrorMsg(
-        'Part of the cost is not charged to anyone. Tick the confirmation box above to finalize anyway.'
+        'Part of the cost is not charged to anyone. Tick the box to finalize anyway.'
       );
       return;
     }
@@ -198,312 +181,186 @@ export const PastUnfinalizedSessionModal: React.FC<
     ? getSessionDateDisplay(activeSession.sessionDate)
     : null;
 
+  if (!activeSession || !dateInfo) return null;
+
+  const many = sessions.length > 1;
+  const symbol = getClubCurrencySymbol(activeClub);
+  const inset = symbol.length > 2 ? 'pl-12!' : symbol.length > 1 ? 'pl-10!' : '';
+
   return (
-    <AnimatePresence>
-      {open && activeSession && dateInfo && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.15 }}
-          className="fixed inset-0 z-50 bg-slate-950/55 dark:bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="past-unfinalized-modal-title"
-          {...backdropClose(() => {
-            if (!submitting) onDismiss();
-          })}
-        >
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 16 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{
-              opacity: 0,
-              scale: 0.96,
-              y: 16,
-              transition: { duration: 0.12, ease: 'easeIn' },
-            }}
-            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-            onClick={(e) => e.stopPropagation()}
-            className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl border-t sm:border border-slate-200/90 dark:border-slate-800 shadow-2xl shadow-slate-950/20 dark:shadow-black/60 w-full sm:max-w-lg max-h-[90dvh] flex flex-col overflow-hidden"
+    <Modal
+      isOpen={open}
+      title={many ? `${sessions.length} sessions to split` : 'Split the last session?'}
+      description={many ? 'These are over, and nobody has been billed yet.' : 'It is over, and nobody has been billed yet.'}
+      icon={<CalendarClock />}
+      tone="warning"
+      onClose={() => {
+        if (!submitting) onDismiss();
+      }}
+      footer={
+        <>
+          <Button variant="ghost" disabled={submitting} onClick={onDismiss} className="sm:mr-auto">
+            Later
+          </Button>
+          <Button
+            variant={readiness.canFinalize ? 'secondary' : 'primary'}
+            disabled={submitting}
+            onClick={() => onReviewSession(activeSession.id)}
           >
-            {/* Mobile Drag Handle */}
-            <div
-              className="sm:hidden pt-2.5 pb-0.5 flex justify-center shrink-0"
-              aria-hidden="true"
+            Open session
+          </Button>
+          {readiness.canFinalize && (
+            <Button
+              variant="primary"
+              loading={submitting}
+              disabled={!feeCheck.ok}
+              onClick={() => void handleConfirmFinalize()}
             >
-              <div className="w-9 h-1 rounded-full bg-slate-300/90 dark:bg-slate-700" />
-            </div>
+              Finalize split
+            </Button>
+          )}
+        </>
+      }
+    >
+      <div className="space-y-5">
+        {many && (
+          <ChoiceChips
+            label="Session"
+            options={sessions.map((s) => ({
+              value: s.id,
+              label: getSessionDateDisplay(s.sessionDate).compactLabel,
+            }))}
+            value={activeSession.id}
+            onChange={(id) => {
+              if (!submitting) setSelectedId(id);
+            }}
+          />
+        )}
 
-            {/* Header */}
-            <div className="flex items-start justify-between gap-3 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-100 dark:border-slate-800/90 shrink-0">
-              <div className="flex items-start gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-xl border border-amber-200/80 dark:border-amber-800/80 bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
-                  <CalendarClock className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <h2
-                    id="past-unfinalized-modal-title"
-                    className="text-base font-bold text-slate-900 dark:text-white font-display leading-snug"
-                  >
-                    {sessions.length > 1
-                      ? `Finalize Past Sessions (${sessions.length})`
-                      : 'Finalize Past Session?'}
-                  </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    {sessions.length > 1
-                      ? 'These sessions have ended but are not split yet.'
-                      : 'This session has ended but is not split yet.'}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
+        <div className="flex items-center gap-3.5">
+          <DateBlock
+            weekday={dateInfo.weekdayShort}
+            day={dateInfo.dayNum}
+            month={dateInfo.monthShort}
+            label={dateInfo.fullLabel}
+          />
+          <div className="min-w-0">
+            <p className="font-display font-semibold text-base leading-snug text-slate-900 dark:text-white break-words">
+              {activeSession.title}
+            </p>
+            <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400 break-words">
+              <span className="font-mono">
+                {activeSession.startTime}–{activeSession.endTime}
+              </span>{' '}
+              {getTimeZoneShortLabel(clubTimeZone)}, {activeSession.venue}
+            </p>
+            <p className="text-xs text-slate-600 dark:text-slate-400 break-words">
+              {goingHeadcount} played{activeClub ? ` with ${activeClub.name}` : ''}
+            </p>
+          </div>
+        </div>
+
+        {readiness.canFinalize ? (
+          <>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <StyledInput
+                label="Court"
+                containerClassName="col-span-2 sm:col-span-1"
+                prefixText={symbol}
+                type="number"
+                inputMode="decimal"
+                min={0}
+                step="0.01"
+                value={courtFee}
                 disabled={submitting}
-                onClick={onDismiss}
-                className="w-11 h-11 sm:w-8 sm:h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-all active:scale-95 cursor-pointer shrink-0 disabled:opacity-50"
-                aria-label="Close finalize prompt"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Body */}
-            <div className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-4">
-              {/* Session switcher when multiple past sessions are pending */}
-              {sessions.length > 1 && (
-                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
-                  {sessions.map((s) => {
-                    const isActive = s.id === activeSession.id;
-                    const sDate = getSessionDateDisplay(s.sessionDate);
-                    return (
-                      <button
-                        key={s.id}
-                        type="button"
-                        disabled={submitting}
-                        onClick={() => setSelectedId(s.id)}
-                        className={`min-h-9 sm:min-h-0 px-3 sm:px-2.5 py-1.5 rounded-lg text-xs sm:text-[11px] font-semibold whitespace-nowrap border transition-colors cursor-pointer shrink-0 ${
-                          isActive
-                            ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-400 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200'
-                            : 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-                        }`}
-                      >
-                        {sDate.monthShort} {sDate.dayNum} · {s.title}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-
-              {/* Session summary card */}
-              <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-950/60 p-3.5 flex items-start gap-3">
-                <div
-                  className="w-12 h-12 rounded-xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white flex flex-col items-center justify-center shrink-0 select-none"
-                  aria-label={dateInfo.fullLabel}
-                >
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 leading-none">
-                    {dateInfo.weekdayShort}
-                  </span>
-                  <span className="text-sm font-bold font-mono tabular-nums leading-none mt-1">
-                    {dateInfo.dayNum}
-                  </span>
-                  <span className="text-[9px] font-semibold uppercase text-slate-500 dark:text-slate-400 leading-none mt-0.5">
-                    {dateInfo.monthShort}
-                  </span>
-                </div>
-
-                <div className="min-w-0 flex-1 space-y-1">
-                  <p className="text-sm font-bold text-slate-900 dark:text-white font-display leading-snug break-words">
-                    {activeSession.title}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-600 dark:text-slate-400">
-                    <span className="inline-flex items-center gap-1 font-mono tabular-nums text-slate-700 dark:text-slate-300">
-                      <Clock className="w-3 h-3 shrink-0 text-slate-400" />
-                      {activeSession.startTime}–{activeSession.endTime}{' '}
-                      <span className="font-sans text-[10px] text-slate-500 dark:text-slate-400">
-                        {getTimeZoneShortLabel(clubTimeZone)}
-                      </span>
-                    </span>
-                    <span className="inline-flex items-center gap-1 break-words">
-                      <MapPin className="w-3 h-3 shrink-0 text-slate-400" />
-                      {activeSession.venue}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-600 dark:text-slate-400">
-                    <span className="inline-flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-300">
-                      <Users className="w-3 h-3 shrink-0 text-slate-400" />
-                      {goingHeadcount} going
-                    </span>
-                    {activeClub && <span className="break-words">{activeClub.name}</span>}
-                  </div>
-                </div>
-              </div>
-
-              {/* Cost confirmation inputs */}
-              {readiness.canFinalize ? (
-                <div className="space-y-3">
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                    <StyledInput
-                      label="Court Fee"
-                      containerClassName="col-span-2 sm:col-span-1"
-                      prefixText={getClubCurrencySymbol(activeClub)}
-                      type="number"
-                      min={0}
-                      step="0.01"
-                      value={courtFee}
-                      disabled={submitting}
-                      onChange={(e) =>
-                        setCourtFee(parseFloat(e.target.value) || 0)
-                      }
-                      className="font-mono tabular-nums"
-                    />
-                    <StyledInput
-                      label="Shuttles"
-                      type="number"
-                      min={0}
-                      max={1000}
-                      step={1}
-                      value={shuttlesUsed}
-                      disabled={submitting}
-                      onChange={(e) =>
-                        setShuttlesUsed(
-                          Math.max(0, parseInt(e.target.value, 10) || 0)
-                        )
-                      }
-                      className="font-mono tabular-nums"
-                    />
-                    <StyledInput
-                      label="Unit Cost"
-                      prefixText={getClubCurrencySymbol(activeClub)}
-                      type="number"
-                      min={0}
-                      step="0.01"
-                      value={shuttleUnitCost}
-                      disabled={submitting}
-                      onChange={(e) =>
-                        setShuttleUnitCost(parseFloat(e.target.value) || 0)
-                      }
-                      className="font-mono tabular-nums"
-                    />
-                  </div>
-
-                  {/* Live split preview */}
-                  <div className="rounded-xl border border-emerald-200/80 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/40 px-3.5 py-2.5 space-y-1 text-xs">
-                    <div className="flex items-center justify-between gap-2 font-mono tabular-nums">
-                      <span className="text-emerald-900 dark:text-emerald-200 font-semibold">
-                        Total Pool
-                      </span>
-                      <span className="font-bold text-emerald-950 dark:text-emerald-100">
-                        {money(poolTotal)}
-                      </span>
-                    </div>
-                    <p className="text-[11px] font-mono tabular-nums text-emerald-800 dark:text-emerald-300">
-                      {chargedShares.length}{' '}
-                      {chargedShares.length === 1
-                        ? 'participant'
-                        : 'participants'}{' '}
-                      billed
-                      {chargedShares.length > 0
-                        ? ` · est. ${money(chargedShares[0])}/player`
-                        : ''}
-                    </p>
-                  </div>
-
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                    Finalizing locks attendance and bills each player; passes,
-                    waivers and credit apply automatically. Need to mark a
-                    no-show? Tap <strong>Review</strong>.
-                  </p>
-
-                  {feeCheck.notice && (
-                    <p className="text-xs text-amber-800 dark:text-amber-300 font-medium">
-                      {feeCheck.notice}
-                    </p>
-                  )}
-
-                  {!feeCheck.ok && (
-                    <p
-                      role="alert"
-                      className="text-xs text-rose-700 dark:text-rose-400 font-semibold"
-                    >
-                      {feeCheck.error}
-                    </p>
-                  )}
-
-                  {feeCheck.ok && splitDetails?.hasUnallocated && (
-                    <label className="flex items-start gap-2 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/60 px-3 py-2 text-xs text-amber-900 dark:text-amber-200 font-medium cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={ackUnallocated}
-                        onChange={(e) => setAckUnallocated(e.target.checked)}
-                        className="mt-0.5"
-                      />
-                      <span>
-                        {money(splitDetails.unallocatedAmount)} of this cost
-                        will not be charged to anyone (nobody is marked present
-                        or billable). Tick to finalize anyway.
-                      </span>
-                    </label>
-                  )}
-                </div>
-              ) : (
-                <div className="rounded-xl border border-amber-200 dark:border-amber-800/80 bg-amber-50/80 dark:bg-amber-950/50 px-3.5 py-3 flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-200">
-                  <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-                  <p className="leading-relaxed">
-                    {readiness.reason ||
-                      'Review this session to confirm court booking before finalizing its fee split.'}
-                  </p>
-                </div>
-              )}
-
-              {errorMsg && (
-                <div
-                  role="alert"
-                  className="rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/60 px-3 py-2 text-xs font-semibold text-rose-700 dark:text-rose-300"
-                >
-                  {errorMsg}
-                </div>
-              )}
-            </div>
-
-            {/* Footer Actions */}
-            <div className="shrink-0 px-4 sm:px-6 py-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-4 border-t border-slate-100 dark:border-slate-800/90 bg-slate-50/75 dark:bg-slate-950/60 flex items-center justify-end sm:justify-between gap-2">
-              <button
-                type="button"
+                onChange={(e) => setCourtFee(parseFloat(e.target.value) || 0)}
+                className={`font-mono ${inset}`}
+              />
+              <StyledInput
+                label="Shuttles used"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={1000}
+                step={1}
+                value={shuttlesUsed}
                 disabled={submitting}
-                onClick={onDismiss}
-                className="hidden sm:inline-flex sm:items-center sm:w-auto min-h-[42px] sm:min-h-[36px] px-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50"
-              >
-                Not Now
-              </button>
+                onChange={(e) => setShuttlesUsed(Math.max(0, parseInt(e.target.value, 10) || 0))}
+                className="font-mono"
+              />
+              <StyledInput
+                label="Each shuttle"
+                prefixText={symbol}
+                type="number"
+                inputMode="decimal"
+                min={0}
+                step="0.01"
+                value={shuttleUnitCost}
+                disabled={submitting}
+                onChange={(e) => setShuttleUnitCost(parseFloat(e.target.value) || 0)}
+                className={`font-mono ${inset}`}
+              />
+            </div>
 
-              <div className="flex items-center justify-end gap-2 w-full sm:w-auto">
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={() => onReviewSession(activeSession.id)}
-                  className="flex-1 sm:flex-initial min-h-11 sm:min-h-9 px-3.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold inline-flex items-center justify-center gap-1 transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50"
-                >
-                  <span><span className="sm:hidden">Review</span><span className="hidden sm:inline">Review Session</span></span>
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </button>
-
-                {readiness.canFinalize && (
-                  <button
-                    type="button"
-                    disabled={submitting || !feeCheck.ok}
-                    onClick={() => void handleConfirmFinalize()}
-                    className="flex-1 sm:flex-initial min-h-11 sm:min-h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:hover:bg-emerald-500 disabled:bg-slate-300 dark:disabled:bg-slate-700 dark:disabled:text-slate-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer shadow-xs"
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                    <span>{submitting ? 'Finalizing...' : 'Finalize Split'}</span>
-                  </button>
+            <div className="inset-panel px-4 py-3.5 flex items-end justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-xs text-slate-600 dark:text-slate-400">Total</p>
+                <NumberTicker
+                  value={poolTotal}
+                  format={money}
+                  className="font-score text-4xl leading-none text-slate-900 dark:text-white"
+                />
+              </div>
+              <p className="text-xs text-right text-slate-600 dark:text-slate-400">
+                {chargedShares.length} {chargedShares.length === 1 ? 'player is' : 'players are'} billed
+                {chargedShares.length > 0 && (
+                  <>
+                    <br />
+                    <span className="font-semibold text-slate-900 dark:text-white">
+                      about {money(chargedShares[0])} each
+                    </span>
+                  </>
                 )}
-              </div>
+              </p>
             </div>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+
+            <p className="text-xs text-slate-600 dark:text-slate-400 text-pretty">
+              Finalizing locks attendance and tells each player what they owe. Passes, credit and waivers are used
+              first. If someone did not turn up, open the session and mark them before you finalize.
+            </p>
+
+            {feeCheck.notice && (
+              <p className="text-xs font-medium text-amber-800 dark:text-amber-300">{feeCheck.notice}</p>
+            )}
+            {!feeCheck.ok && (
+              <p role="alert" className="text-xs font-semibold text-rose-700 dark:text-rose-400">
+                {feeCheck.error}
+              </p>
+            )}
+            {feeCheck.ok && splitDetails?.hasUnallocated && (
+              <label className="flex items-start gap-2.5 rounded-xl bg-amber-100/80 dark:bg-amber-400/10 px-3.5 py-3 text-xs font-medium text-amber-950 dark:text-amber-100 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={ackUnallocated}
+                  onChange={(e) => setAckUnallocated(e.target.checked)}
+                  className="mt-px size-4 accent-emerald-600 shrink-0"
+                />
+                <span>
+                  Nobody pays {money(splitDetails.unallocatedAmount)} of this, because nobody billable is marked
+                  present. Finalize anyway.
+                </span>
+              </label>
+            )}
+          </>
+        ) : (
+          <FormAlertBanner
+            variant="warning"
+            message={readiness.reason || 'Open the session and confirm the court booking before you finalize.'}
+          />
+        )}
+
+        <FormAlertBanner message={errorMsg} onDismiss={() => setErrorMsg(null)} />
+      </div>
+    </Modal>
   );
 };

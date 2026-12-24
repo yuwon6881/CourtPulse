@@ -6,8 +6,8 @@ export const THEME_STORAGE_KEY = 'courtpulse_theme_v1';
 const THEME_EVENT = 'courtpulse:theme-change';
 const THEME_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
 
-const LIGHT_THEME_COLOR = '#059669';
-const DARK_THEME_COLOR = '#050505';
+const LIGHT_THEME_COLOR = '#f2f5f3';
+const DARK_THEME_COLOR = '#0a0f0d';
 const LIGHT_STATUS_BAR_STYLE = 'default';
 const DARK_STATUS_BAR_STYLE = 'black-translucent';
 

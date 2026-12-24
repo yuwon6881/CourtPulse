@@ -49,30 +49,6 @@ const VALID_ACTIVE_TABS = new Set<ActiveTab>([
   'settings',
 ]);
 
-/**
- * Maps the current app tab to the 0-based column index in the mobile bottom navigation bar,
- * or -1 when the current screen (Profile, Gear Locker, Settings) is outside the bottom bar.
- */
-export function getMobileNavIndicatorIndex(
-  activeTab: ActiveTab,
-  canManageFunds: boolean,
-  showStandings: boolean = true
-): number {
-  switch (activeTab) {
-    case 'sessions':
-    case 'rsvp':
-      return 0;
-    case 'leaderboard':
-      return showStandings ? 1 : -1;
-    case 'clubs':
-      return showStandings ? 2 : 1;
-    case 'users':
-      return canManageFunds ? (showStandings ? 3 : 2) : -1;
-    default:
-      return -1;
-  }
-}
-
 export function makeNavStateStorageKey(accountKey: string): string {
   return `${NAV_STATE_STORAGE_PREFIX}${accountKey.trim()}`;
 }

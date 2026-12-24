@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
-import { ChevronDown, Lightbulb } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { formatClubCurrency } from '../utils/badmintonLogic';
-import {
-  CourtBookingAdvice,
-  describeCourtRate,
-  formatCourtCount,
-} from '../utils/courtAdvice';
+import { CourtBookingAdvice, describeCourtRate, formatCourtCount } from '../utils/courtAdvice';
+import { Button } from './ui/Button';
+import { collapse } from './ui/motion';
 
 interface CourtSuggestionProps {
   advice: CourtBookingAdvice;
@@ -19,15 +18,13 @@ interface CourtSuggestionProps {
   club?: { currency?: string } | string | null;
 }
 
-const FIT_LABEL: Record<
-  Exclude<CourtBookingAdvice['scenarios'][number]['fit'], 'underfilled'>,
-  string
-> = {
+const FIT_LABEL: Record<Exclude<CourtBookingAdvice['scenarios'][number]['fit'], 'underfilled'>, string> = {
   good: 'good rotation',
   busy: 'busy rotation',
   crowded: 'crowded',
 };
 
+/** How many courts to book for the players who are in, with the arithmetic one tap away. */
 export const CourtSuggestion: React.FC<CourtSuggestionProps> = ({
   advice,
   currentFee,
@@ -35,88 +32,80 @@ export const CourtSuggestion: React.FC<CourtSuggestionProps> = ({
   applied = false,
   club,
 }) => {
-  const money = (n: number | null): string =>
-    n === null ? '—' : formatClubCurrency(n, club);
   const [showDetails, setShowDetails] = useState(false);
-
-  const statusNote =
-    advice.status === 'need_players'
-      ? `Wait for ${advice.playersShort} more ${advice.playersShort === 1 ? 'player' : 'players'}`
-      : advice.status === 'borderline'
-      ? `${advice.playersShort} more ${advice.playersShort === 1 ? 'player fills' : 'players fill'} court`
-      : 'Ready to book';
+  const money = (n: number | null): string => (n === null ? 'not known' : formatClubCurrency(n, club));
+  const short = `${advice.playersShort} more ${advice.playersShort === 1 ? 'player' : 'players'}`;
+  const courts = formatCourtCount(advice.recommendedCourts);
+  const canApply = onApply && advice.totalCost !== null && !applied;
 
   return (
-    <div className="rounded-lg bg-amber-50/50 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/70 px-3 py-2 text-xs">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-slate-800 dark:text-slate-200 min-w-0">
-          <Lightbulb className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
-          <span className="font-semibold text-amber-950 dark:text-amber-200">Suggested:</span>
-          <span>
-            Book <strong className="text-slate-900 dark:text-white">{formatCourtCount(advice.recommendedCourts)}</strong>
-            {advice.totalCost !== null && (
-              <span className="font-mono tabular-nums text-slate-700 dark:text-slate-300"> ({money(advice.totalCost)}</span>
-            )}
-            {advice.costPerPlayer !== null && (
-              <span className="font-mono tabular-nums font-semibold text-emerald-800 dark:text-emerald-400">
-                {' '}· ~{money(advice.costPerPlayer)}/p
-              </span>
-            )}
-            {advice.totalCost !== null && <span className="font-mono"> )</span>}
-          </span>
-          <span className="text-slate-500 dark:text-slate-400 basis-full sm:basis-auto">
-            <span className="hidden sm:inline">· </span>
-            {advice.goingCount} going · {statusNote}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2 sm:gap-1.5 shrink-0 w-full sm:w-auto">
-          {onApply && advice.totalCost !== null && !applied && (
-            <button
-              type="button"
-              onClick={() => onApply(advice.recommendedCourts, advice.totalCost as number)}
-              className="flex-1 sm:flex-initial h-9 sm:h-6 px-3 sm:px-2.5 rounded-lg sm:rounded-md bg-amber-500/90 hover:bg-amber-600 text-white text-xs sm:text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap shadow-2xs"
-            >
-              Use {formatCourtCount(advice.recommendedCourts)} ({money(advice.totalCost)})
-            </button>
-          )}
-          {advice.goingCount > 0 && (
-            <button
-              type="button"
-              onClick={() => setShowDetails((prev) => !prev)}
-              className="h-9 sm:h-6 px-3 sm:px-2 rounded-lg sm:rounded-md text-xs sm:text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-amber-100/60 dark:hover:bg-amber-900/40 inline-flex items-center justify-center gap-1 transition-colors cursor-pointer"
-            >
-              <span>{showDetails ? 'Hide' : 'Compare'}</span>
-              <ChevronDown
-                className={`w-3 h-3 transition-transform ${showDetails ? 'rotate-180' : ''}`}
-              />
-            </button>
-          )}
-        </div>
+    <div className="inset-panel p-3.5 space-y-3">
+      <div>
+        <p className="text-xs font-semibold text-slate-900 dark:text-white">
+          {advice.status === 'need_players' ? `Wait for ${short} before booking` : `Book ${courts}`}
+        </p>
+        <p className="mt-0.5 text-2xs text-slate-700 dark:text-slate-300">
+          {advice.goingCount} going
+          {advice.status === 'borderline' && `; ${short} would fill it`}
+          {advice.totalCost !== null && `. ${courts} is about ${money(advice.totalCost)}`}
+          {advice.costPerPlayer !== null && `, ${money(advice.costPerPlayer)} each`}.
+        </p>
       </div>
 
-      {showDetails && (
-        <div className="mt-2 pt-2 border-t border-amber-200/60 dark:border-amber-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-300">
-          <ul className="flex flex-wrap gap-x-3.5 gap-y-1 font-mono tabular-nums">
-            {advice.scenarios.map((sc) => (
-              <li
-                key={sc.courts}
-                className={sc.isRecommended ? 'font-semibold text-slate-900 dark:text-white' : undefined}
-              >
-                {formatCourtCount(sc.courts)}: {money(sc.costPerPlayer)}/p
-                <span className="font-sans text-slate-500 dark:text-slate-400">
-                  {' '}({sc.fit === 'underfilled'
-                    ? `${sc.courts * 4 - advice.goingCount} short`
-                    : FIT_LABEL[sc.fit]}
-                  {sc.restingPerGame > 0 ? `, ${sc.restingPerGame} rest` : ''})
-                </span>
-              </li>
-            ))}
-          </ul>
-          <span className="text-slate-500 dark:text-slate-400 shrink-0">{describeCourtRate(advice.rate, currentFee, (n) => formatClubCurrency(n, club))}</span>
+      <AnimatePresence initial={false}>
+        {showDetails && (
+          <motion.div variants={collapse} initial="closed" animate="open" exit="closed" className="overflow-hidden">
+            <ul className="space-y-1.5 text-2xs">
+              {advice.scenarios.map((option) => (
+                <li
+                  key={option.courts}
+                  className={`flex items-baseline justify-between gap-3 ${
+                    option.isRecommended
+                      ? 'font-semibold text-slate-900 dark:text-white'
+                      : 'text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  <span>
+                    {formatCourtCount(option.courts)},{' '}
+                    {option.fit === 'underfilled'
+                      ? `${option.courts * 4 - advice.goingCount} players short`
+                      : FIT_LABEL[option.fit]}
+                    {option.restingPerGame > 0 && `, ${option.restingPerGame} resting`}
+                  </span>
+                  <span className="font-mono whitespace-nowrap">{money(option.costPerPlayer)} each</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-2xs text-slate-600 dark:text-slate-400">
+              {describeCourtRate(advice.rate, currentFee, (n) => formatClubCurrency(n, club))}
+            </p>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {(canApply || advice.goingCount > 0) && (
+        <div className="flex flex-wrap items-center justify-end gap-1.5">
+          {advice.goingCount > 0 && (
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-expanded={showDetails}
+              onClick={() => setShowDetails((prev) => !prev)}
+            >
+              {showDetails ? 'Hide options' : 'Compare options'}
+              <ChevronDown
+                aria-hidden="true"
+                className={`transition-transform ${showDetails ? 'rotate-180' : ''}`}
+              />
+            </Button>
+          )}
+          {canApply && (
+            <Button size="sm" onClick={() => onApply(advice.recommendedCourts, advice.totalCost as number)}>
+              Use {courts}
+            </Button>
+          )}
         </div>
       )}
     </div>
   );
 };
-

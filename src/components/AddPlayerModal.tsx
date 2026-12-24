@@ -1,18 +1,16 @@
 import React, { useMemo, useState } from 'react';
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Minus,
-  Plus,
-  Search,
-  UserPlus,
-  Users,
-} from 'lucide-react';
-import type { Player, RankedPlayer, Session, SessionRsvp, TierRank } from '../types';
-import { getSessionGoingHeadcount, hasPlayerJoinedClub } from '../utils/badmintonLogic';
-import { Button } from './ui/Button';
+import { Check, Minus, Plus, Search, UserPlus } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import type { Player, RankedPlayer, Session, SessionRsvp } from '../types';
+import { getSessionDateDisplay, getSessionGoingHeadcount, hasPlayerJoinedClub } from '../utils/badmintonLogic';
+import { Avatar } from './ui/Avatar';
+import { Badge } from './ui/Badge';
+import { Button, IconButton } from './ui/Button';
+import { EmptyState } from './ui/EmptyState';
 import { FormAlertBanner, StyledInput } from './ui/FormControls';
 import { Modal } from './ui/Modal';
+import { collapse } from './ui/motion';
+import { SlotMeter } from './ui/SlotMeter';
 
 export interface AddPlayerModalProps {
   isOpen: boolean;
@@ -28,12 +26,7 @@ export interface AddPlayerModalProps {
   ) => Promise<{ ok: boolean; reason?: string }>;
 }
 
-const TIER_TEXT_STYLES: Record<TierRank, string> = {
-  S: 'text-purple-700 dark:text-purple-400',
-  A: 'text-emerald-700 dark:text-emerald-400',
-  B: 'text-sky-700 dark:text-sky-400',
-  C: 'text-slate-500 dark:text-slate-400',
-};
+const MAX_GUESTS = 4;
 
 export const AddPlayerModal: React.FC<AddPlayerModalProps> = ({
   isOpen,
@@ -44,404 +37,285 @@ export const AddPlayerModal: React.FC<AddPlayerModalProps> = ({
   rankedPlayers,
   onAddPlayer,
 }) => {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
-  const [guestCount, setGuestCount] = useState<number>(0);
-  const [allowCapacityOverride, setAllowCapacityOverride] = useState<boolean>(false);
-  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [guests, setGuests] = useState(0);
+  const [allowOver, setAllowOver] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  // Filter to active club members
-  const clubMembers = useMemo(() => {
-    return players.filter((p) => hasPlayerJoinedClub(p, session.clubId));
-  }, [players, session.clubId]);
-
-  // Lookup map for existing RSVPs in this session
-  const rsvpByPlayerId = useMemo(() => {
-    const map = new Map<string, SessionRsvp>();
-    for (const r of sessionRsvps) {
-      map.set(r.playerId, r);
-    }
-    return map;
-  }, [sessionRsvps]);
-
-  // Lookup map for ranked player metadata (tiers, form, ratings)
-  const rankedMap = useMemo(() => {
-    const map = new Map<string, RankedPlayer>();
-    if (rankedPlayers) {
-      for (const rp of rankedPlayers) {
-        if ('tier' in rp && typeof rp.tier === 'string') {
-          map.set(rp.id, rp as RankedPlayer);
-        }
-      }
+  const members = useMemo(
+    () => players.filter((p) => hasPlayerJoinedClub(p, session.clubId)),
+    [players, session.clubId]
+  );
+  const rsvpByPlayer = useMemo(() => new Map(sessionRsvps.map((r) => [r.playerId, r])), [sessionRsvps]);
+  const tierByPlayer = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const p of rankedPlayers ?? []) {
+      if ('tier' in p && typeof p.tier === 'string') map.set(p.id, p.tier);
     }
     return map;
   }, [rankedPlayers]);
 
-  // Filtered members based on search query (name or #tag)
-  const filteredMembers = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return clubMembers;
-    return clubMembers.filter(
-      (p) =>
-        p.name.toLowerCase().includes(q) ||
-        p.playerTag.toLowerCase().includes(q)
-    );
-  }, [clubMembers, searchQuery]);
+  // People you can still add come first; those already in are only there to answer "are they in?".
+  const found = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const matching = q
+      ? members.filter((p) => p.name.toLowerCase().includes(q) || p.playerTag.toLowerCase().includes(q))
+      : members;
+    const isIn = (p: Player) => (rsvpByPlayer.get(p.id)?.status === 'going' ? 1 : 0);
+    return [...matching].sort((a, b) => isIn(a) - isIn(b) || a.name.localeCompare(b.name));
+  }, [members, search, rsvpByPlayer]);
 
-  const selectedPlayer = useMemo(
-    () => clubMembers.find((p) => p.id === selectedPlayerId) || null,
-    [clubMembers, selectedPlayerId]
-  );
+  const selected = members.find((p) => p.id === selectedId) ?? null;
+  const selectedRsvp = selected ? rsvpByPlayer.get(selected.id) : undefined;
+  const alreadyIn = selectedRsvp?.status === 'going';
+  const cancelled = selectedRsvp?.status === 'out' || selectedRsvp?.status === 'late_out';
 
-  const selectedPlayerRsvp = selectedPlayer
-    ? rsvpByPlayerId.get(selectedPlayer.id)
-    : undefined;
-  const isSelectedEnrolled = selectedPlayerRsvp?.status === 'going';
-  const isSelectedCancelled =
-    selectedPlayerRsvp?.status === 'out' || selectedPlayerRsvp?.status === 'late_out';
+  const headcount = useMemo(() => getSessionGoingHeadcount(sessionRsvps), [sessionRsvps]);
+  const spotsLeft = Math.max(0, session.maxPlayers - headcount);
+  const party = selected ? 1 + guests : 0;
+  const over = Math.max(0, headcount + party - session.maxPlayers);
+  const isOver = selected !== null && over > 0;
 
-  // Capacity calculations
-  const goingHeadcount = useMemo(
-    () => getSessionGoingHeadcount(sessionRsvps),
-    [sessionRsvps]
-  );
-  const maxPlayers = session.maxPlayers;
-  const spotsOpen = Math.max(0, maxPlayers - goingHeadcount);
-  const isRosterFull = spotsOpen <= 0;
-  const partySizeToAdd = selectedPlayer ? 1 + guestCount : 0;
-  const wouldExceedCapacity =
-    selectedPlayer !== null && goingHeadcount + partySizeToAdd > maxPlayers;
-  const spotsOverLimit = Math.max(0, goingHeadcount + partySizeToAdd - maxPlayers);
-
-  const handleClose = () => {
-    if (isSubmitting) return;
-    setSearchQuery('');
-    setSelectedPlayerId(null);
-    setGuestCount(0);
-    setAllowCapacityOverride(false);
-    setErrorMessage(null);
+  const close = () => {
+    if (submitting) return;
+    setSearch('');
+    setSelectedId(null);
+    setGuests(0);
+    setAllowOver(false);
+    setError(null);
     onClose();
   };
 
-  const handleSubmit = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    if (!selectedPlayer || isSubmitting) return;
-
-    if (isSelectedEnrolled) {
-      setErrorMessage(`${selectedPlayer.name} is already enrolled in this session.`);
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selected || submitting) return;
+    if (alreadyIn) {
+      setError(`${selected.name} is already in this session.`);
       return;
     }
-
-    if (wouldExceedCapacity && !allowCapacityOverride) {
-      setErrorMessage(
-        `This session is at capacity (${goingHeadcount}/${maxPlayers}). Please check the manager capacity override below to proceed.`
-      );
+    if (isOver && !allowOver) {
+      setError('This session is full. Tick the box to go over the limit.');
       return;
     }
-
-    setErrorMessage(null);
-    setIsSubmitting(true);
+    setError(null);
+    setSubmitting(true);
     try {
-      const result = await onAddPlayer(selectedPlayer, guestCount, allowCapacityOverride);
+      const result = await onAddPlayer(selected, guests, allowOver);
       if (result.ok) {
-        handleClose();
+        setSearch('');
+        setSelectedId(null);
+        setGuests(0);
+        setAllowOver(false);
+        onClose();
       } else {
-        setErrorMessage(result.reason || 'Failed to add player to session.');
+        setError(result.reason || 'Could not add the player. Try again.');
       }
     } catch (err) {
-      setErrorMessage(
-        err instanceof Error && err.message
-          ? err.message
-          : 'An unexpected error occurred while adding the player.'
-      );
+      setError(err instanceof Error && err.message ? err.message : 'Could not add the player. Try again.');
     } finally {
-      setIsSubmitting(false);
+      setSubmitting(false);
     }
   };
 
   return (
     <Modal
       isOpen={isOpen}
-      title="Add Player"
-      description={session.title}
-      icon={<UserPlus className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />}
-      onClose={handleClose}
-      onSubmit={handleSubmit}
+      title="Add a player"
+      description={`${session.title}, ${getSessionDateDisplay(session.sessionDate).compactLabel}`}
+      icon={<UserPlus />}
+      onClose={close}
+      onSubmit={submit}
       footer={
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 w-full">
-          <div className={`text-[11px] text-slate-500 dark:text-slate-400 truncate ${selectedPlayer ? '' : 'max-sm:hidden'}`}>
-            {selectedPlayer ? (
-              <span>
-                Adding <strong className="text-slate-800 dark:text-slate-100">{selectedPlayer.name}</strong>
-                {guestCount > 0 ? ` +${guestCount} guest(s)` : ''}
-              </span>
-            ) : (
-              <span>Select a member from the list</span>
-            )}
-          </div>
-          <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              disabled={isSubmitting}
-              onClick={handleClose}
-              className="flex-1 sm:flex-initial max-sm:min-h-11"
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              size="md"
-              disabled={
-                !selectedPlayer ||
-                isSelectedEnrolled ||
-                isSubmitting ||
-                (wouldExceedCapacity && !allowCapacityOverride)
-              }
-              className="flex-1 sm:flex-initial sm:min-w-[110px] max-sm:min-h-11"
-            >
-              {isSubmitting ? (
-                <span>Adding...</span>
-              ) : wouldExceedCapacity ? (
-                <span>Add (Override)</span>
-              ) : (
-                <span>Add Player</span>
-              )}
-            </Button>
-          </div>
-        </div>
+        <>
+          <Button disabled={submitting} onClick={close}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            variant="primary"
+            loading={submitting}
+            disabled={!selected || alreadyIn || (isOver && !allowOver)}
+          >
+            {selected ? `Add ${selected.name.split(' ')[0]}${guests > 0 ? ` +${guests}` : ''}` : 'Add player'}
+          </Button>
+        </>
       }
     >
       <div className="space-y-4">
-        {errorMessage && (
-          <FormAlertBanner
-            variant="error"
-            message={errorMessage}
-            onDismiss={() => setErrorMessage(null)}
-          />
-        )}
+        <FormAlertBanner message={error} onDismiss={() => setError(null)} />
 
-        {/* Capacity Strip */}
-        <div className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 text-xs">
-          <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
-            <Users className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0" />
-            <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
-              {goingHeadcount}/{maxPlayers}
-            </span>
-            <span>spots filled</span>
-          </div>
-          <span
-            className={`text-xs font-semibold ${
-              isRosterFull
-                ? 'text-rose-600 dark:text-rose-400'
-                : spotsOpen <= 2
-                ? 'text-amber-600 dark:text-amber-400'
-                : 'text-emerald-700 dark:text-emerald-400'
-            }`}
-          >
-            {isRosterFull ? 'Full' : `${spotsOpen} open`}
-          </span>
-        </div>
-
-        {/* Search Input */}
         <div>
-          <StyledInput
-            id="member-search-input"
-            label="Search Club Member"
-            icon={<Search className="w-4 h-4 text-slate-400 dark:text-slate-500" />}
-            placeholder="Search by name or #tag..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            onClear={() => setSearchQuery('')}
-            disabled={isSubmitting}
-          />
+          <p className="mb-2 flex items-baseline justify-between gap-3 text-xs">
+            <span className="text-slate-600 dark:text-slate-400">
+              <span className="font-mono font-semibold text-slate-900 dark:text-white">
+                {headcount}/{session.maxPlayers}
+              </span>{' '}
+              going
+            </span>
+            <span
+              className={`font-semibold ${
+                spotsLeft === 0 ? 'text-amber-800 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-400'
+              }`}
+            >
+              {spotsLeft === 0 ? 'Full' : `${spotsLeft} ${spotsLeft === 1 ? 'spot' : 'spots'} left`}
+            </span>
+          </p>
+          <SlotMeter filled={headcount} total={session.maxPlayers} />
         </div>
 
-        {/* Member Candidate List */}
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 px-0.5">
-            <span>Club Members ({filteredMembers.length})</span>
-            {selectedPlayer && (
-              <span className="text-emerald-700 dark:text-emerald-400 font-medium">
-                1 member selected
-              </span>
-            )}
-          </div>
+        <StyledInput
+          id="member-search-input"
+          aria-label="Find a club member"
+          icon={<Search className="size-4" />}
+          placeholder="Find a member by name or tag"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          onClear={() => setSearch('')}
+          disabled={submitting}
+        />
 
-          <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200/90 dark:border-slate-700/80 rounded-xl bg-white dark:bg-slate-900 shadow-2xs">
-            {filteredMembers.length === 0 ? (
-              <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
-                {searchQuery
-                  ? `No club members match "${searchQuery}".`
-                  : 'No club members found.'}
-              </div>
-            ) : (
-              filteredMembers.map((member) => {
-                const existingRsvp = rsvpByPlayerId.get(member.id);
-                const isEnrolled = existingRsvp?.status === 'going';
-                const isCancelled =
-                  existingRsvp?.status === 'out' || existingRsvp?.status === 'late_out';
-                const isSelected = selectedPlayerId === member.id;
-                const ranked = rankedMap.get(member.id);
-
-                return (
-                  <div
-                    key={member.id}
+        {found.length === 0 ? (
+          <EmptyState icon={<Search />} title={search ? 'Nobody found' : 'No members yet'}>
+            {search ? `No club member matches “${search.trim()}”.` : 'Invite people to the club first.'}
+          </EmptyState>
+        ) : (
+          <ul
+            aria-label="Club members"
+            className="inset-panel max-h-64 overflow-y-auto overscroll-contain divide-y divide-slate-200/70 dark:divide-white/6"
+          >
+            {found.map((member) => {
+              const status = rsvpByPlayer.get(member.id)?.status;
+              const isIn = status === 'going';
+              const isSelected = selectedId === member.id;
+              const tier = tierByPlayer.get(member.id);
+              return (
+                <li key={member.id}>
+                  <button
+                    type="button"
+                    disabled={isIn || submitting}
+                    aria-pressed={isSelected}
                     onClick={() => {
-                      if (isEnrolled || isSubmitting) return;
-                      setSelectedPlayerId(isSelected ? null : member.id);
-                      setErrorMessage(null);
+                      setSelectedId(isSelected ? null : member.id);
+                      setGuests(0);
+                      setAllowOver(false);
+                      setError(null);
                     }}
-                    role="button"
-                    tabIndex={isEnrolled ? -1 : 0}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        if (!isEnrolled && !isSubmitting) {
-                          setSelectedPlayerId(isSelected ? null : member.id);
-                          setErrorMessage(null);
-                        }
-                      }
-                    }}
-                    className={`w-full px-3.5 py-2.5 flex items-center justify-between gap-3 text-left transition-colors select-none ${
-                      isEnrolled
-                        ? 'opacity-40 bg-slate-50/70 dark:bg-slate-800/40 cursor-not-allowed'
+                    className={`w-full min-h-14 px-3.5 py-2 flex items-center gap-3 text-left transition-colors ${
+                      isIn
+                        ? 'cursor-default'
                         : isSelected
-                        ? 'bg-emerald-50/80 dark:bg-emerald-950/50 ring-1 ring-emerald-500/30 cursor-pointer'
-                        : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/70 cursor-pointer'
+                        ? 'bg-emerald-100/70 dark:bg-emerald-400/12 cursor-pointer'
+                        : 'hover:bg-slate-900/4 dark:hover:bg-white/5 cursor-pointer'
                     }`}
                   >
-                    <div className="min-w-0 flex items-center gap-2.5">
-                      <div
-                        className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 transition-all ${
-                          isSelected
-                            ? 'border-emerald-600 bg-emerald-600 text-white'
-                            : isEnrolled
-                            ? 'border-slate-300 dark:border-slate-700 bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-600'
-                            : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800'
+                    <Avatar name={member.name} seed={member.id} size="sm" className={isIn ? 'opacity-55' : ''} />
+                    <span className="min-w-0 flex-1">
+                      <span
+                        className={`block text-sm font-semibold truncate ${
+                          isIn ? 'text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-white'
                         }`}
                       >
-                        {isSelected && <CheckCircle2 className="w-3.5 h-3.5" />}
-                      </div>
+                        {member.name}
+                      </span>
+                      <span className="block text-2xs text-slate-600 dark:text-slate-400 truncate">
+                        <span className="font-mono">{member.playerTag}</span>
+                        {tier && `, tier ${tier}`}
+                      </span>
+                    </span>
+                    {isIn ? (
+                      <Badge tone="brand">Going</Badge>
+                    ) : status === 'out' || status === 'late_out' ? (
+                      <Badge>{status === 'late_out' ? 'Left late' : 'Not coming'}</Badge>
+                    ) : null}
+                    {!isIn && (
+                      <span
+                        aria-hidden="true"
+                        className={`size-5 rounded-full flex items-center justify-center shrink-0 transition-colors [&_svg]:size-3.5 ${
+                          isSelected
+                            ? 'bg-emerald-600 text-white'
+                            : 'ring-1 ring-inset ring-slate-400/70 dark:ring-white/25'
+                        }`}
+                      >
+                        {isSelected && <Check strokeWidth={3} />}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
 
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-xs font-semibold text-slate-900 dark:text-white truncate">
-                            {member.name}
-                          </span>
-                          <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                            {member.playerTag}
-                          </span>
-                          {ranked && ranked.tier && (
-                            <span
-                              className={`text-[11px] font-semibold ${
-                                TIER_TEXT_STYLES[ranked.tier] || TIER_TEXT_STYLES.C
-                              }`}
-                              title={ranked.tierTitle}
-                            >
-                              · Tier {ranked.tier}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      {isEnrolled ? (
-                        <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1">
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>Going</span>
-                        </span>
-                      ) : isCancelled ? (
-                        <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400">
-                          {existingRsvp.status === 'late_out' ? 'Late Out' : 'Out'}
-                        </span>
-                      ) : null}
-                    </div>
+        <AnimatePresence initial={false}>
+          {selected && !alreadyIn && (
+            <motion.div
+              key="party"
+              variants={collapse}
+              initial="closed"
+              animate="open"
+              exit="closed"
+              className="overflow-hidden"
+            >
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-slate-900 dark:text-white">Guests</p>
+                    <p className="text-xs text-slate-600 dark:text-slate-400 text-pretty">
+                      {guests > 0
+                        ? `${selected.name} pays for ${party} spots.`
+                        : `Anyone ${selected.name.split(' ')[0]} brings along.`}
+                    </p>
                   </div>
-                );
-              })
-            )}
-          </div>
-        </div>
-
-        {/* Selected Member Details & Guest Stepper */}
-        {selectedPlayer && !isSelectedEnrolled && (
-          <div className="space-y-3 pt-1 border-t border-slate-100 dark:border-slate-800">
-            {isSelectedCancelled && (
-              <div className="p-2.5 rounded-xl border border-amber-200 dark:border-amber-800/80 bg-amber-50/70 dark:bg-amber-950/40 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2">
-                <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-                <span>
-                  Re-adding <strong>{selectedPlayer.name}</strong> restores their spot and resets attendance to present.
-                </span>
-              </div>
-            )}
-
-            <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40">
-              <div className="min-w-0">
-                <span className="text-xs font-semibold text-slate-900 dark:text-white block">
-                  Additional Guests
-                </span>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
-                  {partySizeToAdd} total spot{partySizeToAdd > 1 ? 's' : ''} billed to {selectedPlayer.name}
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  disabled={guestCount <= 0 || isSubmitting}
-                  onClick={() => setGuestCount((prev) => Math.max(0, prev - 1))}
-                  aria-label="Decrease guest count"
-                  className="w-9 h-9 sm:w-8 sm:h-8 p-0"
-                >
-                  <Minus className="w-3.5 h-3.5" />
-                </Button>
-                <span className="w-10 text-center text-xs font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-                  +{guestCount}
-                </span>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  disabled={guestCount >= 4 || isSubmitting}
-                  onClick={() => setGuestCount((prev) => Math.min(4, prev + 1))}
-                  aria-label="Increase guest count"
-                  className="w-9 h-9 sm:w-8 sm:h-8 p-0"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                </Button>
-              </div>
-            </div>
-
-            {/* Capacity Warning & Manager Override Checkbox */}
-            {wouldExceedCapacity && (
-              <div className="space-y-2 p-3 rounded-xl border border-amber-200 dark:border-amber-800/80 bg-amber-50/60 dark:bg-amber-950/40">
-                <div className="flex items-start gap-2 text-xs text-amber-900 dark:text-amber-200">
-                  <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-                  <span>
-                    Exceeds capacity by {spotsOverLimit} spot{spotsOverLimit > 1 ? 's' : ''} ({goingHeadcount + partySizeToAdd}/{maxPlayers}).
-                  </span>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <IconButton
+                      label="One guest fewer"
+                      disabled={guests <= 0 || submitting}
+                      onClick={() => setGuests((n) => Math.max(0, n - 1))}
+                    >
+                      <Minus />
+                    </IconButton>
+                    <span
+                      aria-live="polite"
+                      className="w-7 text-center font-mono text-base font-semibold text-slate-900 dark:text-white"
+                    >
+                      {guests}
+                    </span>
+                    <IconButton
+                      label="One guest more"
+                      disabled={guests >= MAX_GUESTS || submitting}
+                      onClick={() => setGuests((n) => Math.min(MAX_GUESTS, n + 1))}
+                    >
+                      <Plus />
+                    </IconButton>
+                  </div>
                 </div>
 
-                <label className="flex items-center gap-2 pt-1.5 border-t border-amber-200/70 dark:border-amber-800/60 text-xs text-amber-950 dark:text-amber-200 font-semibold cursor-pointer select-none min-h-[32px]">
-                  <input
-                    type="checkbox"
-                    checked={allowCapacityOverride}
-                    onChange={(e) => setAllowCapacityOverride(e.target.checked)}
-                    disabled={isSubmitting}
-                    className="w-4 h-4 rounded border-amber-300 dark:border-amber-700 text-amber-600 focus:ring-amber-500/20 cursor-pointer"
-                  />
-                  <span>Override capacity limit</span>
-                </label>
+                {cancelled && (
+                  <p className="text-xs text-slate-600 dark:text-slate-400 text-pretty">
+                    {selected.name} left this session earlier. Adding them gives the spot back and marks them present.
+                  </p>
+                )}
+
+                {isOver && (
+                  <label className="flex items-start gap-2.5 rounded-xl bg-amber-100/80 dark:bg-amber-400/10 px-3.5 py-3 text-xs font-medium text-amber-950 dark:text-amber-100 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={allowOver}
+                      disabled={submitting}
+                      onChange={(e) => setAllowOver(e.target.checked)}
+                      className="mt-px size-4 accent-emerald-600 shrink-0"
+                    />
+                    <span>
+                      Go over the limit. This makes {headcount + party} players for {session.maxPlayers} spots.
+                    </span>
+                  </label>
+                )}
               </div>
-            )}
-          </div>
-        )}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </Modal>
   );

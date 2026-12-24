@@ -142,7 +142,7 @@ export function getSessionDateDisplay(dateIso: string): SessionDateDisplay {
         dayInt,
         year,
         fullLabel: `${weekdayLong}, ${monthShort} ${dayInt}, ${year}`,
-        compactLabel: `${weekdayShort}, ${monthShort} ${dayInt}`,
+        compactLabel: `${weekdayShort} ${dayInt} ${monthShort}`,
         isoWithWeekday: `${weekdayLong} · ${cleaned}`,
       };
     }

@@ -17,7 +17,6 @@ export interface ScorePickerInputProps {
   min?: number;
   max?: number;
   targetPoints?: number;
-  accent?: 'emerald' | 'sky';
   hasError?: boolean;
   isWinning?: boolean;
 }
@@ -31,10 +30,10 @@ interface PopoverCoords {
   placement: 'below' | 'above';
 }
 
-const POPOVER_WIDTH = 248;
+const POPOVER_WIDTH = 276;
 const POPOVER_GAP = 8;
 const POPOVER_MARGIN = 12;
-const POPOVER_MAX_HEIGHT = 292;
+const POPOVER_MAX_HEIGHT = 320;
 
 function computeCenteredPopoverCoords(trigger: HTMLElement): PopoverCoords {
   const rect = trigger.getBoundingClientRect();
@@ -80,7 +79,6 @@ export const ScorePickerInput: React.FC<ScorePickerInputProps> = ({
   min = 0,
   max = 30,
   targetPoints,
-  accent = 'emerald',
   hasError = false,
   isWinning = false,
 }) => {
@@ -203,36 +201,8 @@ export const ScorePickerInput: React.FC<ScorePickerInputProps> = ({
     setOpen(false);
   };
 
-  const accentBorderRing =
-    accent === 'sky'
-      ? open
-        ? 'border-sky-500 dark:border-sky-500 ring-2 ring-sky-500/20'
-        : isWinning
-        ? 'border-sky-400/80 dark:border-sky-600/80 hover:border-sky-500 dark:hover:border-sky-500 focus:border-sky-500 focus:ring-sky-500/20'
-        : 'border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-500 focus:border-sky-500 focus:ring-sky-500/20'
-      : open
-      ? 'border-emerald-600 dark:border-emerald-500 ring-2 ring-emerald-500/20'
-      : isWinning
-      ? 'border-emerald-400/80 dark:border-emerald-600/80 hover:border-emerald-500 dark:hover:border-emerald-500 focus:border-emerald-600 focus:ring-emerald-500/20'
-      : 'border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-500 focus:border-emerald-600 focus:ring-emerald-500/20';
-
-  const headerTone =
-    accent === 'sky'
-      ? 'text-sky-700 dark:text-sky-400'
-      : 'text-emerald-700 dark:text-emerald-400';
-
-  const selectedCellTone =
-    accent === 'sky'
-      ? 'bg-sky-600 text-white border-sky-600 shadow-xs'
-      : 'bg-emerald-600 text-white border-emerald-600 shadow-xs';
-
-  const targetCellTone =
-    accent === 'sky'
-      ? 'bg-sky-50/70 dark:bg-sky-950/45 border-sky-300/80 dark:border-sky-700/80 text-sky-800 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/60'
-      : 'bg-emerald-50/70 dark:bg-emerald-950/45 border-emerald-300/80 dark:border-emerald-700/80 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60';
-
   return (
-    <div className="relative inline-flex items-center justify-center">
+    <div className="relative">
       <input
         ref={inputRef}
         type="text"
@@ -251,10 +221,14 @@ export const ScorePickerInput: React.FC<ScorePickerInputProps> = ({
         }}
         onChange={handleInputChange}
         onKeyDown={handleKeyDown}
-        className={`no-spinner w-16 h-11 sm:w-[68px] sm:h-10 px-0 text-center leading-none font-mono tabular-nums font-bold text-lg sm:text-base rounded-xl border bg-white dark:bg-slate-800/95 text-slate-900 dark:text-white shadow-2xs transition-all cursor-pointer focus:outline-none focus:ring-2 ${
+        className={`no-spinner w-full h-20 sm:h-24 px-0 text-center leading-none font-score text-6xl sm:text-7xl rounded-xl bg-white dark:bg-slate-900 ring-1 ring-inset transition-[color,box-shadow] duration-150 cursor-pointer focus:outline-none focus:ring-3 ${
+          isWinning ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-900 dark:text-white'
+        } ${
           hasError
-            ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20'
-            : accentBorderRing
+            ? 'ring-rose-400 focus:ring-rose-500/40'
+            : open
+            ? 'ring-3 ring-emerald-500/40'
+            : 'ring-slate-300 dark:ring-white/10 hover:ring-slate-400 dark:hover:ring-white/20 focus:ring-emerald-500/40'
         }`}
       />
 
@@ -285,18 +259,11 @@ export const ScorePickerInput: React.FC<ScorePickerInputProps> = ({
                   width: coords.width,
                   top: coords.top,
                   bottom: coords.bottom,
-                  zIndex: 80,
+                  zIndex: 90,
                 }}
-                className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200/95 dark:border-slate-700/90 shadow-xl shadow-slate-900/12 dark:shadow-black/60 overflow-hidden"
+                className="rounded-2xl bg-white dark:bg-slate-800 shadow-[0_12px_40px_-8px_rgba(6,24,17,0.32),0_0_0_1px_rgba(6,24,17,0.06)] dark:ring-1 dark:ring-white/10 overflow-hidden"
               >
-                <div className="flex items-center justify-between px-3 py-2 border-b border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60">
-                  <span className={`text-[11px] font-semibold ${headerTone}`}>
-                    {headerLabel}
-                  </span>
-                  <span className="text-[10px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                    {min}–{effectiveMax}
-                  </span>
-                </div>
+                <p className="px-4 pt-3 pb-1 text-xs font-semibold text-slate-900 dark:text-white">{headerLabel}</p>
 
                 <div
                   ref={gridRef}
@@ -321,12 +288,12 @@ export const ScorePickerInput: React.FC<ScorePickerInputProps> = ({
                           e.preventDefault();
                         }}
                         onClick={() => handleSelectNumber(num)}
-                        className={`h-9 sm:h-8 rounded-lg border text-xs font-mono tabular-nums font-semibold flex items-center justify-center transition-colors duration-100 cursor-pointer ${
+                        className={`h-10 sm:h-9 rounded-lg text-sm sm:text-xs font-mono font-semibold flex items-center justify-center transition-colors duration-100 cursor-pointer ${
                           isSelected
-                            ? selectedCellTone
+                            ? 'bg-emerald-600 text-white'
                             : isTarget
-                            ? targetCellTone
-                            : 'border-transparent bg-slate-50/70 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/90 hover:border-slate-200 dark:hover:border-slate-600'
+                            ? 'bg-emerald-100 dark:bg-emerald-400/18 text-emerald-900 dark:text-emerald-200 hover:bg-emerald-200/70 dark:hover:bg-emerald-400/25'
+                            : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/8'
                         }`}
                       >
                         {num}

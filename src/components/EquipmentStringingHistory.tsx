@@ -1,19 +1,22 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, History } from 'lucide-react';
+import React, { useEffect, useId, useMemo, useState } from 'react';
+import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { RacketGearItem, StringingLogEntry } from '../types/equipment';
 import { paginatePlayerStringLogs } from '../utils/equipmentIndex';
 import { calculateDaysElapsed } from '../utils/equipmentMath';
 import { getRacketLabel } from '../utils/equipmentActions';
-import { Button } from './ui/Button';
-import { StyledSelect } from './ui/FormControls';
+import { days, gearDate } from './gear/gearWording';
+import { Badge, type BadgeTone } from './ui/Badge';
+import { Button, IconButton } from './ui/Button';
+import { ConfirmModal, StyledSelect } from './ui/FormControls';
+import { collapse } from './ui/motion';
 
 const HISTORY_PAGE_SIZE = 8;
 
-const OUTCOME_LABEL: Record<NonNullable<StringingLogEntry['outcome']>, string> = {
-  active: 'On racket',
-  snapped: 'Snapped',
-  cut_for_fresh_bed: 'Replaced',
+const OUTCOME: Record<NonNullable<StringingLogEntry['outcome']>, { label: string; tone: BadgeTone }> = {
+  active: { label: 'In use', tone: 'brand' },
+  snapped: { label: 'Snapped', tone: 'danger' },
+  cut_for_fresh_bed: { label: 'Replaced', tone: 'neutral' },
 };
 
 interface StringingHistoryProps {
@@ -34,8 +37,10 @@ export const EquipmentStringingHistory: React.FC<StringingHistoryProps> = ({
   onClearArchived,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
   const [page, setPage] = useState(1);
   const [filterRacketId, setFilterRacketId] = useState('');
+  const panelId = useId();
 
   useEffect(() => {
     setPage(1);
@@ -55,138 +60,157 @@ export const EquipmentStringingHistory: React.FC<StringingHistoryProps> = ({
     [sortedLogs, racketById, page, filterRacketId]
   );
 
-  const hasArchivedLogs = sortedLogs.some((l) => l.outcome !== 'active');
+  const archivedCount = sortedLogs.filter((l) => l.outcome !== 'active').length;
 
   return (
-    <section
-      aria-label="Stringing history"
-      className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xs"
-    >
-      <button
-        type="button"
-        aria-expanded={isOpen}
-        onClick={() => setIsOpen((prev) => !prev)}
-        className={`w-full px-4 sm:px-5 py-3 flex items-center justify-between gap-3 hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors cursor-pointer ${
-          isOpen ? 'rounded-t-2xl' : 'rounded-2xl'
-        }`}
-      >
-        <span className="flex items-center gap-2.5 min-w-0">
-          <span className="w-7 h-7 rounded-lg border border-violet-200/80 dark:border-violet-800/80 bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-400 flex items-center justify-center shrink-0">
-            <History className="w-3.5 h-3.5" />
+    <section aria-label="Stringing history" className="surface">
+      <h2>
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          aria-controls={panelId}
+          onClick={() => setIsOpen((prev) => !prev)}
+          className="w-full min-h-14 px-4 sm:px-5 py-3 flex items-center justify-between gap-3 text-left rounded-2xl cursor-pointer transition-colors hover:bg-slate-50 dark:hover:bg-white/4"
+        >
+          <span className="text-base font-bold font-display text-slate-900 dark:text-white">
+            Stringing history
+            <span className="ml-1.5 font-mono font-semibold text-slate-400 dark:text-slate-500">
+              {sortedLogs.length}
+            </span>
           </span>
-          <span className="text-sm font-bold text-slate-900 dark:text-white truncate">Stringing History</span>
-          <span className="h-5 min-w-5 px-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-[11px] font-mono font-semibold tabular-nums text-slate-600 dark:text-slate-300 inline-flex items-center justify-center">
-            {sortedLogs.length}
-          </span>
-        </span>
-        <ChevronDown
-          className={`w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0 transition-transform duration-200 ${
-            isOpen ? 'rotate-180' : ''
-          }`}
-        />
-      </button>
+          <ChevronDown
+            aria-hidden="true"
+            className={`size-5 text-slate-500 dark:text-slate-400 shrink-0 transition-transform duration-200 ${
+              isOpen ? 'rotate-180' : ''
+            }`}
+          />
+        </button>
+      </h2>
 
       <AnimatePresence initial={false}>
-      {isOpen && (
-        <motion.div
-          initial={{ height: 0, opacity: 0 }}
-          animate={{ height: 'auto', opacity: 1 }}
-          exit={{ height: 0, opacity: 0 }}
-          transition={{ duration: 0.22, ease: 'easeInOut' }}
-          className="border-t border-slate-100 dark:border-slate-800 overflow-hidden"
-        >
-          <div className="px-4 sm:px-5 py-2.5 bg-slate-50/70 dark:bg-slate-950/60 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
-            <StyledSelect
-              aria-label="Filter history by racket"
-              value={filterRacketId}
-              onChange={(e) => {
-                setFilterRacketId(e.target.value);
-                setPage(1);
-              }}
-              containerClassName="flex-1 min-w-0 sm:flex-initial sm:w-48"
-            >
-              <option value="">{`All rackets (${sortedLogs.length})`}</option>
-              {playerRackets.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {getRacketLabel(r)}
-                </option>
-              ))}
-            </StyledSelect>
+        {isOpen && (
+          <motion.div
+            id={panelId}
+            variants={collapse}
+            initial="closed"
+            animate="open"
+            exit="closed"
+            className="overflow-hidden"
+          >
+            <div className="px-4 sm:px-5 pb-4 pt-1">
+              {sortedLogs.length === 0 ? (
+                <p className="text-xs text-slate-600 dark:text-slate-400">
+                  Each restring you log is kept here, so you can see how long your strings last.
+                </p>
+              ) : (
+                <>
+                  {playerRackets.length > 1 && (
+                    <StyledSelect
+                      aria-label="Filter history by racket"
+                      value={filterRacketId}
+                      onChange={(e) => {
+                        setFilterRacketId(e.target.value);
+                        setPage(1);
+                      }}
+                    >
+                      <option value="">All rackets</option>
+                      {playerRackets.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {getRacketLabel(r)}
+                        </option>
+                      ))}
+                    </StyledSelect>
+                  )}
 
-            {hasArchivedLogs && onClearArchived && (
-              <Button size="sm" className="shrink-0 max-sm:min-h-11" onClick={onClearArchived}>
-                Clear old logs
-              </Button>
-            )}
-          </div>
+                  {history.visibleLogs.length === 0 ? (
+                    <p className="text-xs text-slate-600 dark:text-slate-400 mt-4">Nothing logged for this racket yet.</p>
+                  ) : (
+                    <ul className="mt-1 divide-y divide-slate-200/70 dark:divide-white/6">
+                      {history.visibleLogs.map((log) => {
+                        const span = calculateDaysElapsed(log.strungAtDate, log.brokenOrCutDate || today);
+                        const status = log.outcome ?? 'active';
+                        return (
+                          <li key={log.id} className="py-3 flex items-center justify-between gap-3">
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                                {log.stringModel}
+                              </p>
+                              <p className="text-xs text-slate-600 dark:text-slate-400 truncate">
+                                {getRacketLabel(racketById.get(log.racketId))}
+                              </p>
+                              <p className="text-xs text-slate-600 dark:text-slate-400">
+                                Strung {gearDate(log.strungAtDate, today)},{' '}
+                                {status === 'active' ? `${days(span)} so far` : `lasted ${days(span)}`}
+                              </p>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <p className="font-score text-xl text-slate-900 dark:text-white">{log.mainTensionLbs} lbs</p>
+                              <Badge tone={OUTCOME[status].tone}>{OUTCOME[status].label}</Badge>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
 
-          {history.visibleLogs.length === 0 ? (
-            <p className="p-6 text-center text-xs text-slate-400 dark:text-slate-500">No stringing logged yet.</p>
-          ) : (
-            <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-              {history.visibleLogs.map((log) => {
-                const spanDays = calculateDaysElapsed(log.strungAtDate, log.brokenOrCutDate || today);
-                const outcome = log.outcome ?? 'active';
-                return (
-                  <li key={log.id} className="px-4 sm:px-5 py-2.5 hover:bg-slate-50/60 dark:hover:bg-slate-800/50 transition-colors flex items-center justify-between gap-2 text-xs">
-                    <div className="min-w-0">
-                      <p className="font-medium text-slate-900 dark:text-white truncate">
-                        {getRacketLabel(racketById.get(log.racketId))} · {log.stringModel}
-                      </p>
-                      <p className="text-[11px] font-mono tabular-nums text-slate-400 dark:text-slate-500">
-                        Strung {log.strungAtDate} · lasted {spanDays}d
-                      </p>
+                  {(history.totalPages > 1 || (archivedCount > 0 && onClearArchived)) && (
+                    <div className="flex items-center justify-between gap-2 pt-2">
+                      {history.totalPages > 1 ? (
+                        <div className="flex items-center gap-1 text-xs text-slate-600 dark:text-slate-400">
+                          <IconButton
+                            size="sm"
+                            label="Previous history page"
+                            disabled={history.page <= 1}
+                            onClick={() => setPage((p) => Math.max(1, p - 1))}
+                          >
+                            <ChevronLeft />
+                          </IconButton>
+                          <span className="font-mono">
+                            {history.page} of {history.totalPages}
+                          </span>
+                          <IconButton
+                            size="sm"
+                            label="Next history page"
+                            disabled={!history.hasMore}
+                            onClick={() => setPage((p) => Math.min(history.totalPages, p + 1))}
+                          >
+                            <ChevronRight />
+                          </IconButton>
+                        </div>
+                      ) : (
+                        <span />
+                      )}
+                      {archivedCount > 0 && onClearArchived && (
+                        <Button size="sm" variant="ghost" onClick={() => setConfirmClear(true)}>
+                          Clear old strings
+                        </Button>
+                      )}
                     </div>
-                    <div className="text-right font-mono tabular-nums shrink-0">
-                      <p className="text-slate-800 dark:text-slate-200 font-medium">{log.mainTensionLbs} lbs</p>
-                      <p
-                        className={`text-[11px] font-sans ${
-                          outcome === 'active'
-                            ? 'text-emerald-700 dark:text-emerald-400'
-                            : outcome === 'snapped'
-                            ? 'text-rose-600 dark:text-rose-400'
-                            : 'text-slate-400 dark:text-slate-500'
-                        }`}
-                      >
-                        {OUTCOME_LABEL[outcome]}
-                      </p>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-
-          {history.totalPages > 1 && (
-            <div className="px-4 sm:px-5 py-2.5 bg-slate-50/70 dark:bg-slate-950/60 border-t border-slate-100 dark:border-slate-800 rounded-b-2xl flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
-              <span className="font-mono tabular-nums">
-                Page {history.page} of {history.totalPages}
-              </span>
-              <div className="flex items-center gap-1.5">
-                <Button
-                  size="sm"
-                  className="max-sm:min-h-11 max-sm:min-w-11"
-                  disabled={history.page <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  aria-label="Previous history page"
-                >
-                  <ChevronLeft className="w-3.5 h-3.5" />
-                </Button>
-                <Button
-                  size="sm"
-                  className="max-sm:min-h-11 max-sm:min-w-11"
-                  disabled={!history.hasMore}
-                  onClick={() => setPage((p) => Math.min(history.totalPages, p + 1))}
-                  aria-label="Next history page"
-                >
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </Button>
-              </div>
+                  )}
+                </>
+              )}
             </div>
-          )}
-        </motion.div>
-      )}
+          </motion.div>
+        )}
       </AnimatePresence>
+
+      <ConfirmModal
+        open={confirmClear}
+        title="Clear old strings?"
+        description={
+          <p>
+            This deletes the record of {archivedCount === 1 ? '1 old string' : `${archivedCount} old strings`}. The strings
+            you are using now stay. It can’t be undone.
+          </p>
+        }
+        confirmLabel="Clear old strings"
+        variant="danger"
+        onCancel={() => setConfirmClear(false)}
+        onConfirm={() => {
+          onClearArchived?.();
+          setConfirmClear(false);
+        }}
+      />
     </section>
   );
 };

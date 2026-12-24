@@ -1,16 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  Briefcase,
-  Building2,
-  CheckCircle2,
-  ChevronDown,
-  Gift,
-  Handshake,
-  Search,
-  Users,
-} from 'lucide-react';
-import { BadmintonMatchIcon } from './ui/BadmintonIcons';
-import { AnimatePresence, motion } from 'motion/react';
+import { Briefcase } from 'lucide-react';
+import { motion } from 'motion/react';
 import {
   BadmintonMatch,
   Club,
@@ -28,12 +18,9 @@ import {
   getPlayerClubWallet,
   getPlayerJoinedClubIds,
   getPlayerSideInMatch,
-  evaluateJoinWindow,
   getRsvpCashPaid,
   getRsvpGuestCount,
   getRsvpWalletLedger,
-  getSessionDateDisplay,
-  getSessionGoingHeadcount,
   isPlayerInMatch,
   isSessionCompletedOrPast,
   isCoveredRsvp,
@@ -43,20 +30,30 @@ import {
   sortMatchesNewestFirst,
   TapRsvpResult,
 } from '../utils/badmintonLogic';
-import { describeWalletPaidMethod } from '../utils/walletPreview';
-import {
-  getTimeZoneShortLabel,
-  resolveClubTimeZone,
-} from '../utils/clubTime';
+import { resolveClubTimeZone } from '../utils/clubTime';
 import { isClubMatchHistoryAndStandingsEnabled } from '../utils/sessionFlowHelpers';
 import type { WalletUpdate } from '../utils/walletLedger';
+import { EditProfileCard } from './profile/EditProfileCard';
+import { FeeHistory } from './profile/FeeHistory';
+import { HeadToHeadCard } from './profile/HeadToHeadCard';
+import { OpponentRows, type PersonRecord } from './profile/OpponentRows';
+import { LeaveSessionDialog, PaidAllDialog, WaiverDialog } from './profile/ProfileDialogs';
+import { plural, signed } from './profile/profileFormat';
+import { ProfileHero } from './profile/ProfileHero';
 import {
-  ConfirmModal,
-  SegmentedControl,
-  StyledInput,
-  StyledSelect,
-} from './ui/FormControls';
+  ProfileMatches,
+  type MatchFormatFilter,
+  type MatchOutcomeFilter,
+} from './profile/ProfileMatches';
+import { RecentMatches, RecentSessions } from './profile/ProfileOverview';
+import { Stat, StatGrid } from './profile/StatGrid';
+import { UpcomingSessions, type PendingLeave } from './profile/UpcomingSessions';
+import { WalletBalance } from './profile/WalletBalance';
+import { WalletPerks } from './profile/WalletPerks';
 import { Button } from './ui/Button';
+import { SegmentedControl } from './ui/FormControls';
+import { EASE_OUT } from './ui/motion';
+import { PageHeader } from './ui/PageHeader';
 
 interface PlayerProfileAndHistoryViewProps {
   activePlayer: Player;
@@ -97,6 +94,8 @@ interface PlayerProfileAndHistoryViewProps {
   ) => void;
   onOpenGearLocker?: (playerId: string) => void;
   onOpenSessionDetail?: (sessionId: string, openPayInfo?: boolean) => void;
+  /** Shown as a back arrow when this profile was opened from somewhere else. */
+  onBack?: () => void;
 }
 
 type ProfileSectionTab = 'overview' | 'matches' | 'wallet' | 'settings';
@@ -134,6 +133,7 @@ export const PlayerProfileAndHistoryView: React.FC<
 > = ({
   activePlayer,
   inspectedPlayerId,
+  onSelectInspectedPlayer,
   rankedPlayers,
   allPlayers,
   clubs,
@@ -151,6 +151,7 @@ export const PlayerProfileAndHistoryView: React.FC<
   onUpdatePlayerWallet,
   onOpenGearLocker,
   onOpenSessionDetail,
+  onBack,
 }) => {
   const targetId = inspectedPlayerId || activePlayer.id;
 
@@ -185,15 +186,10 @@ export const PlayerProfileAndHistoryView: React.FC<
   const matchHistoryEnabled = isClubMatchHistoryAndStandingsEnabled(activeClub);
 
   const [sectionTab, setSectionTab] = useState<ProfileSectionTab>('overview');
-  const [matchFormatFilter, setMatchFormatFilter] = useState<
-    'all' | 'doubles' | 'singles'
-  >('all');
-  const [matchOutcomeFilter, setMatchOutcomeFilter] = useState<
-    'all' | 'won' | 'lost'
-  >('all');
+  const [matchFormatFilter, setMatchFormatFilter] = useState<MatchFormatFilter>('all');
+  const [matchOutcomeFilter, setMatchOutcomeFilter] = useState<MatchOutcomeFilter>('all');
   const [matchSearchQuery, setMatchSearchQuery] = useState('');
 
-  const [adminTopUpInput, setAdminTopUpInput] = useState('20');
   const preferredPaymentMethod = 'Reported Paid';
   const [selectedWalletClubId, setSelectedWalletClubId] = useState<string>(
     activeClub.id
@@ -217,12 +213,7 @@ export const PlayerProfileAndHistoryView: React.FC<
   }, [activePlayer.id]);
 
   // Confirmation modal states
-  const [pendingTapOutSession, setPendingTapOutSession] = useState<{
-    session: Session;
-    status: RsvpStatus;
-    penaltyPercent: number;
-    isPenaltyWindow: boolean;
-  } | null>(null);
+  const [pendingTapOutSession, setPendingTapOutSession] = useState<PendingLeave | null>(null);
   // Ticks every 30s so "upcoming", the join window and the cancellation terms are never stale
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   useEffect(() => {
@@ -280,9 +271,9 @@ export const PlayerProfileAndHistoryView: React.FC<
     );
   }, [matches, targetRankedPlayer.id, sessions]);
 
-  // Compute current streak & recent form (last 5 games)
+  // Current streak and recent form (last 5 games)
   const formSummary = useMemo(() => {
-    const outcomes = playerMatches.map((m) => {
+    const outcomes = playerMatches.map((m): 'W' | 'L' => {
       const side = getPlayerSideInMatch(m, targetRankedPlayer.id);
       const inA = side === 'A';
       const won =
@@ -299,13 +290,21 @@ export const PlayerProfileAndHistoryView: React.FC<
       }
     }
 
-    const streakLabel =
-      streakCount > 0 ? `${streakCount}${firstOutcome} Streak` : 'No games yet';
+    const streakLine =
+      streakCount === 0
+        ? 'No matches yet'
+        : streakCount === 1
+        ? firstOutcome === 'W'
+          ? 'Won the last match'
+          : 'Lost the last match'
+        : firstOutcome === 'W'
+        ? `Won the last ${streakCount}`
+        : `Lost the last ${streakCount}`;
 
     return {
-      recentFive: outcomes.slice(0, 5),
-      streakLabel,
-      isWinningStreak: firstOutcome === 'W' && streakCount > 0,
+      // Oldest first, so the latest result reads last
+      recentFive: outcomes.slice(0, 5).reverse(),
+      streakLine,
     };
   }, [playerMatches, targetRankedPlayer.id]);
 
@@ -686,44 +685,6 @@ export const PlayerProfileAndHistoryView: React.FC<
     };
   }, [sessions, rsvps, targetRankedPlayer.id, playerMatches, clubMap, nowMs]);
 
-  // Next tier milestone progress
-  const tierMilestone = useMemo(() => {
-    const score = targetRankedPlayer.ratingScore;
-    if (score >= 1400) {
-      return {
-        currentLabel: 'Tier S · Court Apex',
-        nextLabel: 'Top Division Reached',
-        pointsNeeded: 0,
-        progressPct: 100,
-      };
-    }
-    if (score >= 1290) {
-      const pct = Math.round(((score - 1290) / (1400 - 1290)) * 100);
-      return {
-        currentLabel: 'Tier A · Smash Vanguard',
-        nextLabel: 'Tier S (1400)',
-        pointsNeeded: 1400 - score,
-        progressPct: Math.min(100, Math.max(6, pct)),
-      };
-    }
-    if (score >= 1160) {
-      const pct = Math.round(((score - 1160) / (1290 - 1160)) * 100);
-      return {
-        currentLabel: 'Tier B · Rally Tactician',
-        nextLabel: 'Tier A (1290)',
-        pointsNeeded: 1290 - score,
-        progressPct: Math.min(100, Math.max(6, pct)),
-      };
-    }
-    const pct = Math.round(((score - 950) / (1160 - 950)) * 100);
-    return {
-      currentLabel: 'Tier C · Rising Shuttle',
-      nextLabel: 'Tier B (1160)',
-      pointsNeeded: 1160 - score,
-      progressPct: Math.min(100, Math.max(8, pct)),
-    };
-  }, [targetRankedPlayer.ratingScore]);
-
   const playerJoinedClubs = useMemo(() => {
     const joinedSet = new Set(getPlayerJoinedClubIds(targetRankedPlayer));
     if (walletsMap) {
@@ -956,1859 +917,425 @@ export const PlayerProfileAndHistoryView: React.FC<
   const canViewWalletAndLedger =
     isSelf || canManageClub || canManageSelectedWalletClub;
 
+  const activeSection: ProfileSectionTab =
+    (!isSelf && sectionTab === 'settings') ||
+    (!canViewWalletAndLedger && sectionTab === 'wallet') ||
+    (!matchHistoryEnabled && sectionTab === 'matches')
+      ? 'overview'
+      : sectionTab;
+
+  const player = targetRankedPlayer;
+  const openPlayer =
+    onSelectInspectedPlayer &&
+    ((playerId: string) => {
+      setSectionTab('overview');
+      onSelectInspectedPlayer(playerId);
+    });
+
+  const perks = canViewWalletAndLedger
+    ? [
+        isWaived && 'Fees waived',
+        freePasses > 0 && plural(freePasses, 'free session'),
+        creditBal > 0 && `${walletMoney(creditBal)} credit`,
+      ].filter((perk): perk is string => Boolean(perk))
+    : [];
+
+  const partnerRows: PersonRecord[] = partnerRecords.map((pr, i) => ({
+    id: pr.partnerId,
+    name: pr.partnerName,
+    wins: pr.wins,
+    losses: pr.losses,
+    detail: `${plural(pr.gamesTogether, 'match', 'matches')}, ${signed(pr.netPointDiff)} points`,
+    note: i === 0 && pr.winRate >= 50 ? { text: 'Best pair', tone: 'brand' } : undefined,
+  }));
+
+  const rivalRows: PersonRecord[] = rivalRecords.map((rr) => {
+    const singles = rr.singlesWinsAgainst + rr.singlesLossesAgainst;
+    const doubles = rr.doublesWinsAgainst + rr.doublesLossesAgainst;
+    const played =
+      singles > 0
+        ? plural(singles, 'singles match', 'singles matches')
+        : plural(doubles, 'doubles match', 'doubles matches');
+    return {
+      id: rr.opponentId,
+      name: rr.opponentName,
+      wins: rr.winsAgainst,
+      losses: rr.lossesAgainst,
+      detail:
+        singles > 0 && doubles > 0
+          ? `Singles ${rr.singlesWinsAgainst}–${rr.singlesLossesAgainst}, doubles ${rr.doublesWinsAgainst}–${rr.doublesLossesAgainst}`
+          : `${played}, ${signed(rr.netPointDiff)} points`,
+      note:
+        rr.gamesAgainst < 2
+          ? undefined
+          : rr.winRateAgainst < 50
+          ? { text: 'Tough rival', tone: 'warning' }
+          : rr.winRateAgainst >= 65
+          ? { text: 'Good matchup', tone: 'brand' }
+          : undefined,
+    };
+  });
+
+  const formatStat = (label: string, wins: number, losses: number, winRate: number, diff: number) => (
+    <Stat
+      label={label}
+      value={wins + losses > 0 ? `${wins}–${losses}` : '–'}
+      detail={wins + losses > 0 ? `${winRate}% won, ${signed(diff)} points` : 'Not played yet'}
+    />
+  );
+
+  // Someone who has not played yet gets one line saying so, not a page of empty panels
+  const hasMatches = matchHistoryEnabled && playerMatches.length > 0;
+
+  const owed = financialStats.totalUnpaidAmount;
+  const otherClubsOwed = owed - selectedClubFinancialStats.totalUnpaidAmount;
+
+  const handleJoin = async (session: Session) => {
+    if (isSubmittingRsvp) return;
+    setIsSubmittingRsvp(true);
+    setRsvpActionError(null);
+    try {
+      const result = await onTapRsvp(session.id, activePlayer, 'going', 100);
+      if (!result.ok) setRsvpActionError(result.reason);
+    } finally {
+      setIsSubmittingRsvp(false);
+    }
+  };
+
+  const handleConfirmLeave = async () => {
+    if (!pendingTapOutSession || isSubmittingRsvp) return;
+    setIsSubmittingRsvp(true);
+    setRsvpActionError(null);
+    try {
+      // Send the terms this dialog showed; if the policy moved on (e.g. the free window
+      // just ended) App refuses and we re-open with the current terms instead of
+      // silently charging something the player did not agree to.
+      const result = await onTapRsvp(
+        pendingTapOutSession.session.id,
+        activePlayer,
+        pendingTapOutSession.status,
+        pendingTapOutSession.penaltyPercent,
+        undefined,
+        {
+          status: pendingTapOutSession.status,
+          penaltyPercent: pendingTapOutSession.penaltyPercent,
+        }
+      );
+      if (!result.ok && result.code === 'policy_changed') {
+        const club = clubMap.get(pendingTapOutSession.session.clubId) || selectedWalletClub;
+        const fresh = evaluateTapOutWindow(
+          pendingTapOutSession.session,
+          club,
+          Date.now(),
+          resolveClubTimeZone(club.timezone)
+        );
+        setNowMs(Date.now());
+        setRsvpActionError(result.reason);
+        if (fresh.canTapOut) {
+          setPendingTapOutSession({
+            session: pendingTapOutSession.session,
+            status: fresh.isPenaltyWindow ? 'late_out' : 'out',
+            penaltyPercent: fresh.penaltyPercent,
+            isPenaltyWindow: fresh.isPenaltyWindow,
+          });
+          return;
+        }
+      } else if (!result.ok) {
+        setRsvpActionError(result.reason);
+      }
+      setPendingTapOutSession(null);
+    } finally {
+      setIsSubmittingRsvp(false);
+    }
+  };
+
+  const canAdjustWallet = canManageSelectedWalletClub && Boolean(onUpdatePlayerWallet);
+
   return (
     <div className="space-y-6">
-      {/* Unified Competitive & Personal Dossier Header */}
-      <div className="flex flex-col gap-3.5 pb-4 border-b border-slate-200/80 dark:border-slate-800">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight font-display">
-            {isSelf ? 'My Profile' : targetRankedPlayer.name}
-          </h1>
-        </div>
-
-        {/* Clean Profile Section Switcher */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="w-full sm:w-auto pb-0.5 sm:pb-0">
-            <SegmentedControl
-              size="sm"
-              options={[
-                { value: 'overview', label: 'Overview' },
-                ...(matchHistoryEnabled
-                  ? [
-                      {
-                        value: 'matches' as const,
-                        label: 'Matches',
-                        count: playerMatches.length,
-                      },
-                    ]
-                  : []),
-                ...(canViewWalletAndLedger
-                  ? [
-                      {
-                        value: 'wallet' as const,
-                        label: <><span className="sm:hidden">Wallet</span><span className="hidden sm:inline">Wallet &amp; Fees</span></>,
-                        count:
-                          selectedClubUpcomingSessions.length +
-                          selectedClubPastSessionRecords.length,
-                      },
-                    ]
-                  : []),
-                ...(isSelf
-                  ? [{ value: 'settings' as const, label: 'Edit' }]
-                  : []),
-              ]}
-              value={
-                (!isSelf && sectionTab === 'settings') ||
-                (!canViewWalletAndLedger && sectionTab === 'wallet') ||
-                (!matchHistoryEnabled && sectionTab === 'matches')
-                  ? 'overview'
-                  : sectionTab
-              }
-              onChange={setSectionTab}
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Hero Dossier Card */}
-      <motion.section
-        key={targetRankedPlayer.id}
-        initial={{ opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.2 }}
-        className={`bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-6 space-y-5 shadow-2xs ${sectionTab === 'overview' ? '' : 'max-sm:hidden'}`}
+      <PageHeader
+        title={isSelf ? 'Your profile' : 'Player profile'}
+        subtitle={!isSelf && activeSection !== 'overview' ? player.name : undefined}
+        onBack={onBack}
+        actions={
+          isSelf &&
+          onOpenGearLocker && (
+            <Button icon={<Briefcase />} onClick={() => onOpenGearLocker(player.id)}>
+              Gear locker
+            </Button>
+          )
+        }
       >
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-          {/* Left: Avatar Badge, Name, Tag, PlayStyle, Handedness, Clubs */}
-          <div className="flex items-start gap-4 min-w-0">
-            {matchHistoryEnabled && (
-              <div className="w-14 h-14 rounded-2xl bg-slate-900 dark:bg-slate-800 border border-slate-800 dark:border-slate-700 text-white font-display font-bold text-base flex flex-col items-center justify-center shrink-0 font-mono tabular-nums shadow-xs">
-                <span className="text-[10px] font-sans text-slate-400 leading-none">
-                  RANK
-                </span>
-                <span className="mt-0.5">#{targetRankedPlayer.rank}</span>
-              </div>
+        <SegmentedControl<ProfileSectionTab>
+          fullWidth
+          className="md:w-auto! md:inline-flex"
+          options={[
+            { value: 'overview', label: 'Overview' },
+            ...(matchHistoryEnabled ? [{ value: 'matches' as const, label: 'Matches' }] : []),
+            ...(canViewWalletAndLedger ? [{ value: 'wallet' as const, label: 'Wallet' }] : []),
+            ...(isSelf ? [{ value: 'settings' as const, label: 'Edit' }] : []),
+          ]}
+          value={activeSection}
+          onChange={setSectionTab}
+        />
+      </PageHeader>
+
+      <motion.div
+        key={`${player.id}-${activeSection}`}
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.28, ease: EASE_OUT }}
+        className="space-y-5 sm:space-y-6"
+      >
+        {activeSection === 'overview' && (
+          <>
+            <ProfileHero
+              player={player}
+              totalPlayers={rankedPlayers.length}
+              clubNames={joinedClubNames}
+              perks={perks}
+              form={formSummary.recentFive}
+              streakLine={formSummary.streakLine}
+              showStanding={matchHistoryEnabled}
+            />
+
+            {!isSelf && matchHistoryEnabled && (
+              <HeadToHeadCard viewer={activePlayer} other={player} record={headToHeadVsActive} />
             )}
 
-            <div className="space-y-1.5 min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white truncate font-display">
-                  {targetRankedPlayer.name}
-                </h2>
-                <span className="text-xs font-mono text-slate-500 dark:text-slate-400 font-medium">
-                  {targetRankedPlayer.playerTag}
-                </span>
-                {isSelf && (
-                  <span className="hidden sm:inline text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                    · Signed-In Profile
-                  </span>
-                )}
-              </div>
-
-              {/* Clean Unboxed Metadata Row */}
-              {matchHistoryEnabled && (
-                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
-                  <span className="font-semibold text-slate-900 dark:text-white">
-                    Tier {targetRankedPlayer.tier} ({targetRankedPlayer.tierTitle})
-                  </span>
-                  <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
-                    ·
-                  </span>
-                  <span
-                    className={`font-semibold ${
-                      formSummary.isWinningStreak
-                        ? 'text-emerald-700 dark:text-emerald-400'
-                        : 'text-slate-600 dark:text-slate-400'
-                    }`}
-                  >
-                    {formSummary.streakLabel}
-                  </span>
-                </div>
-              )}
-
-              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
-                <span>
-                  Clubs:{' '}
-                  <strong className="font-medium text-slate-800 dark:text-slate-200">
-                    {joinedClubNames.length > 0
-                      ? joinedClubNames.join(', ')
-                      : activeClub.name}
-                  </strong>
-                </span>
-                {canViewWalletAndLedger &&
-                  (isWaived || freePasses > 0 || creditBal > 0) && (
-                    <>
-                      <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
-                        ·
-                      </span>
-                      <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                        {activeClub.name} Perks:{' '}
-                        {[
-                          isWaived ? 'VIP Fee Waiver' : null,
-                          freePasses > 0
-                            ? `${freePasses} Free ${
-                                freePasses === 1 ? 'Session' : 'Sessions'
-                              }`
-                            : null,
-                          creditBal > 0
-                            ? `${walletMoney(creditBal)} Credit`
-                            : null,
-                        ]
-                          .filter(Boolean)
-                          .join(' + ')}
-                      </span>
-                    </>
-                  )}
-              </div>
-            </div>
-          </div>
-
-          {/* Right: Recent 5 Form Sequence */}
-          {(matchHistoryEnabled || (isSelf && onOpenGearLocker)) && (
-            <div className="flex flex-wrap sm:flex-nowrap items-center justify-between lg:justify-end gap-4 pt-3 lg:pt-0 border-t lg:border-t-0 border-slate-100 dark:border-slate-800 shrink-0">
-              {matchHistoryEnabled && (
-                <div className="space-y-1">
-                  <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400 block">
-                    Recent Form (Last 5)
-                  </span>
-                  <div className="flex items-center gap-1.5 font-mono text-xs">
-                    {formSummary.recentFive.length === 0 ? (
-                      <span className="text-slate-600 dark:text-slate-400 text-xs font-sans">
-                        No matches logged
-                      </span>
-                    ) : (
-                      formSummary.recentFive.map((res, idx) => (
-                        <span
-                          key={idx}
-                          className={`w-6 h-6 rounded-md font-bold flex items-center justify-center text-[11px] ${
-                            res === 'W'
-                              ? 'bg-emerald-600 text-white'
-                              : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
-                          }`}
-                        >
-                          {res}
-                        </span>
-                      ))
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {isSelf && onOpenGearLocker && (
-                <Button
-                  className="w-full sm:w-auto"
-                  onClick={() => onOpenGearLocker(targetRankedPlayer.id)}
-                >
-                  <Briefcase className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
-                  <span>Gear Locker</span>
-                </Button>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Direct Head-to-Head Callout when inspecting another club member */}
-        {!isSelf && matchHistoryEnabled && (
-          <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 text-xs">
-            <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
-              <Handshake className="w-4 h-4 text-slate-600 dark:text-slate-400 shrink-0" />
-              <span>
-                Your Direct History with{' '}
-                <strong className="text-slate-900 dark:text-white">
-                  {targetRankedPlayer.name}
-                </strong>
-                :
-              </span>
-            </div>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono tabular-nums text-slate-700 dark:text-slate-300">
-              <span>
-                As Doubles Partners:{' '}
-                <strong className="text-slate-900 dark:text-white">
-                  {headToHeadVsActive.togetherWins}W–
-                  {headToHeadVsActive.togetherLosses}L
-                </strong>
-              </span>
-              <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
-                ·
-              </span>
-              <span>
-                As Opponents (their record vs you):{' '}
-                <strong className="text-slate-900 dark:text-white">
-                  {headToHeadVsActive.vsWins}W–{headToHeadVsActive.vsLosses}L
-                </strong>{' '}
-                <span className="text-slate-500 dark:text-slate-400 text-[11px]">
-                  (S {headToHeadVsActive.singlesVsWins}–
-                  {headToHeadVsActive.singlesVsLosses} · D{' '}
-                  {headToHeadVsActive.doublesVsWins}–
-                  {headToHeadVsActive.doublesVsLosses})
-                </span>
-              </span>
-            </div>
-          </div>
-        )}
-
-        {/* 4-Column Quantitative KPI Strip */}
-        <div
-          className={`grid ${
-            matchHistoryEnabled
-              ? 'grid-cols-2 lg:grid-cols-4'
-              : 'grid-cols-1'
-          } gap-2.5 sm:gap-3.5 pt-2 border-t border-slate-100 dark:border-slate-800`}
-        >
-          {matchHistoryEnabled && (
-            <>
-              {/* Metric 1: Rating & Next Division Progress */}
-              <div className="bg-slate-50/70 dark:bg-slate-950/60 rounded-xl border border-slate-200/70 dark:border-slate-800 p-3 sm:p-3.5 space-y-2 min-w-0">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-0.5 sm:gap-2 text-xs">
-                  <span className="text-slate-600 dark:text-slate-400 font-semibold">Rating</span>
-                </div>
-                <div className="flex items-baseline justify-between gap-1 font-mono tabular-nums">
-                  <span className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
-                    {targetRankedPlayer.ratingScore}
-                  </span>
-                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 shrink-0">
-                    Tier {targetRankedPlayer.tier}
-                  </span>
-                </div>
-                <div className="w-full h-1.5 bg-slate-200/80 dark:bg-slate-800 rounded-full overflow-hidden">
-                  <motion.div
-                    initial={{ width: 0 }}
-                    animate={{ width: `${tierMilestone.progressPct}%` }}
-                    transition={{ duration: 0.4, ease: 'easeOut' }}
-                    className="h-full bg-emerald-600 dark:bg-emerald-500 rounded-full"
-                  />
-                </div>
-                <p className="text-[11px] text-slate-600 dark:text-slate-400">
-                  {tierMilestone.pointsNeeded > 0
-                    ? `${tierMilestone.pointsNeeded} to ${tierMilestone.nextLabel}`
-                    : tierMilestone.nextLabel}
-                </p>
-              </div>
-
-              {/* Metric 2: Career Win Rate & Format Split */}
-              <div className="bg-slate-50/70 dark:bg-slate-950/60 rounded-xl border border-slate-200/70 dark:border-slate-800 p-3 sm:p-3.5 space-y-2 min-w-0">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-0.5 sm:gap-2 text-xs">
-                  <span className="text-slate-600 dark:text-slate-400 font-semibold">Win rate</span>
-                  <span className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
-                    {targetRankedPlayer.gamesPlayed}{' '}
-                    {targetRankedPlayer.gamesPlayed === 1 ? 'game' : 'games'}
-                  </span>
-                </div>
-                <div className="flex items-baseline justify-between gap-1 font-mono tabular-nums">
-                  <span className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
-                    {targetRankedPlayer.winRate.toFixed(0)}%
-                  </span>
-                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 shrink-0">
-                    {targetRankedPlayer.wins}W–{targetRankedPlayer.losses}L
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-600 dark:text-slate-400 tabular-nums flex flex-wrap gap-x-2 gap-y-0.5">
-                  <span>
-                    Doubles {targetRankedPlayer.doublesWins}–{targetRankedPlayer.doublesLosses}
-                  </span>
-                  <span>
-                    Singles {targetRankedPlayer.singlesWins}–{targetRankedPlayer.singlesLosses}
-                  </span>
-                </p>
-              </div>
-
-              {/* Metric 3: Point Differential & Rally Efficiency */}
-              <div className="bg-slate-50/70 dark:bg-slate-950/60 rounded-xl border border-slate-200/70 dark:border-slate-800 p-3 sm:p-3.5 space-y-2 min-w-0">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-0.5 sm:gap-2 text-xs">
-                  <span className="text-slate-600 dark:text-slate-400 font-semibold">
-                    Points per game
-                  </span>
-                </div>
-                <div className="flex items-baseline justify-between gap-1 font-mono tabular-nums">
-                  <span
-                    className={`text-xl sm:text-2xl font-bold ${
-                      targetRankedPlayer.avgPointDiff >= 0
-                        ? 'text-emerald-700 dark:text-emerald-400'
-                        : 'text-slate-700 dark:text-slate-300'
-                    }`}
-                  >
-                    {targetRankedPlayer.avgPointDiff >= 0
-                      ? `+${targetRankedPlayer.avgPointDiff.toFixed(1)}`
-                      : targetRankedPlayer.avgPointDiff.toFixed(1)}
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-600 dark:text-slate-400 tabular-nums">
-                  {targetRankedPlayer.pointsScored} won · {targetRankedPlayer.pointsConceded} lost
-                </p>
-              </div>
-            </>
-          )}
-
-          {/* Metric 4: Attendance & Wallet Balance Summary */}
-          <div className="bg-slate-50/70 dark:bg-slate-950/60 rounded-xl border border-slate-200/70 dark:border-slate-800 p-3 sm:p-3.5 space-y-2 min-w-0">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-0.5 sm:gap-2 text-xs">
-              <span className="text-slate-600 dark:text-slate-400 font-semibold">
-                <span className="sm:hidden">Sessions</span>
-                <span className="hidden sm:inline">Sessions &amp; Balance</span>
-              </span>
-              <span className="tabular-nums text-[11px] sm:text-xs text-emerald-700 dark:text-emerald-400 font-semibold">
-                {attendanceStats.reliabilityRate}% showed up
-              </span>
-            </div>
-            <div className="flex items-baseline justify-between gap-1 font-mono tabular-nums">
-              <span className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
-                {attendanceStats.attendedCount}
-              </span>
-              <span className="text-[11px] sm:text-xs font-semibold text-slate-700 dark:text-slate-300 truncate">
-                {financialStats.totalUnpaidAmount > 0
-                  ? `Owes ${allClubsMoney(financialStats.totalUnpaidAmount)}`
-                  : creditBal > 0
-                  ? `${walletMoney(creditBal)} Credit`
-                  : 'All paid'}
-              </span>
-            </div>
-            <p className="text-[11px] text-slate-600 dark:text-slate-400 font-mono tabular-nums truncate">
-              {freePasses > 0
-                ? `${freePasses} Pass${freePasses > 1 ? 'es' : ''} · `
-                : isWaived
-                ? 'VIP Waiver · '
-                : ''}
-              Paid {allClubsMoney(financialStats.totalPaidAmount)}
-            </p>
-          </div>
-        </div>
-      </motion.section>
-
-      <AnimatePresence mode="wait">
-        {/* SECTION 1: OVERVIEW & PARTNER / RIVAL CHEMISTRY */}
-        {sectionTab === 'overview' && (
-          <motion.div
-            key="overview"
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.18 }}
-            className="space-y-6"
-          >
-            {matchHistoryEnabled && (
-            <>
-            {/* Singles & Doubles Format Breakdown */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 flex items-center justify-between gap-4 shadow-2xs">
-                <div className="space-y-0.5">
-                  <span className="text-xs font-bold text-slate-900 dark:text-white block font-display">
-                    Singles Record
-                  </span>
-                  <span className="text-[11px] text-slate-600 dark:text-slate-400 font-mono tabular-nums block">
-                    {formatBreakdown.singlesGames}{' '}
-                    {formatBreakdown.singlesGames === 1 ? 'match' : 'matches'} ·
-                    Net diff{' '}
-                    {formatBreakdown.singlesDiff >= 0
-                      ? `+${formatBreakdown.singlesDiff}`
-                      : formatBreakdown.singlesDiff}
-                  </span>
-                </div>
-                <div className="text-right font-mono tabular-nums">
-                  <span className="text-base font-bold text-slate-900 dark:text-white block">
-                    {formatBreakdown.singlesWins}W–
-                    {formatBreakdown.singlesLosses}L
-                  </span>
-                  <span className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
-                    {formatBreakdown.singlesWinRate}% win rate
-                  </span>
-                </div>
-              </div>
-
-              <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 flex items-center justify-between gap-4 shadow-2xs">
-                <div className="space-y-0.5">
-                  <span className="text-xs font-bold text-slate-900 dark:text-white block font-display">
-                    Doubles Record
-                  </span>
-                  <span className="text-[11px] text-slate-600 dark:text-slate-400 font-mono tabular-nums block">
-                    {formatBreakdown.doublesGames}{' '}
-                    {formatBreakdown.doublesGames === 1 ? 'match' : 'matches'} ·
-                    Net diff{' '}
-                    {formatBreakdown.doublesDiff >= 0
-                      ? `+${formatBreakdown.doublesDiff}`
-                      : formatBreakdown.doublesDiff}
-                  </span>
-                </div>
-                <div className="text-right font-mono tabular-nums">
-                  <span className="text-base font-bold text-slate-900 dark:text-white block">
-                    {formatBreakdown.doublesWins}W–
-                    {formatBreakdown.doublesLosses}L
-                  </span>
-                  <span className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
-                    {formatBreakdown.doublesWinRate}% win rate
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* 2-Column Partner Chemistry & Head-to-Head Rivalries */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
-              {/* Doubles Partner Chemistry Card */}
-              <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-5 flex flex-col justify-between space-y-4 shadow-2xs">
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5 font-display">
-                      <Users className="w-4 h-4 text-slate-600 dark:text-slate-400" />
-                      <span><span className="sm:hidden">Doubles partners</span><span className="hidden sm:inline">Doubles Partner Chemistry</span></span>
-                    </h3>
-                    <span className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-400 font-medium">
-                      {partnerRecords.length}{' '}
-                      {partnerRecords.length === 1 ? 'partner' : 'partners'}
-                    </span>
-                  </div>
-                  <p className="hidden sm:block text-xs text-slate-600 dark:text-slate-400">
-                    Historical doubles pairings ranked by games played together
-                    and win rate.
-                  </p>
-                </div>
-
-                {partnerRecords.length === 0 ? (
-                  <div className="py-8 text-center text-xs text-slate-600 dark:text-slate-400">
-                    No doubles matches recorded for {targetRankedPlayer.name} yet.
-                  </div>
-                ) : (
-                  <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {partnerRecords.map((pr, idx) => (
-                      <div
-                        key={pr.partnerId}
-                        className="py-3 flex items-center justify-between gap-3 text-xs"
-                      >
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-semibold text-slate-900 dark:text-white truncate">
-                              {pr.partnerName}
-                            </span>
-                            <span className="hidden sm:inline font-mono text-slate-500 dark:text-slate-400 text-[11px]">
-                              {pr.partnerTag}
-                            </span>
-                            {idx === 0 && pr.winRate >= 50 && (
-                              <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap shrink-0">
-                                · Best pair
-                              </span>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
-                            <span>Tier {pr.partnerTier}</span>
-                            <span aria-hidden="true">·</span>
-                            <span>
-                              {pr.gamesTogether}{' '}
-                              {pr.gamesTogether === 1 ? 'match' : 'matches'}
-                            </span>
-                            <span aria-hidden="true">·</span>
-                            <span>
-                              Net diff{' '}
-                              {pr.netPointDiff >= 0
-                                ? `+${pr.netPointDiff}`
-                                : pr.netPointDiff}
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="text-right font-mono tabular-nums shrink-0">
-                          <span className="font-bold text-slate-900 dark:text-white block">
-                            {pr.wins}W–{pr.losses}L ({pr.winRate}%)
-                          </span>
-                          <div className="w-20 h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden mt-1 ml-auto">
-                            <div
-                              className="h-full bg-emerald-600 dark:bg-emerald-500 rounded-full"
-                              style={{
-                                width: `${Math.min(100, Math.max(6, pr.winRate))}%`,
-                              }}
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
-
-              {/* Head-to-Head Opponents & Rivals Card */}
-              <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-5 flex flex-col justify-between space-y-4 shadow-2xs">
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5 font-display">
-                      <BadmintonMatchIcon className="w-4 h-4 text-slate-600 dark:text-slate-400" />
-                      <span><span className="sm:hidden">Head-to-head</span><span className="hidden sm:inline">Head-to-Head Rivals &amp; Opponents</span></span>
-                    </h3>
-                    <span className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-400 font-medium">
-                      {rivalRecords.length}{' '}
-                      {rivalRecords.length === 1 ? 'rival' : 'rivals'}
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-600 dark:text-slate-400">
-                    Win–loss record and point differential against singles and
-                    doubles court opponents.
-                  </p>
-                </div>
-
-                {rivalRecords.length === 0 ? (
-                  <div className="py-8 text-center text-xs text-slate-600 dark:text-slate-400">
-                    No opponent history recorded for {targetRankedPlayer.name}{' '}
-                    yet.
-                  </div>
-                ) : (
-                  <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {rivalRecords.slice(0, 6).map((rr) => {
-                      const isNemesis =
-                        rr.gamesAgainst >= 2 && rr.winRateAgainst < 50;
-                      const isDominated =
-                        rr.gamesAgainst >= 2 && rr.winRateAgainst >= 65;
-                      const playedSingles =
-                        rr.singlesWinsAgainst + rr.singlesLossesAgainst > 0;
-                      const playedDoubles =
-                        rr.doublesWinsAgainst + rr.doublesLossesAgainst > 0;
-                      const formatSummaryText =
-                        playedSingles && playedDoubles
-                          ? `S ${rr.singlesWinsAgainst}–${rr.singlesLossesAgainst} · D ${rr.doublesWinsAgainst}–${rr.doublesLossesAgainst}`
-                          : playedSingles
-                          ? `Singles ${rr.singlesWinsAgainst}–${rr.singlesLossesAgainst}`
-                          : `Doubles ${rr.doublesWinsAgainst}–${rr.doublesLossesAgainst}`;
-
-                      return (
-                        <div
-                          key={rr.opponentId}
-                          className="py-3 flex items-center justify-between gap-3 text-xs"
-                        >
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <span className="font-semibold text-slate-900 dark:text-white truncate">
-                                vs {rr.opponentName}
-                              </span>
-                              <span className="hidden sm:inline font-mono text-slate-500 dark:text-slate-400 text-[11px]">
-                                {rr.opponentTag}
-                              </span>
-                              {isNemesis && (
-                                <span className="text-[11px] font-semibold text-amber-800 dark:text-amber-400">
-                                  · Tough Rival
-                                </span>
-                              )}
-                              {isDominated && (
-                                <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                                  · Favorable Matchup
-                                </span>
-                              )}
-                            </div>
-                            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
-                              <span>Tier {rr.opponentTier}</span>
-                              <span aria-hidden="true">·</span>
-                              <span>{formatSummaryText}</span>
-                              <span aria-hidden="true">·</span>
-                              <span>
-                                Diff{' '}
-                                {rr.netPointDiff >= 0
-                                  ? `+${rr.netPointDiff}`
-                                  : rr.netPointDiff}
-                              </span>
-                            </div>
-                          </div>
-
-                          <div className="text-right font-mono tabular-nums shrink-0">
-                            <span className="font-bold text-slate-900 dark:text-white block">
-                              {rr.winsAgainst}W–{rr.lossesAgainst}L (
-                              {rr.winRateAgainst}%)
-                            </span>
-                            <div className="w-20 h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden mt-1 ml-auto">
-                              <div
-                                className="h-full bg-emerald-600 dark:bg-emerald-500 rounded-full"
-                                style={{
-                                  width: `${Math.min(
-                                    100,
-                                    Math.max(6, rr.winRateAgainst)
-                                  )}%`,
-                                }}
-                              />
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </section>
-            </div>
-            </>
-            )}
-
-            {/* Combined Snapshot: Recent Matches + Recent Sessions & Fee Status */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              {/* Recent 5 Matches Preview */}
-              {matchHistoryEnabled && (
-              <section className="hidden sm:block lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-5 space-y-4 shadow-2xs">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white font-display">
-                    Recent Match Results
-                  </h3>
-                  <p className="text-xs text-slate-600 dark:text-slate-400">
-                    Latest court results logged across club sessions.
-                  </p>
-                </div>
-
-                {playerMatches.length === 0 ? (
-                  <p className="text-xs text-slate-600 dark:text-slate-400 py-4">
-                    No matches recorded yet.
-                  </p>
-                ) : (
-                  <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {playerMatches.slice(0, 5).map((m) => {
-                      const inA =
-                        getPlayerSideInMatch(m, targetRankedPlayer.id) === 'A';
-                      const won =
-                        (inA && m.winnerSide === 'A') ||
-                        (!inA && m.winnerSide === 'B');
-                      const sess = sessionMap.get(m.sessionId);
-                      const sideA = formatMatchSideLabel(m, 'A');
-                      const sideB = formatMatchSideLabel(m, 'B');
-
-                      return (
-                        <div
-                          key={m.id}
-                          className="py-3 flex items-center justify-between gap-3 text-xs"
-                        >
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <span
-                                className={`font-bold ${
-                                  won
-                                    ? 'text-emerald-700 dark:text-emerald-400'
-                                    : 'text-slate-600 dark:text-slate-400'
-                                }`}
-                              >
-                                {won ? 'Won' : 'Lost'}
-                              </span>
-                              <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
-                                ·
-                              </span>
-                              <span className="font-medium text-slate-900 dark:text-white truncate">
-                                {sideA} vs {sideB}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
-                              <span className="capitalize">{m.matchFormat}</span>
-                              {sess && (
-                                <>
-                                  <span aria-hidden="true">·</span>
-                                  <span>
-                                    {getSessionDateDisplay(sess.sessionDate).compactLabel} ({sess.title})
-                                  </span>
-                                </>
-                              )}
-                            </div>
-                          </div>
-
-                          <span className="font-mono tabular-nums font-bold text-sm text-slate-900 dark:text-white shrink-0">
-                            {m.scoreTeamA}–{m.scoreTeamB}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </section>
-              )}
-
-              {/* Recent Session Attendance & Fee Ledger Preview */}
-              <section
-                className={`${
-                  matchHistoryEnabled ? 'lg:col-span-5' : 'lg:col-span-12'
-                } bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-5 space-y-4 shadow-2xs`}
+            <section aria-label="In figures" className="surface p-4 sm:p-6">
+              <StatGrid
+                label={`${player.name} in figures`}
+                className={hasMatches ? 'sm:grid-cols-3 xl:grid-cols-6' : ''}
               >
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white font-display">
-                    Session &amp; Fee History
-                  </h3>
-                  <p className="text-xs text-slate-600 dark:text-slate-400">
-                    Attendance &amp; split status.
-                  </p>
-                </div>
-
-                {pastSessionRecords.length === 0 ? (
-                  <p className="text-xs text-slate-600 dark:text-slate-400 py-4">
-                    No completed sessions recorded yet.
-                  </p>
-                ) : (
-                  <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {pastSessionRecords.slice(0, 5).map(({ session, rsvp }) => (
-                      <div
-                        key={session.id}
-                        className="py-3 flex items-center justify-between gap-3 text-xs"
-                      >
-                        <div className="min-w-0">
-                          {onOpenSessionDetail ? (
-                            <button
-                              type="button"
-                              onClick={() => onOpenSessionDetail(session.id)}
-                              className="font-semibold text-slate-900 dark:text-white hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline truncate block text-left max-w-full cursor-pointer"
-                            >
-                              {session.title}
-                            </button>
-                          ) : (
-                            <p className="font-semibold text-slate-900 dark:text-white truncate">
-                              {session.title}
-                            </p>
-                          )}
-                          <p className="text-[11px] text-slate-600 dark:text-slate-400 tabular-nums mt-0.5">
-                            {getSessionDateDisplay(session.sessionDate).compactLabel} ·{' '}
-                            {rsvp
-                              ? rsvp.status === 'late_out'
-                                ? `Late Out (${rsvp.penaltyPercentApplied}%)`
-                                : rsvp.attendanceOutcome === 'no_show'
-                                ? 'No-Show'
-                                : 'Attended'
-                              : 'Played'}
-                          </p>
-                        </div>
-
-                        <div className="text-right font-mono tabular-nums shrink-0">
-                          {rsvp && session.feeSplitFinalized ? (
-                            <>
-                              <span className="font-bold text-slate-900 dark:text-white block">
-                                {moneyForClub(session.clubId, rsvp.feeShare)}
-                              </span>
-                              <span
-                                className={`text-[11px] font-sans font-semibold ${
-                                  rsvp.paidStatus === 'paid'
-                                    ? 'text-emerald-700 dark:text-emerald-400'
-                                    : rsvp.paidStatus === 'pending_approval'
-                                    ? 'text-blue-700 dark:text-blue-400'
-                                    : 'text-amber-800 dark:text-amber-400'
-                                }`}
-                              >
-                                {rsvp.paidStatus === 'paid'
-                                  ? 'Paid'
-                                  : rsvp.paidStatus === 'pending_approval'
-                                  ? getRsvpCashPaid(rsvp) > 0
-                                    ? `Pending (${moneyForClub(session.clubId, getRsvpCashPaid(rsvp))} paid)`
-                                    : 'Awaiting check'
-                                  : getRsvpCashPaid(rsvp) > 0
-                                  ? `Part Paid (${moneyForClub(session.clubId, getRsvpCashPaid(rsvp))} paid)`
-                                  : 'Unpaid'}
-                              </span>
-                            </>
-                          ) : (
-                            <span className="text-[11px] text-slate-600 dark:text-slate-400 font-sans">
-                              Not split yet
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                {hasMatches && (
+                  <>
+                    <Stat
+                      label="Win rate"
+                      value={player.gamesPlayed > 0 ? `${player.winRate.toFixed(0)}%` : '–'}
+                      detail={
+                        player.gamesPlayed > 0 ? `${player.wins} won, ${player.losses} lost` : 'Not played yet'
+                      }
+                    />
+                    <Stat
+                      label="Points a game"
+                      value={player.gamesPlayed > 0 ? signed(player.avgPointDiff, 1) : '–'}
+                      detail={
+                        player.gamesPlayed > 0
+                          ? `${player.pointsScored} for, ${player.pointsConceded} against`
+                          : 'Not played yet'
+                      }
+                    />
+                    {formatStat(
+                      'Singles',
+                      formatBreakdown.singlesWins,
+                      formatBreakdown.singlesLosses,
+                      formatBreakdown.singlesWinRate,
+                      formatBreakdown.singlesDiff
+                    )}
+                    {formatStat(
+                      'Doubles',
+                      formatBreakdown.doublesWins,
+                      formatBreakdown.doublesLosses,
+                      formatBreakdown.doublesWinRate,
+                      formatBreakdown.doublesDiff
+                    )}
+                  </>
                 )}
-              </section>
+                <Stat
+                  label="Sessions"
+                  value={attendanceStats.attendedCount}
+                  detail={`Showed up ${attendanceStats.reliabilityRate}%`}
+                />
+                <Stat
+                  label={owed > 0 ? (isSelf ? 'You owe' : 'Owes') : creditBal > 0 ? 'Credit' : 'Fees'}
+                  value={
+                    owed > 0 ? allClubsMoney(owed) : creditBal > 0 ? walletMoney(creditBal) : 'All paid'
+                  }
+                  tone={owed > 0 ? 'owed' : 'default'}
+                  detail={
+                    freePasses > 0
+                      ? `${plural(freePasses, 'free session')} left`
+                      : isWaived
+                      ? 'Fees waived'
+                      : `${allClubsMoney(financialStats.totalPaidAmount)} paid so far`
+                  }
+                />
+              </StatGrid>
+            </section>
+
+            <div className={`grid grid-cols-1 gap-5 sm:gap-6 items-start ${matchHistoryEnabled ? 'lg:grid-cols-2' : ''}`}>
+              {matchHistoryEnabled && (
+                <RecentMatches
+                  matches={playerMatches}
+                  playerId={player.id}
+                  playerName={player.name}
+                  sessionById={sessionMap}
+                  onSeeAll={() => setSectionTab('matches')}
+                />
+              )}
+              <RecentSessions
+                records={pastSessionRecords}
+                moneyForClub={moneyForClub}
+                onOpenSession={onOpenSessionDetail && ((id) => onOpenSessionDetail(id))}
+              />
+              {hasMatches && (
+                <>
+                  <OpponentRows
+                    title="Doubles partners"
+                    description="Won and lost together"
+                    people={partnerRows}
+                    emptyText={`Partners appear here once ${player.name} plays a doubles match.`}
+                    onSelectPlayer={openPlayer}
+                  />
+                  <OpponentRows
+                    title="Head to head"
+                    description="Won and lost against each player"
+                    people={rivalRows}
+                    emptyText={`Opponents appear here once ${player.name} plays a match.`}
+                    onSelectPlayer={openPlayer}
+                  />
+                </>
+              )}
             </div>
-          </motion.div>
+          </>
         )}
 
-        {/* SECTION 2: FULL PERSONAL MATCH HISTORY */}
-        {matchHistoryEnabled && sectionTab === 'matches' && (
-          <motion.section
-            key="matches"
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.18 }}
-            className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 space-y-4 shadow-2xs"
-          >
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white font-display">
-                  <span className="sm:hidden">Match history</span>
-                  <span className="hidden sm:inline">Complete Match History</span> ({filteredPlayerMatches.length})
-                </h3>
-                <p className="hidden sm:block text-xs text-slate-600 dark:text-slate-400">
-                  Every singles and doubles game recorded for{' '}
-                  {targetRankedPlayer.name}.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 w-full md:w-auto max-w-full min-w-0">
-                <div className="w-full sm:w-52">
-                  <StyledInput
-                    icon={<Search className="w-3.5 h-3.5" />}
-                    placeholder="Search partner, rival, session..."
-                    value={matchSearchQuery}
-                    onChange={(e) => setMatchSearchQuery(e.target.value)}
-                    onClear={() => setMatchSearchQuery('')}
-                  />
-                </div>
-
-                <div className="w-full sm:w-auto max-w-full min-w-0">
-                  <SegmentedControl
-                    size="sm"
-                    fullWidth
-                    className="sm:w-auto"
-                    options={[
-                      { value: 'all', label: 'All Formats' },
-                      { value: 'doubles', label: 'Doubles' },
-                      { value: 'singles', label: 'Singles' },
-                    ]}
-                    value={matchFormatFilter}
-                    onChange={setMatchFormatFilter}
-                  />
-                </div>
-
-                <div className="w-full sm:w-auto max-w-full min-w-0">
-                  <SegmentedControl
-                    size="sm"
-                    fullWidth
-                    className="sm:w-auto"
-                    options={[
-                      { value: 'all', label: 'All' },
-                      { value: 'won', label: 'Wins' },
-                      { value: 'lost', label: 'Losses' },
-                    ]}
-                    value={matchOutcomeFilter}
-                    onChange={setMatchOutcomeFilter}
-                  />
-                </div>
-              </div>
-            </div>
-
-            {filteredPlayerMatches.length === 0 ? (
-              <div className="py-10 text-center text-xs text-slate-600 dark:text-slate-400 space-y-2.5">
-                <p>No matches found matching your filter criteria.</p>
-                {(matchSearchQuery.trim() ||
-                  matchFormatFilter !== 'all' ||
-                  matchOutcomeFilter !== 'all') && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMatchSearchQuery('');
-                      setMatchFormatFilter('all');
-                      setMatchOutcomeFilter('all');
-                    }}
-                    className="h-8 px-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
-                  >
-                    Clear Filters
-                  </button>
-                )}
-              </div>
-            ) : (
-              <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                {filteredPlayerMatches.map((m) => {
-                  const inA =
-                    getPlayerSideInMatch(m, targetRankedPlayer.id) === 'A';
-                  const won =
-                    (inA && m.winnerSide === 'A') ||
-                    (!inA && m.winnerSide === 'B');
-                  const myScore = inA ? m.scoreTeamA : m.scoreTeamB;
-                  const oppScore = inA ? m.scoreTeamB : m.scoreTeamA;
-                  const diff = myScore - oppScore;
-                  const sess = sessionMap.get(m.sessionId);
-
-                  const myTeamLabel = formatMatchSideLabel(m, inA ? 'A' : 'B');
-                  const oppTeamLabel = formatMatchSideLabel(m, inA ? 'B' : 'A');
-
-                  return (
-                    <div
-                      key={m.id}
-                      className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-                    >
-                      <div className="space-y-1 min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span
-                            className={`font-bold ${
-                              won
-                                ? 'text-emerald-700 dark:text-emerald-400'
-                                : 'text-slate-600 dark:text-slate-400'
-                            }`}
-                          >
-                            {won ? 'Victory' : 'Defeat'}
-                          </span>
-                          <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
-                            ·
-                          </span>
-                          <span className="font-semibold text-slate-900 dark:text-white">
-                            {myTeamLabel}
-                          </span>
-                          <span className="text-slate-500 dark:text-slate-400">vs</span>
-                          <span className="font-medium text-slate-700 dark:text-slate-300">
-                            {oppTeamLabel}
-                          </span>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600 dark:text-slate-400">
-                          <span className="capitalize">{m.matchFormat}</span>
-                          {sess && (
-                            <>
-                              <span aria-hidden="true">·</span>
-                              <span className="font-mono tabular-nums">
-                                {getSessionDateDisplay(sess.sessionDate).compactLabel}
-                              </span>
-                              <span aria-hidden="true">·</span>
-                              <span>
-                                {sess.title} ({sess.venue})
-                              </span>
-                            </>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-4 font-mono tabular-nums shrink-0">
-                        <span
-                          className={`text-xs font-semibold ${
-                            diff >= 0
-                              ? 'text-emerald-700 dark:text-emerald-400'
-                              : 'text-slate-600 dark:text-slate-400'
-                          }`}
-                        >
-                          {diff >= 0 ? `+${diff}` : diff} diff
-                        </span>
-                        <span className="text-sm font-bold text-slate-900 dark:text-white">
-                          {myScore}–{oppScore}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </motion.section>
+        {activeSection === 'matches' && (
+          <ProfileMatches
+            playerId={player.id}
+            playerName={player.name}
+            totalCount={playerMatches.length}
+            matches={filteredPlayerMatches}
+            sessionById={sessionMap}
+            search={matchSearchQuery}
+            onSearch={setMatchSearchQuery}
+            format={matchFormatFilter}
+            onFormat={setMatchFormatFilter}
+            outcome={matchOutcomeFilter}
+            onOutcome={setMatchOutcomeFilter}
+          />
         )}
 
-        {/* SECTION 3: PERSONAL FEES, WALLET & SESSIONS */}
-        {sectionTab === 'wallet' && (
-          <motion.div
-            key="wallet"
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.18 }}
-            className="space-y-6"
-          >
-            {/* Inside-Section Club Selector Bar */}
-            <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-2xs space-y-3.5">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="hidden sm:block space-y-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <Building2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    <span className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-                      Club Ledger &amp; Session Scope
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Select a club to view its court fee balances, member benefit wallet, upcoming sessions, and attendance ledger.
-                  </p>
-                </div>
-
-                <div className="flex flex-col sm:items-end gap-1.5 w-full sm:w-72 shrink-0">
-                  <label
-                    htmlFor="profile-section-club-dropdown"
-                    className={`text-[11px] font-semibold text-slate-600 dark:text-slate-400 ${playerJoinedClubs.length <= 1 ? 'max-sm:hidden' : ''}`}
-                  >
-                    <span className="sm:hidden">Club</span>
-                    <span className="hidden sm:inline">
-                      Viewing Club ({playerJoinedClubs.length}{' '}
-                      {playerJoinedClubs.length === 1 ? 'Club' : 'Clubs'} Joined)
-                    </span>
-                  </label>
-                  {playerJoinedClubs.length <= 1 && (
-                    <p className="sm:hidden text-sm font-semibold text-slate-900 dark:text-white break-words">
-                      {selectedWalletClub.name}
-                    </p>
-                  )}
-                  <div className={`w-full ${playerJoinedClubs.length <= 1 ? 'max-sm:hidden' : ''}`}>
-                    <StyledSelect
-                      id="profile-section-club-dropdown"
-                      aria-label="Select Club for Fees, Wallet & Sessions"
-                      value={selectedWalletClub.id}
-                      onChange={(e) => setSelectedWalletClubId(e.target.value)}
-                      className="text-xs sm:text-sm font-bold"
-                    >
-                      {playerJoinedClubs.map((clubItem) => {
-                        const stats = perClubSummaryMap.get(clubItem.id);
-                        const unpaid =
-                          stats?.financialStats.totalUnpaidAmount || 0;
-                        const upcomingCnt = stats?.clubUpcoming.length || 0;
-                        const suffixParts: string[] = [];
-                        if (unpaid > 0) {
-                          suffixParts.push(`${formatClubCurrency(unpaid, clubItem)} due`);
-                        }
-                        if (upcomingCnt > 0) {
-                          suffixParts.push(`${upcomingCnt} upcoming`);
-                        }
-                        const suffix =
-                          suffixParts.length > 0
-                            ? ` (${suffixParts.join(' · ')})`
-                            : '';
-                        return (
-                          <option key={clubItem.id} value={clubItem.id}>
-                            {clubItem.name}
-                            {suffix}
-                          </option>
-                        );
-                      })}
-                    </StyledSelect>
-                  </div>
-                </div>
-              </div>
-
-              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-                <div className="space-y-0.5">
-                  <p>
-                    Run by{' '}
-                    <strong className="font-semibold text-slate-800 dark:text-slate-200">
-                      {selectedWalletClub.clubOwnerName || 'the club owner'}
-                    </strong>
-                    {' · '}
-                    {selectedWalletClub.visibility === 'private' ? 'Private' : 'Public'}
-                  </p>
-                  <p>
-                    Cancel free up to {selectedWalletClub.freeCancelHours}h before; later
-                    costs {selectedWalletClub.lateCancelFeePercent}%, a no-show{' '}
-                    {selectedWalletClub.noShowFeePercent}%.
-                  </p>
-                </div>
-
-                {financialStats.totalUnpaidAmount >
-                  selectedClubFinancialStats.totalUnpaidAmount && (
-                  <span className="font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border border-amber-200/80 dark:border-amber-800 px-2.5 py-0.5 rounded-lg">
-                    +
-                    {allClubsMoney(
-                      financialStats.totalUnpaidAmount -
-                        selectedClubFinancialStats.totalUnpaidAmount
-                    )}{' '}
-                    unpaid in other clubs
-                  </span>
-                )}
-              </div>
-            </section>
-
-            {/* Member Balance Summary Strip (Scoped to Selected Club) */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
-              <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 space-y-1 shadow-2xs">
-                <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 block">
-                  <span className="sm:hidden">Due</span>
-                  <span className="hidden sm:inline">Unpaid / Due ({selectedWalletClub.name})</span>
-                </span>
-                <span
-                  className={`font-mono tabular-nums text-lg font-bold block ${
-                    selectedClubFinancialStats.totalUnpaidAmount > 0
-                      ? 'text-amber-700 dark:text-amber-400'
-                      : 'text-slate-900 dark:text-white'
-                  }`}
-                >
-                  {walletMoney(selectedClubFinancialStats.totalUnpaidAmount)}
-                </span>
-                <span className="text-[11px] text-slate-600 dark:text-slate-400 block">
-                  {selectedClubFinancialStats.unpaidCount === 0
-                    ? `All settled in ${selectedWalletClub.name}`
-                    : `${selectedClubFinancialStats.unpaidCount} unpaid session${
-                        selectedClubFinancialStats.unpaidCount === 1 ? '' : 's'
-                      }`}
-                </span>
-              </div>
-
-              <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 space-y-1 shadow-2xs">
-                <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 block">
-                  <span className="sm:hidden">Paid</span>
-                  <span className="hidden sm:inline">Paid / Received ({selectedWalletClub.name})</span>
-                </span>
-                <span className="font-mono tabular-nums text-lg font-bold text-emerald-700 dark:text-emerald-400 block">
-                  {walletMoney(selectedClubFinancialStats.totalPaidAmount)}
-                </span>
-                <span className="text-[11px] text-slate-600 dark:text-slate-400 block">
-                  {selectedClubFinancialStats.paidCount} cleared session
-                  {selectedClubFinancialStats.paidCount === 1 ? '' : 's'}
-                </span>
-              </div>
-
-              <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 space-y-1 shadow-2xs">
-                <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 block">
-                  <span className="sm:hidden">Pending</span>
-                  <span className="hidden sm:inline">Pending Confirmation</span>
-                </span>
-                <span className="font-mono tabular-nums text-lg font-bold text-blue-700 dark:text-blue-400 block">
-                  {walletMoney(selectedClubFinancialStats.totalPendingAmount)}
-                </span>
-                <span className="text-[11px] text-slate-600 dark:text-slate-400 block">
-                  {selectedClubFinancialStats.pendingCount} awaiting check
-                </span>
-              </div>
-
-              <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 space-y-1 shadow-2xs">
-                <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 block">
-                  <span className="sm:hidden">Attendance</span>
-                  <span className="hidden sm:inline">Attendance &amp; Reliability</span>
-                </span>
-                <span className="font-mono tabular-nums text-lg font-bold text-slate-900 dark:text-white block">
-                  {selectedClubAttendanceStats.attendedCount} Attended
-                </span>
-                <span className="text-[11px] text-slate-600 dark:text-slate-400 block">
-                  {selectedClubAttendanceStats.reliabilityRate}% reliable ·{' '}
-                  {selectedClubAttendanceStats.noShowCount} no-show
-                </span>
-              </div>
-            </div>
-
-            {/* Upcoming Club Sessions with Direct 1-Tap RSVP (Scoped to Selected Club) */}
-            <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 space-y-4 shadow-2xs">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white font-display">
-                  <span className="sm:hidden">Upcoming sessions</span>
-                  <span className="hidden sm:inline">{selectedWalletClub.name} · Upcoming Sessions &amp; Active RSVPs</span>
-                  {' ('}{selectedClubUpcomingSessions.length})
-                </h3>
-                <p className="hidden sm:block text-xs text-slate-500 dark:text-slate-400">
-                  {isSelf
-                    ? `Manage your upcoming ${selectedWalletClub.name} session attendance directly from your profile. Late withdrawals incur a ${selectedWalletClub.lateCancelFeePercent}% court fee penalty instead of a full ${selectedWalletClub.noShowFeePercent}% no-show charge.`
-                    : `Upcoming ${selectedWalletClub.name} session schedule for ${targetRankedPlayer.name}.`}
-                </p>
-              </div>
-
-              {rsvpActionError && (
-                <p role="alert" className="text-xs font-semibold text-rose-700 dark:text-rose-400">
-                  {rsvpActionError}
-                </p>
-              )}
-
-              {selectedClubUpcomingSessions.length === 0 ? (
-                <p className="text-xs text-slate-400 dark:text-slate-500 py-4 text-center">
-                  No upcoming uncompleted sessions scheduled in{' '}
-                  {selectedWalletClub.name}.
-                </p>
-              ) : (
-                <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {selectedClubUpcomingSessions.map(({ session, rsvp }) => {
-                    const sessionClub =
-                      clubMap.get(session.clubId) || selectedWalletClub;
-                    // Windows follow the stored startsAt and the CLUB's zone, not the device's
-                    const sessionZone = resolveClubTimeZone(sessionClub.timezone);
-                    const policy = evaluateTapOutWindow(
-                      session,
-                      sessionClub,
-                      nowMs,
-                      sessionZone
-                    );
-                    const isGoing = rsvp?.status === 'going';
-                    const isLateOut = rsvp?.status === 'late_out';
-                    const isOut = rsvp?.status === 'out' || isLateOut;
-                    // Same gates as the session portal: no joining after the start (or with an
-                    // unreadable start time), not when full, and a late cancellation is final.
-                    // Capacity is advisory (rules cannot count rows).
-                    const isManagerOfSession = Boolean(
-                      canManageClubById?.(session.clubId)
-                    );
-                    const joinWindow = evaluateJoinWindow(session, nowMs, sessionZone);
-                    const sessionHeadcount = getSessionGoingHeadcount(
-                      rsvps.filter((r) => r.sessionId === session.id)
-                    );
-                    const isSessionFull = sessionHeadcount >= session.maxPlayers;
-                    const joinBlocked =
-                      !isGoing &&
-                      ((!isManagerOfSession && !joinWindow.canJoin) ||
-                        (!isManagerOfSession && isLateOut) ||
-                        isSessionFull);
-                    const joinBlockedLabel =
-                      !isManagerOfSession && isLateOut
-                        ? 'Locked'
-                        : !isManagerOfSession && !joinWindow.canJoin
-                        ? 'Closed'
-                        : 'Full';
-
-                    return (
-                      <div
-                        key={session.id}
-                        className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-                      >
-                        <div className="space-y-1 min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            {onOpenSessionDetail ? (
-                              <button
-                                type="button"
-                                onClick={() => onOpenSessionDetail(session.id)}
-                                className="font-bold text-slate-900 dark:text-white hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline text-left cursor-pointer"
-                              >
-                                {session.title}
-                              </button>
-                            ) : (
-                              <span className="font-bold text-slate-900 dark:text-white">
-                                {session.title}
-                              </span>
-                            )}
-                            <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
-                              ·
-                            </span>
-                            <span className="font-mono tabular-nums text-slate-600 dark:text-slate-400">
-                              {getSessionDateDisplay(session.sessionDate).compactLabel} ({session.startTime}–
-                              {session.endTime}{' '}
-                              {getTimeZoneShortLabel(sessionZone, nowMs)})
-                            </span>
-                            <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
-                              ·
-                            </span>
-                            <span
-                              className={`font-semibold ${
-                                isGoing
-                                  ? 'text-emerald-700 dark:text-emerald-400'
-                                  : isLateOut
-                                  ? 'text-amber-800 dark:text-amber-400'
-                                  : isOut
-                                  ? 'text-slate-500 dark:text-slate-400'
-                                  : 'text-amber-800 dark:text-amber-400'
-                              }`}
-                            >
-                              {isGoing
-                                ? 'Going'
-                                : isLateOut
-                                ? `Tapped Out (${
-                                    rsvp?.penaltyPercentApplied ??
-                                    sessionClub.lateCancelFeePercent
-                                  }% Penalty)`
-                                : isOut
-                                ? 'Tapped Out'
-                                : 'Not Responded'}
-                            </span>
-                          </div>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                            {session.venue} ({session.courtNumbers}) · Court Fee{' '}
-                            {moneyForClub(session.clubId, session.courtFee)} ·{' '}
-                            <span
-                              className={
-                                policy.isPenaltyWindow
-                                  ? 'text-amber-700 dark:text-amber-400 font-medium'
-                                  : 'text-slate-500 dark:text-slate-400'
-                              }
-                            >
-                              {policy.policySummary}
-                            </span>
-                          </p>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2 shrink-0">
-                          {isSelf && (
-                            <>
-                              {!isGoing ? (
-                                <button
-                                  type="button"
-                                  disabled={isSubmittingRsvp || joinBlocked}
-                                  title={
-                                    joinBlocked
-                                      ? isSessionFull
-                                        ? 'This session is full'
-                                        : joinWindow.reason ||
-                                          'A late cancellation cannot be undone here'
-                                      : undefined
-                                  }
-                                  onClick={async () => {
-                                    if (isSubmittingRsvp) return;
-                                    setIsSubmittingRsvp(true);
-                                    setRsvpActionError(null);
-                                    try {
-                                      const result = await onTapRsvp(
-                                        session.id,
-                                        activePlayer,
-                                        'going',
-                                        100
-                                      );
-                                      if (!result.ok) setRsvpActionError(result.reason);
-                                    } finally {
-                                      setIsSubmittingRsvp(false);
-                                    }
-                                  }}
-                                  className="h-8 px-3.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed"
-                                >
-                                  {joinBlocked ? joinBlockedLabel : 'Join'}
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  disabled={isSubmittingRsvp || !policy.canTapOut}
-                                  title={
-                                    policy.canTapOut
-                                      ? undefined
-                                      : policy.policySummary
-                                  }
-                                  onClick={() =>
-                                    setPendingTapOutSession({
-                                      session,
-                                      status: policy.isPenaltyWindow
-                                        ? 'late_out'
-                                        : 'out',
-                                      penaltyPercent: policy.penaltyPercent,
-                                      isPenaltyWindow: policy.isPenaltyWindow,
-                                    })
-                                  }
-                                  className={`h-8 px-3.5 rounded-xl border text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs ${
-                                    policy.isPenaltyWindow
-                                      ? 'bg-amber-50 dark:bg-amber-950/60 border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/70'
-                                      : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
-                                  }`}
-                                >
-                                  {!policy.canTapOut
-                                    ? 'Locked'
-                                    : policy.isPenaltyWindow
-                                    ? `Leave (${policy.penaltyPercent}% Penalty)`
-                                    : 'Leave (Free)'}
-                                </button>
-                              )}
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </section>
-
-            {/* Active Member Wallet & Perks Card (Scoped per Joined Club) */}
-            <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 space-y-4 shadow-2xs">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5 font-display">
-                    <Gift className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    <span className="break-words">
-                      {selectedWalletClub.name} · Member Credits, Free Passes &amp; Fee Waivers
-                    </span>
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Each club maintains its own separate wallet and balance. Perks apply automatically when {selectedWalletClub.name} session splits are finalized.
-                  </p>
-                </div>
-
-                {isSelf && selectedClubUnpaidAmount > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmMarkAllPaidOpen(true)}
-                    className="w-full sm:w-auto min-h-[38px] py-2 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 text-center cursor-pointer shadow-xs shrink-0"
-                  >
-                    <CheckCircle2 className="w-4 h-4 shrink-0" />
-                    <span>
-                      Mark {selectedWalletClub.name} Unpaid Sent (
-                      {walletMoney(selectedClubUnpaidAmount)})
-                    </span>
-                  </button>
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {/* Card 1: Prepaid Club Credit */}
-                <div className="bg-slate-50/70 dark:bg-slate-950/60 rounded-xl border border-slate-200/80 dark:border-slate-800 p-4 space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-600 dark:text-slate-400 font-medium">
-                      {selectedWalletClub.name} Credit
-                    </span>
-                    <span className="font-mono tabular-nums text-lg font-bold text-sky-700 dark:text-sky-400">
-                      {walletMoney(creditBal)}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Deducts dollar-for-dollar against finalized court &amp;
-                    shuttle fee splits in {selectedWalletClub.name}.
-                  </p>
-                  {canManageSelectedWalletClub && onUpdatePlayerWallet && (
-                    <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800 space-y-1.5">
-                      <div className="flex items-center gap-1.5">
-                        {[10, 20, 50].map((amt) => (
-                          <button
-                            key={amt}
-                            type="button"
-                            onClick={() =>
-                              // Delta: applied to the server balance, never to a stale local one
-                              onUpdatePlayerWallet(
-                                targetRankedPlayer.id,
-                                { creditDelta: amt },
-                                selectedWalletClub.id
-                              )
-                            }
-                            className="flex-1 py-1.5 rounded-lg bg-white dark:bg-slate-900 hover:bg-sky-50 dark:hover:bg-sky-950/50 text-sky-800 dark:text-sky-300 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold cursor-pointer"
-                          >
-                            +{getClubCurrencySymbol(selectedWalletClub)}{amt}
-                          </button>
-                        ))}
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <div className="relative flex-1 min-w-0 flex items-center">
-                          <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-2.5 text-xs font-semibold font-mono text-slate-500 dark:text-slate-400">
-                            {getClubCurrencySymbol(selectedWalletClub)}
-                          </span>
-                          <input
-                            type="number"
-                            min="0"
-                            step="0.5"
-                            value={adminTopUpInput}
-                            onChange={(e) => setAdminTopUpInput(e.target.value)}
-                            aria-label="Custom credit top-up amount"
-                            className="w-full h-8 pl-6 pr-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600 text-xs text-slate-900 dark:text-white font-mono tabular-nums shadow-2xs transition-all focus:outline-none focus:border-emerald-600 focus:ring-3 focus:ring-emerald-500/15"
-                            placeholder="Amount"
-                          />
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const val = Number(adminTopUpInput);
-                            if (!Number.isFinite(val) || val <= 0) return;
-                            onUpdatePlayerWallet(
-                              targetRankedPlayer.id,
-                              { creditDelta: Math.round(val * 100) / 100 },
-                              selectedWalletClub.id
-                            );
-                          }}
-                          className="px-3 h-8 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-[11px] font-semibold shrink-0 cursor-pointer"
-                        >
-                          Top Up
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Card 2: Free Session Passes */}
-                <div className="bg-slate-50/70 dark:bg-slate-950/60 rounded-xl border border-slate-200/80 dark:border-slate-800 p-4 space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-600 dark:text-slate-400 font-medium">
-                      Free Session Passes
-                    </span>
-                    <span className="font-mono tabular-nums text-lg font-bold text-emerald-700 dark:text-emerald-400">
-                      {freePasses} {freePasses === 1 ? 'Pass' : 'Passes'}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Each pass waives 1 full session fee share upon session
-                    completion in {selectedWalletClub.name}.
-                  </p>
-                  {canManageSelectedWalletClub && onUpdatePlayerWallet && (
-                    <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800 flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onUpdatePlayerWallet(
-                            targetRankedPlayer.id,
-                            { passDelta: -1 },
-                            selectedWalletClub.id
-                          )
-                        }
-                        disabled={freePasses === 0}
-                        className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 disabled:opacity-40 text-[11px] font-semibold cursor-pointer"
-                      >
-                        -1
-                      </button>
-                      {[1, 3, 5].map((cnt) => (
-                        <button
-                          key={cnt}
-                          type="button"
-                          onClick={() =>
-                            onUpdatePlayerWallet(
-                              targetRankedPlayer.id,
-                              { passDelta: cnt },
-                              selectedWalletClub.id
-                            )
-                          }
-                          className="flex-1 py-1.5 rounded-lg bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold cursor-pointer"
-                        >
-                          +{cnt} Free
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* Card 3: Complete Fee Waiver */}
-                <div className="bg-slate-50/70 dark:bg-slate-950/60 rounded-xl border border-slate-200/80 dark:border-slate-800 p-4 flex flex-col justify-between space-y-2">
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-slate-600 dark:text-slate-400 font-medium">
-                        VIP Complete Waiver
-                      </span>
-                      <span
-                        className={`font-semibold ${
-                          isWaived
-                            ? 'text-purple-700 dark:text-purple-400'
-                            : 'text-slate-400 dark:text-slate-500'
-                        }`}
-                      >
-                        {isWaived ? 'Active (Exempt)' : 'Standard Member'}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Exempts member from all unpaid and future session fees in {selectedWalletClub.name}.
-                    </p>
-                  </div>
-
-                  {canManageSelectedWalletClub && onUpdatePlayerWallet && (
-                    <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800">
-                      <button
-                        type="button"
-                        onClick={() => setConfirmToggleWaiverOpen(true)}
-                        className={`w-full py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
-                          isWaived
-                            ? 'bg-purple-600 text-white border-purple-600'
-                            : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
-                        }`}
-                      >
-                        {isWaived
-                          ? 'Disable VIP Fee Waiver'
-                          : 'Enable Complete Fee Waiver'}
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </section>
-
-            {/* Chronological Personal Fee & Settlement Ledger (Scoped to Selected Club) */}
-            <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 space-y-4 shadow-2xs">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white font-display">
-                    {selectedWalletClub.name} · Personal Session Fee &amp; Receipt Ledger ({selectedClubPastSessionRecords.length})
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {selectedWalletClub.name} Paid:{' '}
-                    {walletMoney(selectedClubFinancialStats.totalPaidAmount)} ·
-                    Waived/Pass Sessions:{' '}
-                    {selectedClubFinancialStats.waivedOrPassSessionsCount} ·
-                    Unpaid:{' '}
-                    {walletMoney(selectedClubFinancialStats.totalUnpaidAmount)}
-                  </p>
-                </div>
-              </div>
-
-              {selectedClubPastSessionRecords.length === 0 ? (
-                <p className="text-xs text-slate-400 dark:text-slate-500 py-6 text-center">
-                  No completed session fee records found in{' '}
-                  {selectedWalletClub.name}.
-                </p>
-              ) : (
-                <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {selectedClubPastSessionRecords.map(({ session, rsvp }) => {
-                    if (!rsvp) return null;
-                    const sessionClub = clubMap.get(session.clubId);
-                    const isClubOwner =
-                      sessionClub?.clubOwnerPlayerId === targetRankedPlayer.id;
-                    const isOwnerExcluded =
-                      isClubOwner &&
-                      Boolean(sessionClub?.excludeOwnerFromBilling) &&
-                      getRsvpGuestCount(rsvp) === 0;
-                    const isPaid = isOwnerExcluded || rsvp.paidStatus === 'paid';
-                    const isPending =
-                      !isOwnerExcluded && rsvp.paidStatus === 'pending_approval';
-
-                    return (
-                      <div
-                        key={rsvp.id}
-                        className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-                      >
-                        <div className="space-y-1 min-w-0">
-                          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                            {onOpenSessionDetail ? (
-                              <button
-                                type="button"
-                                onClick={() => onOpenSessionDetail(session.id)}
-                                className="font-bold text-slate-900 dark:text-white hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline text-left cursor-pointer transition-colors"
-                              >
-                                {session.title}
-                              </button>
-                            ) : (
-                              <span className="font-bold text-slate-900 dark:text-white">
-                                {session.title}
-                              </span>
-                            )}
-                            {sessionClub && (
-                              <>
-                                <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
-                                  ·
-                                </span>
-                                <span className="font-medium text-slate-600 dark:text-slate-300">
-                                  {sessionClub.name}
-                                </span>
-                              </>
-                            )}
-                            <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
-                              ·
-                            </span>
-                            <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                              {getSessionDateDisplay(session.sessionDate).compactLabel}
-                            </span>
-                            <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
-                              ·
-                            </span>
-                            <span className="text-slate-600 dark:text-slate-400">
-                              {isOwnerExcluded
-                                ? 'Owner Excluded (0%)'
-                                : `Weight ${rsvp.penaltyPercentApplied}%`}
-                            </span>
-                          </div>
-                          <p className="text-[11px] text-slate-400 dark:text-slate-500">
-                            {session.venue} · Total Session Pool:{' '}
-                            {moneyForClub(
-                              session.clubId,
-                              session.courtFee + session.shuttleFee
-                            )}
-                          </p>
-                        </div>
-
-                        <div className="flex flex-wrap items-center justify-end gap-3 w-full sm:w-auto shrink-0 font-mono tabular-nums">
-                          <div className="text-right min-w-[96px]">
-                            <span className="text-sm font-bold text-slate-900 dark:text-white block">
-                              {moneyForClub(session.clubId, rsvp.feeShare)}
-                            </span>
-                            <span
-                              className={`text-[11px] font-sans font-semibold ${
-                                isPaid
-                                  ? 'text-emerald-700 dark:text-emerald-400'
-                                  : isPending
-                                  ? 'text-blue-700 dark:text-blue-400'
-                                  : 'text-amber-800 dark:text-amber-400'
-                              }`}
-                            >
-                              {isOwnerExcluded
-                                ? `Cleared · Owner (${moneyForClub(undefined, 0)})`
-                                : isPaid
-                                ? `Cleared · ${describeWalletPaidMethod(
-                                    rsvp.paidMethod || 'Paid',
-                                    (n) => formatClubCurrency(n, sessionClub)
-                                  )}`
-                                : isPending
-                                ? `Pending · ${rsvp.paidMethod}`
-                                : 'Unpaid'}
-                            </span>
-                          </div>
-
-                          {isSelf &&
-                            !isPaid &&
-                            !isPending &&
-                            rsvp.feeShare > 0 && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  onNotifyPaymentSentForRsvp(
-                                    rsvp.id,
-                                    preferredPaymentMethod
-                                  )
-                                }
-                                className="h-9 sm:h-8 px-3.5 rounded-xl bg-emerald-50/90 dark:bg-emerald-500/12 hover:bg-emerald-600 dark:hover:bg-emerald-600 text-emerald-700 dark:text-emerald-300 hover:text-white dark:hover:text-white border border-emerald-200/90 dark:border-emerald-500/35 hover:border-emerald-600 font-sans text-xs font-semibold cursor-pointer transition-all duration-150 active:scale-[0.97]"
-                              >
-                                Mark Paid
-                              </button>
-                            )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </section>
-          </motion.div>
-        )}
-
-        {/* SECTION 4: INLINE PERSONAL PROFILE & PREFERENCES EDITOR */}
-        {isSelf && sectionTab === 'settings' && (
-          <motion.section
-            key="settings"
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.18 }}
-            className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-5 sm:p-6 space-y-5 shadow-2xs"
-          >
-            <div className="pb-3.5 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white font-display">
-                  Your name
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Shown on rosters, matches and standings.
-                </p>
-              </div>
-              <span className="text-xs font-mono text-slate-500 dark:text-slate-400 font-medium">
-                {activePlayer.playerTag}
-              </span>
-            </div>
-
-            <form
-              noValidate
-              onSubmit={handleSaveOwnProfileInline}
-              className="space-y-4"
-            >
-              <div className="max-w-md">
-                <StyledInput
-                  label="Display Name"
-                  type="text"
-                  maxLength={80}
-                  value={editName}
-                  error={profileNameError}
-                  onChange={(e) => {
-                    setEditName(e.target.value);
-                    if (profileNameError) setProfileNameError(undefined);
-                  }}
+        {activeSection === 'wallet' && (
+          <>
+            <WalletBalance
+              club={selectedWalletClub}
+              clubOptions={playerJoinedClubs.map((c) => {
+                const stats = perClubSummaryMap.get(c.id);
+                const unpaid = stats?.financialStats.totalUnpaidAmount || 0;
+                const upcomingCount = stats?.clubUpcoming.length || 0;
+                const notes = [
+                  unpaid > 0 && `${formatClubCurrency(unpaid, c)} due`,
+                  upcomingCount > 0 && `${upcomingCount} coming up`,
+                ].filter(Boolean);
+                return { id: c.id, label: notes.length > 0 ? `${c.name} (${notes.join(', ')})` : c.name };
+              })}
+              onSelectClub={setSelectedWalletClubId}
+              isSelf={isSelf}
+              playerFirstName={player.name.split(' ')[0]}
+              money={walletMoney}
+              unpaid={{
+                amount: selectedClubFinancialStats.totalUnpaidAmount,
+                count: selectedClubFinancialStats.unpaidCount,
+              }}
+              paid={{
+                amount: selectedClubFinancialStats.totalPaidAmount,
+                count: selectedClubFinancialStats.paidCount,
+              }}
+              pending={{
+                amount: selectedClubFinancialStats.totalPendingAmount,
+                count: selectedClubFinancialStats.pendingCount,
+              }}
+              attendance={{
+                attended: selectedClubAttendanceStats.attendedCount,
+                reliabilityRate: selectedClubAttendanceStats.reliabilityRate,
+                noShows: selectedClubAttendanceStats.noShowCount,
+                lateOuts: selectedClubAttendanceStats.lateOutCount,
+              }}
+              otherClubsUnpaid={
+                otherClubsOwed > 0 ? `Plus ${allClubsMoney(otherClubsOwed)} in other clubs` : null
+              }
+              payAll={
+                isSelf && selectedClubUnpaidAmount > 0
+                  ? { amount: selectedClubUnpaidAmount, onPress: () => setConfirmMarkAllPaidOpen(true) }
+                  : undefined
+              }
+            />
+            <div className="grid grid-cols-1 gap-5 sm:gap-6 items-start lg:grid-cols-2">
+              <div className="space-y-5 sm:space-y-6 min-w-0">
+                <UpcomingSessions
+                  clubName={selectedWalletClub.name}
+                  items={selectedClubUpcomingSessions}
+                  rsvps={rsvps}
+                  clubFor={(clubId) => clubMap.get(clubId) || selectedWalletClub}
+                  nowMs={nowMs}
+                  isSelf={isSelf}
+                  isManagerOf={(clubId) => Boolean(canManageClubById?.(clubId))}
+                  busy={isSubmittingRsvp}
+                  error={rsvpActionError}
+                  moneyForClub={moneyForClub}
+                  onJoin={handleJoin}
+                  onLeave={setPendingTapOutSession}
+                  onOpenSession={onOpenSessionDetail && ((id) => onOpenSessionDetail(id))}
+                />
+                <WalletPerks
+                  clubName={selectedWalletClub.name}
+                  currencySymbol={getClubCurrencySymbol(selectedWalletClub)}
+                  money={walletMoney}
+                  credit={creditBal}
+                  freePasses={freePasses}
+                  feesWaived={isWaived}
+                  onAdjust={
+                    canAdjustWallet
+                      ? (update) => onUpdatePlayerWallet?.(player.id, update, selectedWalletClub.id)
+                      : undefined
+                  }
+                  onToggleWaiver={canAdjustWallet ? () => setConfirmToggleWaiverOpen(true) : undefined}
                 />
               </div>
-
-              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                {savedProfileToast ? (
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                    <CheckCircle2 className="w-4 h-4 shrink-0" />
-                    <span>Profile saved</span>
-                  </span>
-                ) : (
-                  <span aria-hidden="true" className="hidden sm:block" />
-                )}
-                <button
-                  type="submit"
-                  disabled={isSavingProfile}
-                  className="w-full sm:w-auto h-10 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:hover:bg-emerald-500 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
-                >
-                  {isSavingProfile ? 'Saving...' : 'Save Profile'}
-                </button>
-              </div>
-            </form>
-          </motion.section>
+              <FeeHistory
+                clubName={selectedWalletClub.name}
+                playerId={player.id}
+                records={selectedClubPastSessionRecords}
+                clubById={clubMap}
+                coveredCount={selectedClubFinancialStats.waivedOrPassSessionsCount}
+                isSelf={isSelf}
+                moneyForClub={moneyForClub}
+                onReportPaid={(rsvpId) => onNotifyPaymentSentForRsvp(rsvpId, preferredPaymentMethod)}
+                onOpenSession={onOpenSessionDetail && ((id) => onOpenSessionDetail(id))}
+              />
+            </div>
+          </>
         )}
-      </AnimatePresence>
 
-      {/* Confirmation Modal: Leave / Tap Out of Joined Session */}
-      <ConfirmModal
-        open={Boolean(pendingTapOutSession)}
-        title={
-          pendingTapOutSession?.isPenaltyWindow
-            ? `Confirm Late Withdrawal (${pendingTapOutSession.penaltyPercent}% Penalty)?`
-            : 'Leave Joined Session?'
-        }
-        description={
-          pendingTapOutSession ? (
-            pendingTapOutSession.isPenaltyWindow ? (
-              <span>
-                You are withdrawing from{' '}
-                <strong className="text-slate-900 dark:text-white">
-                  {pendingTapOutSession.session.title}
-                </strong>{' '}
-                ({getSessionDateDisplay(pendingTapOutSession.session.sessionDate).compactLabel}) inside the late
-                cancellation window. A{' '}
-                <strong className="text-amber-800 dark:text-amber-300">
-                  {pendingTapOutSession.penaltyPercent}% court fee weight
-                </strong>{' '}
-                will still apply to your session split.
-              </span>
-            ) : (
-              <span>
-                Are you sure you want to withdraw from{' '}
-                <strong className="text-slate-900 dark:text-white">
-                  {pendingTapOutSession.session.title}
-                </strong>{' '}
-                on {getSessionDateDisplay(pendingTapOutSession.session.sessionDate).compactLabel} (
-                {pendingTapOutSession.session.startTime}–
-                {pendingTapOutSession.session.endTime})? You are within the free
-                cancellation window ($0 fee).
-              </span>
-            )
-          ) : null
-        }
-        confirmLabel={
-          pendingTapOutSession?.isPenaltyWindow
-            ? `Withdraw (${pendingTapOutSession.penaltyPercent}% Fee)`
-            : 'Confirm Withdrawal'
-        }
-        variant={pendingTapOutSession?.isPenaltyWindow ? 'warning' : 'danger'}
+        {activeSection === 'settings' && (
+          <EditProfileCard
+            playerId={activePlayer.id}
+            playerTag={activePlayer.playerTag}
+            name={editName}
+            error={profileNameError}
+            saving={isSavingProfile}
+            saved={savedProfileToast}
+            onChangeName={(name) => {
+              setEditName(name);
+              if (profileNameError) setProfileNameError(undefined);
+            }}
+            onSubmit={handleSaveOwnProfileInline}
+          />
+        )}
+      </motion.div>
+
+      <LeaveSessionDialog
+        pending={pendingTapOutSession}
         onCancel={() => setPendingTapOutSession(null)}
-        onConfirm={async () => {
-          if (!pendingTapOutSession || isSubmittingRsvp) return;
-          setIsSubmittingRsvp(true);
-          setRsvpActionError(null);
-          try {
-            // Send the terms this dialog showed; if the policy moved on (e.g. the free window
-            // just ended) App refuses and we re-open with the current terms instead of
-            // silently charging something the player did not agree to.
-            const result = await onTapRsvp(
-              pendingTapOutSession.session.id,
-              activePlayer,
-              pendingTapOutSession.status,
-              pendingTapOutSession.penaltyPercent,
-              undefined,
-              {
-                status: pendingTapOutSession.status,
-                penaltyPercent: pendingTapOutSession.penaltyPercent,
-              }
-            );
-            if (!result.ok && result.code === 'policy_changed') {
-              const club =
-                clubMap.get(pendingTapOutSession.session.clubId) ||
-                selectedWalletClub;
-              const fresh = evaluateTapOutWindow(
-                pendingTapOutSession.session,
-                club,
-                Date.now(),
-                resolveClubTimeZone(club.timezone)
-              );
-              setNowMs(Date.now());
-              setRsvpActionError(result.reason);
-              if (fresh.canTapOut) {
-                setPendingTapOutSession({
-                  session: pendingTapOutSession.session,
-                  status: fresh.isPenaltyWindow ? 'late_out' : 'out',
-                  penaltyPercent: fresh.penaltyPercent,
-                  isPenaltyWindow: fresh.isPenaltyWindow,
-                });
-                return;
-              }
-            } else if (!result.ok) {
-              setRsvpActionError(result.reason);
-            }
-            setPendingTapOutSession(null);
-          } finally {
-            setIsSubmittingRsvp(false);
-          }
-        }}
+        onConfirm={handleConfirmLeave}
       />
-
-      {/* Confirmation Modal: Mark All Unpaid Sent (Scoped to Selected Club) */}
-      <ConfirmModal
+      <PaidAllDialog
         open={confirmMarkAllPaidOpen}
-        title={`Mark ${selectedWalletClub.name} Unpaid Sessions as Paid?`}
-        description={
-          <span>
-            Notify <strong className="text-slate-900 dark:text-white">{selectedWalletClub.name}</strong>&apos;s club owner that you have transferred{' '}
-            <strong className="text-slate-900 dark:text-white font-mono">
-              {walletMoney(selectedClubUnpaidAmount)}
-            </strong>{' '}
-            across {selectedClubUnpaidRecords.length} unpaid session
-            {selectedClubUnpaidRecords.length === 1 ? '' : 's'} in{' '}
-            <strong className="text-slate-900 dark:text-white">{selectedWalletClub.name}</strong>?
-          </span>
-        }
-        confirmLabel={`Confirm Sent (${walletMoney(selectedClubUnpaidAmount)})`}
-        variant="primary"
+        clubName={selectedWalletClub.name}
+        amount={walletMoney(selectedClubUnpaidAmount)}
+        sessionCount={selectedClubUnpaidRecords.length}
         onCancel={() => setConfirmMarkAllPaidOpen(false)}
         onConfirm={async () => {
           const sent = await onNotifyPaymentSentAllForPlayer(
@@ -2819,49 +1346,14 @@ export const PlayerProfileAndHistoryView: React.FC<
           if (sent) setConfirmMarkAllPaidOpen(false);
         }}
       />
-
-      {/* Confirmation Modal: Toggle VIP Fee Waiver */}
-      <ConfirmModal
+      <WaiverDialog
         open={confirmToggleWaiverOpen}
-        title={
-          isWaived
-            ? `Disable VIP Complete Fee Waiver in ${selectedWalletClub.name}?`
-            : `Enable VIP Complete Fee Waiver in ${selectedWalletClub.name}?`
-        }
-        description={
-          isWaived ? (
-            <span>
-              Disable VIP fee exemption for{' '}
-              <strong className="text-slate-900 dark:text-white">
-                {targetRankedPlayer.name}
-              </strong>{' '}
-              in <strong className="text-slate-900 dark:text-white">{selectedWalletClub.name}</strong>
-              ? Future finalized sessions in this club will be billed normally.
-            </span>
-          ) : (
-            <span>
-              Enable complete VIP fee exemption for{' '}
-              <strong className="text-slate-900 dark:text-white">
-                {targetRankedPlayer.name}
-              </strong>{' '}
-              in <strong className="text-slate-900 dark:text-white">{selectedWalletClub.name}</strong>
-              ? All current unpaid and future session fees in this club will be waived at {walletMoney(0)}.
-            </span>
-          )
-        }
-        confirmLabel={isWaived ? 'Disable Waiver' : 'Enable Waiver'}
-        variant={isWaived ? 'warning' : 'primary'}
+        isWaived={isWaived}
+        playerName={player.name}
+        clubName={selectedWalletClub.name}
         onCancel={() => setConfirmToggleWaiverOpen(false)}
         onConfirm={() => {
-          if (onUpdatePlayerWallet) {
-            onUpdatePlayerWallet(
-              targetRankedPlayer.id,
-              {
-                waiveAllFees: !isWaived,
-              },
-              selectedWalletClub.id
-            );
-          }
+          onUpdatePlayerWallet?.(player.id, { waiveAllFees: !isWaived }, selectedWalletClub.id);
           setConfirmToggleWaiverOpen(false);
         }}
       />

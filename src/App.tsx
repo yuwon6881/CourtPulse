@@ -21,17 +21,16 @@ import {
   Timestamp,
   where,
 } from 'firebase/firestore';
-import {
-  Award,
-  Briefcase,
-  Building2,
-  Calendar,
-  ChevronDown,
-  LogOut,
-  User as UserIcon,
-  Users,
-} from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { Building2, CalendarDays, Trophy, Users } from 'lucide-react';
+import { AppSidebar, MobileTabBar, type AppNavItem } from './components/shell/AppNav';
+import { AccountMenu } from './components/shell/AccountMenu';
+import { SplashScreen } from './components/shell/SplashScreen';
+import { ViewTransition } from './components/shell/ViewTransition';
+import { Button } from './components/ui/Button';
+import { EmptyState } from './components/ui/EmptyState';
+import { NumberTicker } from './components/ui/NumberTicker';
+import { PageSkeleton } from './components/ui/Skeleton';
+import { Toast } from './components/ui/Toast';
 import {
   auth,
   BatchWriteOperation,
@@ -77,14 +76,12 @@ import {
 import { findLeaveClubBlocker } from './utils/leaveClub';
 import { normalizePaymentTiming } from './utils/paymentTiming';
 import { normalizeExtendableToCourts } from './utils/courtAdvice';
-import { useDismissOnOutside } from './utils/useDismissOnOutside';
 import {
   clearAllCourtPulseLocalData,
   DEV_SESSION_STORAGE_KEY,
 } from './utils/localData';
 import {
   type ActiveTab,
-  getMobileNavIndicatorIndex,
   loadPersistedNavigationState,
   type PersistedMatchDraft,
   savePersistedNavigationState,
@@ -206,9 +203,8 @@ import {
   canDirectAddPlayer,
   isPlayerEnrolledInSession,
 } from './utils/directAddPlayer';
-import { SegmentedControl, StyledSelect } from './components/ui/FormControls';
+import { StyledSelect } from './components/ui/FormControls';
 import { CourtPulseMark } from './components/ui/CourtPulseMark';
-import { ThemeToggleButton } from './components/ui/ThemeToggleButton';
 import { useTheme } from './utils/theme';
 import {
   AuthGateScreen,
@@ -224,6 +220,7 @@ import { PaymentRequestBannerAndModal } from './components/PaymentRequestBannerA
 import { SessionsOverviewAndQuickOrganize } from './components/SessionsOverviewAndQuickOrganize';
 import { TapRsvpPortal } from './components/TapRsvpPortal';
 import { LeaderboardAndTierView } from './components/LeaderboardAndTierView';
+import { AccountLinkRequests } from './components/users/AccountLinkRequests';
 import { SiteAdminUserManagement } from './components/SiteAdminUserManagement';
 import { PlayerProfileAndHistoryView } from './components/PlayerProfileAndHistoryView';
 import { SettingsView } from './components/SettingsView';
@@ -798,6 +795,8 @@ export default function App() {
     actionErrorTimerRef.current = setTimeout(() => setActionError(null), 9000);
   };
   const [activeTab, setActiveTab] = useState<ActiveTab>('sessions');
+  // Where someone else's profile was opened from, so its back arrow returns there.
+  const [profileOrigin, setProfileOrigin] = useState<ActiveTab>('sessions');
   const [inspectedPlayerId, setInspectedPlayerId] = useState<string | null>(
     null
   );
@@ -859,10 +858,7 @@ export default function App() {
   const [paymentModalOpen, setPaymentModalOpen] = useState<boolean>(false);
   const [unfinalizedPromptDismissed, setUnfinalizedPromptDismissed] =
     useState<boolean>(false);
-  const [accountMenuOpen, setAccountMenuOpen] = useState<boolean>(false);
-  const accountMenuRef = useRef<HTMLDivElement>(null);
   const [authErrorMessage, setAuthErrorMessage] = useState<string | null>(null);
-  const quickOrganizerRef = useRef<HTMLDivElement | null>(null);
   const hasSeededCloudRef = useRef<boolean>(false);
 
   // Enrich clubs with their resolved Club Owner identity and structured payment details
@@ -2626,17 +2622,6 @@ export default function App() {
     });
   }, [activePlayer, pendingInviteClubId, pendingInviteSessionId, clubs]);
 
-  // The profile menu closes on any press, tap, focus or Escape outside it (the page, the bell, a tab,
-  // another menu); the press still reaches what was pressed.
-  useDismissOnOutside(accountMenuOpen, accountMenuRef, () =>
-    setAccountMenuOpen(false)
-  );
-
-  // Moving anywhere else in the app (a tab, a club, a session, another profile) closes it too.
-  useEffect(() => {
-    setAccountMenuOpen(false);
-  }, [activeTab, activeClubId, selectedSessionId, inspectedPlayerId]);
-
   // If the user switches to a club they do not own (or switches to 'user' mode) while on 'users',
   // redirect them to 'sessions' so normal users never stay on fund-management views.
   useEffect(() => {
@@ -3666,6 +3651,7 @@ export default function App() {
   };
 
   const handleOpenProfileView = (playerId?: string) => {
+    if (activeTab !== 'profile') setProfileOrigin(activeTab);
     setInspectedPlayerId(playerId || activePlayer?.id || null);
     setActiveTab('profile');
   };
@@ -3867,7 +3853,6 @@ export default function App() {
   const handleSignOutAccount = async () => {
     saveDevSession(null);
     setDevSession(null);
-    setAccountMenuOpen(false);
     setPaymentModalOpen(false);
     setInspectedPlayerId(null);
     setClubJoinModalClubId(null);
@@ -6623,33 +6608,26 @@ export default function App() {
   // A listener failed or the server never answered: never leave the player on a spinner.
   if (dataError && user) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-6">
-        <div
-          role="alert"
-          className="max-w-md w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm p-6 space-y-4 text-center"
-        >
-          <h1 className="text-base font-bold text-slate-900 dark:text-slate-100">
-            CourtPulse could not load your data
-          </h1>
-          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{dataError}</p>
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-2">
-            <button
-              type="button"
+      <div className="min-h-dvh flex items-center justify-center p-5 text-slate-900 dark:text-slate-100">
+        <div role="alert" className="surface max-w-md w-full p-6 sm:p-8">
+          <CourtPulseMark className="size-12" />
+          <h1 className="mt-5 text-2xl font-bold font-display">CourtPulse could not load your data</h1>
+          <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-400 text-pretty">{dataError}</p>
+          <div className="mt-6 space-y-2">
+            <Button
+              variant="primary"
+              size="lg"
+              fullWidth
               onClick={() => {
                 setDataError(null);
                 setRetryNonce((n) => n + 1);
               }}
-              className="h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer shadow-xs"
             >
               Try again
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleSignOutAccount()}
-              className="h-10 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold cursor-pointer"
-            >
+            </Button>
+            <Button variant="ghost" size="lg" fullWidth onClick={() => void handleSignOutAccount()}>
               Sign out
-            </button>
+            </Button>
           </div>
         </div>
       </div>
@@ -6672,22 +6650,7 @@ export default function App() {
     (user && isUserVerified && !playersLoaded) ||
     awaitingProfileMapping
   ) {
-    return (
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 0.2 }}
-        className="min-h-screen flex flex-col items-center justify-center gap-3 text-xs font-semibold text-slate-500 dark:text-slate-400"
-      >
-        <motion.div
-          animate={{ scale: [1, 1.06, 1], opacity: [0.9, 1, 0.9] }}
-          transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
-        >
-          <CourtPulseMark className="w-12 h-12" />
-        </motion.div>
-        <span>Loading CourtPulse…</span>
-      </motion.div>
-    );
+    return <SplashScreen />;
   }
 
   if (!user && !devSession) {
@@ -6806,16 +6769,11 @@ export default function App() {
     ? [{ value: 'club_owner', label: 'Owner' }]
     : [{ value: 'user', label: 'User' }];
 
-  const navItems: {
-    id: ActiveTab;
-    label: string;
-    shortLabel?: string;
-    isActive: boolean;
-    badge?: string;
-  }[] = [
+  const navItems: AppNavItem[] = [
     {
       id: 'sessions',
       label: 'Sessions',
+      icon: CalendarDays,
       isActive: activeTab === 'sessions' || activeTab === 'rsvp',
     },
     ...(showStandingsNav
@@ -6823,154 +6781,147 @@ export default function App() {
           {
             id: 'leaderboard' as const,
             label: 'Standings',
+            icon: Trophy,
             isActive: activeTab === 'leaderboard',
           },
         ]
       : []),
-    {
-      id: 'clubs',
-      label: 'Clubs',
-      isActive: activeTab === 'clubs',
-    },
+    { id: 'clubs', label: 'Clubs', icon: Building2, isActive: activeTab === 'clubs' },
     ...(canManageFunds
-      ? [
-          {
-            id: 'users' as const,
-            label: 'Users & Balances',
-            shortLabel: 'Users',
-            isActive: activeTab === 'users',
-          },
-        ]
+      ? [{ id: 'users' as const, label: 'Users', icon: Users, isActive: activeTab === 'users' }]
       : []),
   ];
 
+  const openSession = (sessionId: string, openPayInfo?: boolean) => {
+    const targetSess = sessions.find((s) => s.id === sessionId);
+    if (targetSess) setActiveClubId(targetSess.clubId);
+    setSelectedSessionId(sessionId);
+    if (openPayInfo) setOpenPayInfoOnLedger(true);
+    setActiveTab('rsvp');
+  };
+
+  const tierLabel =
+    effectiveTier === 'admin' ? 'Site admin' : effectiveTier === 'club_owner' ? 'Club owner' : 'Member';
+  const accountMenuProps = {
+    player: activePlayer,
+    roleLabel: tierLabel,
+    tierOptions,
+    tier: effectiveTier,
+    onSetTier: handleSetTier,
+    onOpenProfile: () => handleOpenProfileView(activePlayer.id),
+    onOpenGear: handleOpenGearLocker,
+    onOpenSettings: () => setActiveTab('settings'),
+    onSignOut: () => void handleSignOutAccount(),
+    devPersonas:
+      IS_DEV_MODE && !user && devSession
+        ? DEV_LOGIN_PERSONAS.map((persona) => ({
+            id: persona.id,
+            name: persona.name,
+            roleLabel:
+              persona.tier === 'admin' ? 'Admin' : persona.tier === 'club_owner' ? 'Owner' : 'Member',
+            isCurrent: activePlayer.id === persona.playerId,
+            onSelect: () => handleDevLogin(persona),
+          }))
+        : undefined,
+  };
+  const dataReady = clubDataLoaded || (IS_DEV_MODE && !user && Boolean(devSession));
+  const ownerPastUnfinalized = getOwnerPastUnfinalizedSessions({
+    sessions,
+    clubs,
+    activePlayerId: activePlayer?.id ?? null,
+    permissionTier: effectiveTier,
+  });
+  const shouldShowUnfinalizedModal = Boolean(
+    !unfinalizedPromptDismissed &&
+      activePlayer &&
+      dataReady &&
+      !clubJoinModalClubId &&
+      ownerPastUnfinalized.length > 0
+  );
+  const waitingForClubData =
+    Boolean(user) && !clubDataLoaded && activeTab !== 'gear' && activeTab !== 'settings';
+
   return (
-    <div className="min-h-screen flex flex-col text-slate-900 dark:text-slate-100 pb-20 md:pb-12">
-      <AnimatePresence>
-        {errorNotice && (
-          <motion.div
-            initial={{ opacity: 0, y: 12, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.97 }}
-            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            role="alert"
-            className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-[60] max-w-[min(92vw,28rem)] rounded-xl border border-rose-200 dark:border-rose-800/80 bg-rose-50/95 dark:bg-rose-950/95 backdrop-blur-md px-4 py-2.5 text-xs font-medium text-rose-900 dark:text-rose-200 shadow-lg flex items-start gap-3"
-          >
-            <span className="break-words">{errorNotice}</span>
-            <button
-              type="button"
-              onClick={() => setErrorNotice(null)}
-              className="shrink-0 font-semibold text-rose-700 dark:text-rose-300 hover:text-rose-900 dark:hover:text-rose-100 cursor-pointer"
-            >
-              Dismiss
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
-      {/* Top Navigation Bar — Responsive across Mobile, Tablet (md/lg), and Desktop (xl+) */}
-      <header className="sticky top-0 z-30 bg-white/95 dark:bg-slate-950/92 backdrop-blur-md border-b border-slate-200/90 dark:border-slate-800/90 shadow-[0_1px_2px_rgba(15,20,26,0.03)] dark:shadow-none px-3 sm:px-6 lg:px-8 py-2 sm:py-2.5">
-        <div className="max-w-6xl mx-auto flex items-center justify-between xl:grid xl:grid-cols-[1fr_auto_1fr] gap-2 sm:gap-4">
-          {/* Zone 1: Brand Title (Left) */}
-          <div className="flex items-center justify-self-start min-w-0 overflow-hidden">
-            <a
-              href="#sessions"
-              aria-label="CourtPulse"
-              onClick={(e) => {
-                e.preventDefault();
-                setActiveTab('sessions');
-              }}
-              className="text-base sm:text-lg font-bold tracking-tight text-slate-950 dark:text-white font-display whitespace-nowrap min-w-0 max-w-full flex items-center gap-2 sm:gap-2.5"
-            >
-              <CourtPulseMark className="w-7 h-7 sm:w-8 sm:h-8 shrink-0" />
-              <span
-                className={`truncate ${
-                  myUnpaidTotal > 0 || myPendingTotal > 0
-                    ? 'hidden min-[360px]:inline sm:inline'
-                    : 'inline'
-                }`}
-              >
-                CourtPulse
+    <div className="min-h-dvh flex flex-col text-slate-900 dark:text-slate-100 md:pl-20 lg:pl-60 pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-12">
+      <AppSidebar
+        items={navItems}
+        onSelect={handleSelectNavItem}
+        footer={<AccountMenu placement="popover" {...accountMenuProps} />}
+      />
+
+      {/* Top bar: which club you are looking at, then money due, alerts and (on phones) the account */}
+      <header className="sticky top-0 z-30 bg-[color-mix(in_oklab,var(--app-ground)_86%,transparent)] backdrop-blur-xl pt-[env(safe-area-inset-top)]">
+        <div className="max-w-6xl mx-auto h-15 md:h-16 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <CourtPulseMark className="md:hidden size-8 shrink-0" />
+            {showTopClubSelectorOnTab ? (
+              <div className="min-w-0 max-w-72 flex-1">
+                <StyledSelect
+                  aria-label="Filter by badminton club"
+                  value={effectiveClubId}
+                  className="border-transparent! bg-transparent! hover:bg-slate-900/5! dark:hover:bg-white/6! pl-2! font-semibold! text-sm!"
+                  onChange={(e) => {
+                    const nextClubId = e.target.value;
+                    setActiveClubId(nextClubId);
+                    const firstClubSession =
+                      nextClubId === 'all'
+                        ? sessions.find((s) => selectorClubs.some((c) => c.id === s.clubId))
+                        : sessions.find((s) => s.clubId === nextClubId);
+                    if (firstClubSession) {
+                      setSelectedSessionId(firstClubSession.id);
+                    }
+                  }}
+                >
+                  {isAllClubsAllowedOnTab && (
+                    <option value="all">All my clubs</option>
+                  )}
+                  {selectorClubs.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </StyledSelect>
+              </div>
+            ) : (
+              <span className="px-2 md:px-0 text-sm font-semibold text-slate-900 dark:text-white truncate">
+                {memberClubs.length === 0 && effectiveTier !== 'admin'
+                  ? 'CourtPulse'
+                  : activeClub?.name || 'CourtPulse'}
               </span>
-            </a>
+            )}
+            {rateLimitNotice && (
+              <span role="status" className="hidden md:inline text-2xs font-medium text-amber-700 dark:text-amber-300 truncate">
+                {rateLimitNotice}
+              </span>
+            )}
           </div>
 
-          {/* Zone 2 (Desktop xl+): Centered Navigation Links with Animated Active Indicator */}
-          <nav
-            aria-label="Primary Navigation"
-            className="hidden xl:flex items-center justify-center gap-1 text-xs font-semibold text-slate-700 dark:text-slate-300 justify-self-center bg-slate-200/60 dark:bg-slate-800/90 p-1 rounded-xl border border-slate-200/95 dark:border-slate-700/80"
-          >
-            {navItems.map((item) => (
-              <a
-                key={item.id}
-                href={`#${item.id}`}
-                onClick={(e) => {
-                  e.preventDefault();
-                  handleSelectNavItem(item.id);
-                }}
-                className={`relative px-3.5 py-1.5 rounded-lg transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
-                  item.isActive
-                    ? 'text-slate-950 dark:text-white font-bold'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-white/60 dark:hover:bg-slate-700/60'
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+            {activeTab !== 'sessions' && (myUnpaidTotal > 0 || myPendingTotal > 0) && (
+              <button
+                type="button"
+                onClick={() => setPaymentModalOpen(true)}
+                title={
+                  myUnpaidTotal > 0
+                    ? 'View unpaid session fees'
+                    : 'Payment marked as sent; waiting for the club owner to confirm'
+                }
+                className={`h-9 px-3 rounded-full text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-[background-color,transform] active:scale-[0.97] ${
+                  myUnpaidTotal > 0
+                    ? 'bg-amber-100 dark:bg-amber-400/14 text-amber-900 dark:text-amber-200 hover:bg-amber-200/80 dark:hover:bg-amber-400/22'
+                    : 'bg-blue-100/80 dark:bg-blue-400/14 text-blue-900 dark:text-blue-200 hover:bg-blue-200/70 dark:hover:bg-blue-400/22'
                 }`}
               >
-                {item.isActive && (
-                  <motion.span
-                    layoutId="desktop-nav-pill"
-                    transition={{ type: 'spring', stiffness: 450, damping: 34 }}
-                    className="absolute inset-0 bg-white dark:bg-slate-900 rounded-lg shadow-[0_1px_3px_rgba(15,20,26,0.10),0_1px_1px_rgba(15,20,26,0.04)] dark:shadow-2xs ring-1 ring-slate-900/7 dark:ring-0 dark:border dark:border-slate-700/80"
-                  />
-                )}
-                <span className="relative z-10">{item.label}</span>
-                {item.badge && (
-                  <span
-                    className="relative z-10 font-mono tabular-nums text-[11px] font-bold text-amber-700 dark:text-amber-300"
-                    title={`Unpaid balance: ${formatDebtAmount(myUnpaidTotal)}`}
-                  >
-                    ({item.badge})
-                  </span>
-                )}
-              </a>
-            ))}
-          </nav>
-
-          {/* Zone 3: Right Controls (Owe Fee ONLY when not cleared + Theme + Notifications + Account) */}
-          <div className="flex items-center justify-end gap-1.5 sm:gap-2 shrink-0 justify-self-end">
-            {/* Owe Fee Button — Hidden when cleared ($0.00); only appears when unpaid or pending */}
-            {myUnpaidTotal > 0 ? (
-              <button
-                type="button"
-                onClick={() => setPaymentModalOpen(true)}
-                className="h-11 sm:h-9 px-2 sm:px-3 rounded-xl bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-950 border border-amber-300 dark:border-amber-800/80 text-amber-950 dark:text-amber-200 text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
-                title="View unpaid session fees"
-              >
-                <span>
-                  Owe{' '}
-                  <span className="font-mono tabular-nums font-bold">
-                    {formatDebtAmount(myUnpaidTotal)}
-                  </span>
-                </span>
+                {myUnpaidTotal > 0 ? 'Owe' : 'Pending'}
+                <NumberTicker
+                  value={myUnpaidTotal > 0 ? myUnpaidTotal : myPendingTotal}
+                  format={formatDebtAmount}
+                  className="font-bold"
+                />
               </button>
-            ) : myPendingTotal > 0 ? (
-              <button
-                type="button"
-                onClick={() => setPaymentModalOpen(true)}
-                className="h-11 sm:h-9 px-2 sm:px-3 rounded-xl bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-950 border border-blue-200 dark:border-blue-800/80 text-blue-900 dark:text-blue-200 text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
-                title="Payment marked as sent; waiting for Club Owner approval"
-              >
-                <span>
-                  Pending{' '}
-                  <span className="font-mono tabular-nums font-bold">
-                    {formatDebtAmount(myPendingTotal)}
-                  </span>
-                </span>
-              </button>
-            ) : null}
-
-            <ThemeToggleButton className="max-sm:hidden" />
-
-            {/* Browser Notification Bell, Permission Popup Modal & Real-Time Activity Alerts */}
+            )}
             <BrowserNotificationManager
-              dataReady={clubDataLoaded || (IS_DEV_MODE && !user && Boolean(devSession))}
+              dataReady={dataReady}
               activePlayer={activePlayer}
               clubs={clubs}
               sessions={sessions}
@@ -6978,252 +6929,20 @@ export default function App() {
               wallets={playerWalletsMap}
               walletsReady={walletsLoaded}
               canManageClubById={canManageClubById}
-              onOpenSessionDetail={(sessionId, openPayInfo) => {
-                const targetSess = sessions.find((s) => s.id === sessionId);
-                if (targetSess) {
-                  setActiveClubId(targetSess.clubId);
-                }
-                setSelectedSessionId(sessionId);
-                if (openPayInfo) {
-                  setOpenPayInfoOnLedger(true);
-                }
-                setActiveTab('rsvp');
-              }}
+              onOpenSessionDetail={openSession}
+              holdPrompt={shouldShowUnfinalizedModal || Boolean(clubJoinModalClubId)}
             />
-
-            {/* Compact Account Menu Dropdown across all viewports (Mobile, Tablet & Desktop) */}
-            <div className="relative" ref={accountMenuRef}>
-              <button
-                type="button"
-                onClick={() => setAccountMenuOpen((prev) => !prev)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape' && accountMenuOpen) {
-                    e.stopPropagation();
-                    setAccountMenuOpen(false);
-                  }
-                }}
-                className={`h-11 sm:h-9 px-2 sm:px-3 text-xs font-semibold rounded-xl inline-flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 cursor-pointer border transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-emerald-500/20 ${
-                  (activeTab === 'profile' ||
-                    activeTab === 'settings' ||
-                    activeTab === 'gear') &&
-                  (!inspectedPlayerId || inspectedPlayerId === activePlayer.id)
-                    ? 'bg-emerald-600 text-white border-emerald-700/20 dark:border-emerald-500 shadow-[0_1px_2px_rgba(6,78,59,0.20)] dark:shadow-2xs'
-                    : accountMenuOpen
-                    ? 'text-slate-950 dark:text-white bg-slate-50 dark:bg-slate-800 border-emerald-600 dark:border-emerald-500 ring-3 ring-emerald-500/15 shadow-2xs'
-                    : 'text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 hover:border-slate-400/90 dark:hover:border-slate-600 border-slate-300/90 dark:border-slate-700 shadow-2xs'
-                }`}
-                aria-label={`Account menu for ${activePlayer.name}`}
-                aria-haspopup="menu"
-                aria-expanded={accountMenuOpen}
-              >
-                <UserIcon
-                  className={`w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0 ${
-                    (activeTab === 'profile' ||
-                      activeTab === 'settings' ||
-                      activeTab === 'gear') &&
-                    (!inspectedPlayerId || inspectedPlayerId === activePlayer.id)
-                      ? 'text-white'
-                      : 'text-emerald-600 dark:text-emerald-400'
-                  }`}
-                />
-                <span className="hidden sm:inline truncate max-w-36">
-                  {activePlayer.name}
-                </span>
-                <ChevronDown
-                  className={`w-3.5 h-3.5 transition-transform duration-150 ${
-                    (activeTab === 'profile' ||
-                      activeTab === 'settings' ||
-                      activeTab === 'gear') &&
-                    (!inspectedPlayerId || inspectedPlayerId === activePlayer.id)
-                      ? 'text-slate-300 dark:text-emerald-100'
-                      : accountMenuOpen
-                      ? 'text-emerald-600 dark:text-emerald-400'
-                      : 'text-slate-600 dark:text-slate-400'
-                  } ${accountMenuOpen ? 'rotate-180' : ''}`}
-                />
-              </button>
-
-              <AnimatePresence>
-                {accountMenuOpen && (
-                    <motion.div
-                      role="menu"
-                      aria-label="Account menu"
-                      initial={{ opacity: 0, y: -6, scale: 0.98 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: -6, scale: 0.98 }}
-                      transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
-                      className="absolute right-0 mt-1.5 w-60 bg-white dark:bg-slate-900 border border-slate-200/95 dark:border-slate-800 rounded-2xl shadow-xl shadow-slate-900/10 dark:shadow-black/50 py-2 px-2.5 z-50 space-y-1 ring-1 ring-slate-900/5 dark:ring-white/5"
-                    >
-                      <div className="px-2.5 py-1.5 pb-2 mb-1 border-b border-slate-100 dark:border-slate-800">
-                        <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                          {activePlayer.name}
-                        </p>
-                        <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 font-medium mt-0.5 truncate">
-                          {activePlayer.playerTag}
-                        </p>
-                      </div>
-
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setAccountMenuOpen(false);
-                          handleOpenProfileView(activePlayer.id);
-                        }}
-                        className="w-full h-11 sm:h-9 px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl flex items-center gap-2 transition-all active:scale-[0.98] whitespace-nowrap cursor-pointer"
-                      >
-                        <UserIcon className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
-                        <span><span className="sm:hidden">Profile</span><span className="hidden sm:inline">Profile &amp; Preferences</span></span>
-                      </button>
-
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setAccountMenuOpen(false);
-                          handleOpenGearLocker();
-                        }}
-                        className="w-full h-11 sm:h-9 px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl flex items-center gap-2 transition-all active:scale-[0.98] whitespace-nowrap cursor-pointer"
-                      >
-                        <Briefcase className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
-                        <span><span className="sm:hidden">Gear Locker</span><span className="hidden sm:inline">My Gear Locker</span></span>
-                      </button>
-
-                      <div className="sm:hidden flex items-center justify-between pl-2.5 pr-1 text-xs font-semibold">
-                        <span>Theme</span>
-                        <ThemeToggleButton className="min-h-11 min-w-11" />
-                      </div>
-
-                      {tierOptions.length > 1 && (
-                        <div role="group" aria-label="View as" className="sm:hidden border-t border-slate-100 dark:border-slate-800 px-1 pt-2">
-                          <p className="px-1 text-xs font-semibold text-slate-600 dark:text-slate-300">View as</p>
-                          <div className="mt-1 flex gap-1">
-                            {tierOptions.map(({ value, label }) => (
-                              <button
-                                key={value}
-                                type="button"
-                                role="menuitemradio"
-                                aria-checked={effectiveTier === value}
-                                onClick={() => {
-                                  handleSetTier(value);
-                                  setAccountMenuOpen(false);
-                                }}
-                                className={`min-h-11 flex-1 rounded-lg px-1 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-emerald-500 ${
-                                  effectiveTier === value
-                                    ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                                    : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
-                                }`}
-                              >
-                                {label}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-
-                      {IS_DEV_MODE && !user && devSession && (
-                        <div className="pt-1 mt-1 border-t border-slate-100 dark:border-slate-800 space-y-1">
-                          <p className="px-2.5 pt-1 text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-                            Switch Dev Persona
-                          </p>
-                          {DEV_LOGIN_PERSONAS.map((persona) => {
-                            const isCurrentPersona =
-                              activePlayer.id === persona.playerId;
-                            return (
-                              <button
-                                key={persona.playerId}
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  handleDevLogin(persona);
-                                  setAccountMenuOpen(false);
-                                }}
-                                className={`w-full px-2.5 py-1.5 text-left rounded-xl text-xs flex items-center justify-between gap-2 transition-all active:scale-[0.99] cursor-pointer ${
-                                  isCurrentPersona
-                                    ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-950 dark:text-emerald-200 font-bold'
-                                    : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 font-medium'
-                                }`}
-                              >
-                                <span className="truncate">{persona.name}</span>
-                                <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400 shrink-0">
-                                  {persona.tier === 'admin'
-                                    ? 'Admin'
-                                    : persona.tier === 'club_owner'
-                                    ? 'Owner'
-                                    : 'Member'}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-
-                      <div className="pt-1 mt-1 border-t border-slate-100 dark:border-slate-800">
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setAccountMenuOpen(false);
-                            void handleSignOutAccount();
-                          }}
-                          className="w-full h-11 sm:h-9 px-2.5 text-xs font-semibold text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-xl flex items-center gap-2 transition-all active:scale-[0.98] whitespace-nowrap cursor-pointer"
-                        >
-                          <LogOut className="w-3.5 h-3.5 shrink-0" />
-                          <span>Sign Out</span>
-                        </button>
-                      </div>
-                    </motion.div>
-                )}
-              </AnimatePresence>
+            <div className="md:hidden">
+              <AccountMenu placement="sheet" {...accountMenuProps} />
             </div>
           </div>
         </div>
-
-        {/* Tablet Navigation Bar (md to xl): Full-width centered bar with spring active pill */}
-        <nav
-          aria-label="Tablet Navigation"
-          className="hidden md:flex xl:hidden max-w-6xl mx-auto mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex-wrap items-center justify-center gap-1 text-xs font-semibold text-slate-700 dark:text-slate-300"
-        >
-          {navItems.map((item) => (
-            <a
-              key={item.id}
-              href={`#${item.id}`}
-              onClick={(e) => {
-                e.preventDefault();
-                handleSelectNavItem(item.id);
-              }}
-              className={`relative px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 active:scale-[0.98] ${
-                item.isActive
-                  ? 'text-white font-bold'
-                  : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
-              }`}
-            >
-              {item.isActive && (
-                <motion.span
-                  layoutId="tablet-nav-pill"
-                  transition={{ type: 'spring', stiffness: 450, damping: 34 }}
-                  className="absolute inset-0 bg-emerald-600 rounded-lg shadow-2xs"
-                  aria-hidden="true"
-                />
-              )}
-              <span className="relative z-10">{item.shortLabel || item.label}</span>
-              {item.badge && (
-                <span
-                  className={`relative z-10 font-mono tabular-nums text-[11px] font-bold ${
-                    item.isActive ? 'text-amber-300 dark:text-amber-200' : 'text-amber-700 dark:text-amber-400'
-                  }`}
-                >
-                  ({item.badge})
-                </span>
-              )}
-            </a>
-          ))}
-        </nav>
       </header>
 
-      {/* Compact Unpaid Session Balance Strip */}
+      {/* What you owe: a summary card on Sessions, and the payment dialog everywhere */}
       {activeClub && (
         <PaymentRequestBannerAndModal
+          showSummary={activeTab === 'sessions'}
           activeClub={activeClub}
           clubs={clubs}
           activePlayer={activePlayer}
@@ -7261,105 +6980,13 @@ export default function App() {
         />
       )}
 
-      {/* Workspace Context Bar — Rendered only when actionable club filter or role switcher is present */}
-      {(showTopClubSelectorOnTab || tierOptions.length > 1 || Boolean(rateLimitNotice)) && (
-        <div className={`${showTopClubSelectorOnTab ? '' : 'hidden sm:block'} bg-slate-50/90 dark:bg-slate-900/75 border-b border-slate-200/90 dark:border-slate-800/90 px-3 sm:px-6 lg:px-8 py-2`}>
-          <div className="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 text-xs">
-            <div className="flex items-center gap-2 min-w-0 w-full sm:w-auto flex-1 sm:flex-initial">
-              {showTopClubSelectorOnTab ? (
-                <>
-                  <span className="hidden sm:inline text-slate-500 dark:text-slate-400 font-semibold shrink-0 whitespace-nowrap">
-                    Club
-                  </span>
-                  <div className="flex-1 min-w-0 sm:flex-initial sm:w-64 md:w-72">
-                    <StyledSelect
-                      aria-label="Filter by badminton club"
-                      value={effectiveClubId}
-                      className="h-9 text-xs"
-                      onChange={(e) => {
-                        const nextClubId = e.target.value;
-                        setActiveClubId(nextClubId);
-                        const firstClubSession =
-                          nextClubId === 'all'
-                            ? sessions.find((s) =>
-                                selectorClubs.some((c) => c.id === s.clubId)
-                              )
-                            : sessions.find((s) => s.clubId === nextClubId);
-                        if (firstClubSession) {
-                          setSelectedSessionId(firstClubSession.id);
-                        }
-                      }}
-                    >
-                      {isAllClubsAllowedOnTab && (
-                        <option value="all">
-                          All Joined Clubs ({selectorClubs.length})
-                        </option>
-                      )}
-                      {selectorClubs.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name}
-                        </option>
-                      ))}
-                    </StyledSelect>
-                  </div>
-                </>
-              ) : (
-                <span className="hidden sm:inline text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
-                  {activeClub?.name || 'CourtPulse'}
-                </span>
-              )}
-            </div>
-
-            {/* Right: 3-Tier Permission Switcher (User | Owner | Admin) */}
-            {(tierOptions.length > 1 || Boolean(rateLimitNotice)) && (
-              <div className="hidden sm:flex items-center justify-end gap-2 w-full sm:w-auto shrink-0">
-                {rateLimitNotice && (
-                  <span className="hidden md:inline text-amber-700 dark:text-amber-400 font-medium">
-                    {rateLimitNotice}
-                  </span>
-                )}
-
-                {tierOptions.length > 1 && (
-                  <div className="w-full sm:w-auto min-w-0 max-w-full">
-                    <SegmentedControl
-                      size="sm"
-                      fullWidth
-                      className="sm:w-auto"
-                      options={tierOptions}
-                      value={effectiveTier}
-                      onChange={handleSetTier}
-                    />
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      <AnimatePresence>
-        {actionError && (
-          <motion.div
-            initial={{ opacity: 0, y: 12, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.97 }}
-            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            role="alert"
-            aria-live="assertive"
-            className="fixed inset-x-3 bottom-20 md:bottom-6 md:left-auto md:right-6 md:max-w-md z-[70] rounded-xl border border-rose-300 dark:border-rose-800/80 bg-rose-50/95 dark:bg-rose-950/95 backdrop-blur-md px-4 py-3 shadow-lg text-xs font-semibold text-rose-900 dark:text-rose-200 flex items-start justify-between gap-3"
-          >
-            <span>{actionError}</span>
-            <button
-              type="button"
-              aria-label="Dismiss message"
-              onClick={() => setActionError(null)}
-              className="shrink-0 text-rose-700 dark:text-rose-300 hover:text-rose-900 dark:hover:text-rose-100 cursor-pointer"
-            >
-              Dismiss
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <Toast
+        message={actionError ?? errorNotice}
+        onDismiss={() => {
+          setActionError(null);
+          setErrorNotice(null);
+        }}
+      />
 
       {/* Club Join Invitation Modal */}
       {clubJoinModalClubId && (modalJoinClub || showPrivateInviteCard) && (
@@ -7379,86 +7006,57 @@ export default function App() {
       )}
 
       {/* Club Owner Prompt: Past Unfinalized Sessions */}
-      {(() => {
-        const ownerPastUnfinalized = getOwnerPastUnfinalizedSessions({
-          sessions,
-          clubs,
-          activePlayerId: activePlayer?.id ?? null,
-          permissionTier: effectiveTier,
-        });
-        const shouldShowUnfinalizedModal = Boolean(
-          !unfinalizedPromptDismissed &&
-            activePlayer &&
-            (clubDataLoaded || (IS_DEV_MODE && !user && Boolean(devSession))) &&
-            !clubJoinModalClubId &&
-            ownerPastUnfinalized.length > 0
-        );
-        return (
-          <PastUnfinalizedSessionModal
-            open={shouldShowUnfinalizedModal}
-            sessions={ownerPastUnfinalized}
-            clubs={clubs}
-            rsvps={rsvps}
-            onFinalizeSession={handleFinalizeSessionShuttleAndSplit}
-            onReviewSession={(sessionId) => {
-              setUnfinalizedPromptDismissed(true);
-              const targetSess = sessions.find((s) => s.id === sessionId);
-              if (targetSess) {
-                setActiveClubId(targetSess.clubId);
-              }
-              setSelectedSessionId(sessionId);
-              setInitialSessionSubTab('roster');
-              setInitialShowLogMatchDrawer(false);
-              setPersistedSessionSubTab('roster');
-              setPersistedShowLogMatchDrawer(false);
-              setActiveTab('rsvp');
-              window.scrollTo({ top: 0, behavior: 'auto' });
-            }}
-            onDismiss={() => setUnfinalizedPromptDismissed(true)}
-          />
-        );
-      })()}
+      <PastUnfinalizedSessionModal
+        open={shouldShowUnfinalizedModal}
+        sessions={ownerPastUnfinalized}
+        clubs={clubs}
+        rsvps={rsvps}
+        onFinalizeSession={handleFinalizeSessionShuttleAndSplit}
+        onReviewSession={(sessionId) => {
+          setUnfinalizedPromptDismissed(true);
+          const targetSess = sessions.find((s) => s.id === sessionId);
+          if (targetSess) {
+            setActiveClubId(targetSess.clubId);
+          }
+          setSelectedSessionId(sessionId);
+          setInitialSessionSubTab('roster');
+          setInitialShowLogMatchDrawer(false);
+          setPersistedSessionSubTab('roster');
+          setPersistedShowLogMatchDrawer(false);
+          setActiveTab('rsvp');
+        }}
+        onDismiss={() => setUnfinalizedPromptDismissed(true)}
+      />
 
       {/* Main Content Container with Smooth View Transitions */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={activeTab}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-          >
-            {(!user || clubDataLoaded) &&
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-6">
+        <ViewTransition viewKey={activeTab} depth={activeTab === 'rsvp' ? 1 : 0}>
+            {waitingForClubData && <PageSkeleton />}
+            {!waitingForClubData &&
               ((activeTab === 'sessions' && !sessionsViewClub) ||
                 ((activeTab === 'rsvp' || activeTab === 'leaderboard') &&
                   effectiveClubId === 'none')) && (
-                <div className="p-10 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 space-y-3">
-                  <Building2 className="w-6 h-6 text-slate-400 dark:text-slate-500 mx-auto" />
-                  <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                    {clubs.length === 0
+                <EmptyState
+                  icon={<Building2 />}
+                  title={
+                    clubs.length === 0
                       ? effectiveTier === 'admin'
                         ? 'No clubs have been created yet'
-                        : 'No clubs available on the platform yet'
-                      : 'You haven’t joined any clubs yet'}
-                  </p>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 max-w-md mx-auto">
-                    {clubs.length === 0
-                      ? effectiveTier === 'admin'
-                        ? 'Create your first badminton club to start organizing court sessions, inviting members, and tracking match standings.'
-                        : 'Once a platform administrator creates and publishes a badminton club, you will be able to join it from the Clubs tab.'
-                      : 'Sessions and standings appear here once you join a club. Public clubs can be joined instantly; private clubs need owner approval.'}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => handleSelectNavItem('clubs')}
-                    className="h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer shadow-xs"
-                  >
-                    {clubs.length === 0 && effectiveTier === 'admin'
-                      ? 'Create First Club'
-                      : 'Browse Clubs'}
-                  </button>
-                </div>
+                        : 'No clubs available yet'
+                      : 'Join a club to get on court'
+                  }
+                  action={
+                    <Button variant="primary" onClick={() => handleSelectNavItem('clubs')}>
+                      {clubs.length === 0 && effectiveTier === 'admin' ? 'Create first club' : 'Browse clubs'}
+                    </Button>
+                  }
+                >
+                  {clubs.length === 0
+                    ? effectiveTier === 'admin'
+                      ? 'Create a badminton club to start organising sessions, inviting members and tracking standings.'
+                      : 'Once a site admin publishes a badminton club, you can join it from the Clubs tab.'
+                    : 'Sessions and standings appear here once you are a member. Public clubs let you in straight away; private clubs ask the owner first.'}
+                </EmptyState>
               )}
 
             {activeTab === 'sessions' && sessionsViewClub && (
@@ -7489,7 +7087,6 @@ export default function App() {
                     setOpenPayInfoOnLedger(true);
                   }
                   setActiveTab('rsvp');
-                  window.scrollTo({ top: 0, behavior: 'auto' });
                 }}
                 onOpenMatchScorerForSession={(sessionId) => {
                   const targetSess = sessions.find((s) => s.id === sessionId);
@@ -7507,11 +7104,9 @@ export default function App() {
                   setPersistedSessionSubTab(canLogMatches ? 'matches' : 'roster');
                   setPersistedShowLogMatchDrawer(canLogMatches);
                   setActiveTab('rsvp');
-                  window.scrollTo({ top: 0, behavior: 'auto' });
                 }}
                 onCloneNextWeekSession={handleCloneNextWeekSession}
                 onDeleteSession={handleDeleteSession}
-                showQuickOrganizerRef={quickOrganizerRef}
               />
             )}
 
@@ -7562,11 +7157,6 @@ export default function App() {
                     onRejectPaymentForRsvp={handleRejectPaymentForRsvp}
                     onRecordPartialPaymentForRsvp={handleRecordPartialPaymentForRsvp}
                     onUpdateRsvpOweAmount={handleUpdateRsvpOweAmount}
-                    onOpenMatchScorerForSession={(sessionId) => {
-                      setSelectedSessionId(sessionId);
-                      setInitialSessionSubTab('matches');
-                      setInitialShowLogMatchDrawer(true);
-                    }}
                     onBackToSessions={() => setActiveTab('sessions')}
                     matches={clubMatches}
                     rankedPlayers={rankedClubPlayers}
@@ -7610,6 +7200,12 @@ export default function App() {
               <PlayerProfileAndHistoryView
                 activePlayer={activePlayer}
                 inspectedPlayerId={inspectedPlayerId}
+                onSelectInspectedPlayer={handleOpenProfileView}
+                onBack={
+                  inspectedPlayerId && inspectedPlayerId !== activePlayer?.id
+                    ? () => setActiveTab(profileOrigin)
+                    : undefined
+                }
                 rankedPlayers={rankedClubPlayers}
                 allPlayers={players}
                 clubs={clubs}
@@ -7642,7 +7238,6 @@ export default function App() {
                     setOpenPayInfoOnLedger(true);
                   }
                   setActiveTab('rsvp');
-                  window.scrollTo({ top: 0, behavior: 'auto' });
                 }}
               />
             )}
@@ -7725,71 +7320,13 @@ export default function App() {
 
                 return (
                   <>
-                  {isAdminAccount && profileClaims.length > 0 && (
-                    <div className="mb-5 bg-amber-50/60 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 rounded-2xl p-4 sm:p-5 space-y-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h2 className="text-xs font-bold uppercase tracking-wider text-amber-900 dark:text-amber-300">
-                          Account Link Requests ({profileClaims.length})
-                        </h2>
-                        <span className="text-xs text-amber-900/80 dark:text-amber-200/80 font-medium">
-                          Confirm the person owns this profile before linking it to their sign-in
-                        </span>
-                      </div>
-                      <div className="divide-y divide-amber-100 dark:divide-amber-900/50 bg-white dark:bg-slate-900 border border-amber-200/80 dark:border-amber-800/60 rounded-xl">
-                        {profileClaims.map((claim) => {
-                          const target = players.find(
-                            (p) => p.id === claim.playerId
-                          );
-                          return (
-                            <div
-                              key={claim.uid}
-                              className="px-3.5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                            >
-                              <div className="min-w-0 text-xs">
-                                <p className="font-bold text-slate-900 dark:text-slate-100 break-words">
-                                  {claim.displayName || claim.email}{' '}
-                                  <span className="font-mono font-medium text-slate-500 dark:text-slate-400 break-all">
-                                    {claim.email}
-                                  </span>
-                                </p>
-                                <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5 break-words">
-                                  Wants to link profile:{' '}
-                                  <span className="font-semibold text-slate-900 dark:text-slate-100">
-                                    {target
-                                      ? `${target.name} (${target.playerTag})`
-                                      : 'profile no longer exists'}
-                                  </span>
-                                  {target?.authUid
-                                    ? ' · already linked to another account'
-                                    : ''}
-                                </p>
-                              </div>
-                              <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    void handleRejectProfileClaim(claim.uid)
-                                  }
-                                  className="flex-1 sm:flex-initial h-9 sm:h-8 px-3 rounded-xl bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/50 border border-slate-300 dark:border-slate-700 text-rose-700 dark:text-rose-400 text-xs font-semibold cursor-pointer"
-                                >
-                                  Decline
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={!target || Boolean(target.authUid)}
-                                  onClick={() =>
-                                    void handleApproveProfileClaim(claim.uid)
-                                  }
-                                  className="flex-1 sm:flex-initial h-9 sm:h-8 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 dark:disabled:bg-slate-700 text-white text-xs font-semibold cursor-pointer"
-                                >
-                                  Link Account
-                                </button>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
+                  {isAdminAccount && (
+                    <AccountLinkRequests
+                      claims={profileClaims}
+                      players={players}
+                      onLink={handleApproveProfileClaim}
+                      onDecline={handleRejectProfileClaim}
+                    />
                   )}
                   <SiteAdminUserManagement
                     players={scopedPlayers}
@@ -7845,112 +7382,10 @@ export default function App() {
                 onOpenClubsView={() => setActiveTab('clubs')}
               />
             )}
-          </motion.div>
-        </AnimatePresence>
+        </ViewTransition>
       </main>
 
-      {/* Mobile Bottom Tab Bar (< md) — Sessions, optional Standings, Clubs & optional Users with Strictly Horizontal Active Indicator */}
-      {(() => {
-        const mobileNavTabCount =
-          2 + (showStandingsNav ? 1 : 0) + (canManageFunds ? 1 : 0);
-        const mobileGridColsClass =
-          mobileNavTabCount === 4
-            ? 'grid-cols-4'
-            : mobileNavTabCount === 3
-            ? 'grid-cols-3'
-            : 'grid-cols-2';
-        const activeMobileNavIndex = getMobileNavIndicatorIndex(
-          activeTab,
-          canManageFunds,
-          showStandingsNav
-        );
-        return (
-          <nav
-            aria-label="Mobile Navigation"
-            className={`md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-t border-slate-200/90 dark:border-slate-800/90 grid ${mobileGridColsClass} items-center h-[58px] pb-[env(safe-area-inset-bottom)] px-1 shadow-[0_-4px_16px_rgba(15,20,26,0.06)] dark:shadow-black/40`}
-          >
-            {activeMobileNavIndex >= 0 && (
-              <div
-                aria-hidden="true"
-                data-testid="mobile-nav-indicator-track"
-                className="pointer-events-none absolute top-0 left-1 right-1 h-0.5"
-              >
-                <motion.div
-                  data-testid="mobile-nav-indicator"
-                  initial={false}
-                  animate={{ x: `${activeMobileNavIndex * 100}%` }}
-                  transition={{
-                    type: 'spring',
-                    stiffness: 480,
-                    damping: 36,
-                    mass: 0.8,
-                  }}
-                  style={{ width: `${100 / mobileNavTabCount}%` }}
-                  className="h-full px-4"
-                >
-                  <div className="w-full h-full bg-emerald-600 dark:bg-emerald-500 rounded-b-full" />
-                </motion.div>
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={() => handleSelectNavItem('sessions')}
-              className={`relative flex flex-col items-center justify-center h-full text-[11px] whitespace-nowrap transition-all active:scale-95 cursor-pointer ${
-                activeTab === 'sessions' || activeTab === 'rsvp'
-                  ? 'text-emerald-700 dark:text-emerald-400 font-bold'
-                  : 'text-slate-500 dark:text-slate-400 font-medium hover:text-slate-900 dark:hover:text-slate-200'
-              }`}
-            >
-              <Calendar className="w-[18px] h-[18px] shrink-0" />
-              <span className="mt-1 leading-none">Sessions</span>
-            </button>
-
-            {showStandingsNav && (
-              <button
-                type="button"
-                onClick={() => handleSelectNavItem('leaderboard')}
-                className={`relative flex flex-col items-center justify-center h-full text-[11px] whitespace-nowrap transition-all active:scale-95 cursor-pointer ${
-                  activeTab === 'leaderboard'
-                    ? 'text-emerald-700 dark:text-emerald-400 font-bold'
-                    : 'text-slate-500 dark:text-slate-400 font-medium hover:text-slate-900 dark:hover:text-slate-200'
-                }`}
-              >
-                <Award className="w-[18px] h-[18px] shrink-0" />
-                <span className="mt-1 leading-none">Standings</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => handleSelectNavItem('clubs')}
-              className={`relative flex flex-col items-center justify-center h-full text-[11px] whitespace-nowrap transition-all active:scale-95 cursor-pointer ${
-                activeTab === 'clubs'
-                  ? 'text-emerald-700 dark:text-emerald-400 font-bold'
-                  : 'text-slate-500 dark:text-slate-400 font-medium hover:text-slate-900 dark:hover:text-slate-200'
-              }`}
-            >
-              <Building2 className="w-[18px] h-[18px] shrink-0" />
-              <span className="mt-1 leading-none">Clubs</span>
-            </button>
-
-            {canManageFunds && (
-              <button
-                type="button"
-                onClick={() => handleSelectNavItem('users')}
-                className={`relative flex flex-col items-center justify-center h-full text-[11px] whitespace-nowrap transition-all active:scale-95 cursor-pointer ${
-                  activeTab === 'users'
-                    ? 'text-emerald-700 dark:text-emerald-400 font-bold'
-                    : 'text-slate-500 dark:text-slate-400 font-medium hover:text-slate-900 dark:hover:text-slate-200'
-                }`}
-              >
-                <Users className="w-[18px] h-[18px] shrink-0" />
-                <span className="mt-1 leading-none">Users</span>
-              </button>
-            )}
-          </nav>
-        );
-      })()}
+      <MobileTabBar items={navItems} onSelect={handleSelectNavItem} />
     </div>
   );
 }

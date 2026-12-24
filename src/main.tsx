@@ -2,6 +2,8 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { MotionConfig } from 'motion/react';
 import App from './App.tsx';
+import { Button } from './components/ui/Button';
+import { CourtPulseMark } from './components/ui/CourtPulseMark';
 import './index.css';
 import { purgeDevLeftoversOutsideDev } from './utils/localData';
 import { initializeTheme } from './utils/theme';
@@ -33,21 +35,27 @@ class RootErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm p-6 space-y-4 text-center">
-            <h1 className="text-base font-bold text-slate-900 dark:text-slate-100 font-display">
-              Something went wrong
+        <div className="min-h-dvh flex items-center justify-center p-5">
+          <div role="alert" className="surface max-w-md w-full p-6 sm:p-8">
+            <CourtPulseMark className="size-12" />
+            <h1 className="mt-5 text-2xl font-bold text-slate-900 dark:text-white font-display">
+              CourtPulse stopped working
             </h1>
-            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+            <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-400 text-pretty">
+              Reload to pick up where you left off. If it keeps happening, send this to your club&apos;s host:
+            </p>
+            <p className="inset-panel mt-4 px-3.5 py-3 text-xs text-slate-700 dark:text-slate-300 break-words select-text">
               {this.state.message}
             </p>
-            <button
-              type="button"
+            <Button
+              variant="primary"
+              size="lg"
+              fullWidth
+              className="mt-5"
               onClick={() => window.location.reload()}
-              className="h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer shadow-xs"
             >
               Reload CourtPulse
-            </button>
+            </Button>
           </div>
         </div>
       );

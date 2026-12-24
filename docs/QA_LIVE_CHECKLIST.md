@@ -52,7 +52,7 @@ Tick each box only when the expected value was seen exactly.
 
 ## 4. Pay in cash, then recalculate
 
-- [ ] 4.1 **[Owner/br1]** On A's row press **Received** (cash). Expected: A shows paid / cash, payable 8.00 collected.
+- [ ] 4.1 **[Owner/br1]** On A's row press **Mark received** (cash). Expected: A shows paid / cash, payable 8.00 collected.
 - [ ] 4.2 **[A/br2]** Expected alert: `Payment Confirmed · <session title>` mentioning cash.
 - [ ] 4.3 **[Owner/br1]** Change shuttles to **5** (pool **75.00**, **18.75 per head**) and Recalculate.
   Expected: Owner **18.75**; A gross **37.50**, still pass + 10.00 credit; B gross **18.75**.
@@ -65,15 +65,15 @@ Tick each box only when the expected value was seen exactly.
 
 - [ ] 5.1 **[B/br3]** Press "I've paid" with PayNow. Expected: B's row shows `pending_approval`, payable still 13.00.
 - [ ] 5.2 **[Owner/br1]** Expected alert: `B Pressed Paid (13.00)` ... "Tap to verify receipt".
-- [ ] 5.3 **[Owner/br1]** Press **Reject** on B. Expected: B row back to **unpaid**, payable **13.00**.
+- [ ] 5.3 **[Owner/br1]** Open B's row menu and choose **Not received**. Expected: B row back to **unpaid**, payable **13.00**.
   **[B/br3]** Expected alert: `Payment Not Received · <session title>` (13.00).
-- [ ] 5.4 **[B/br3]** Press "I've paid" again, then **[Owner/br1]** press **Confirm / Received**.
+- [ ] 5.4 **[B/br3]** Press "I've paid" again, then **[Owner/br1]** press **Confirm** on B's row.
   Expected: B paid / PayNow. **[B/br3]** alert: `Payment Confirmed · <session title>`.
 - [ ] 5.5 **[Owner/br1]** Recalculate with 5 shuttles while B is paid (PayNow) and A is paid (cash). Expected: both stay **paid** with an adjustment **due 0.75** each; no payment lost. Set shuttles back to 4 and recalculate; adjustments clear or become refunds as in 4.6.
 
 ## 6. Waive
 
-- [ ] 6.1 **[Owner/br1]** Use a fresh state: reopen (step 7) first, finalize again so A and B are unpaid with credit used (A 8.00 payable, B 13.00 payable). Then **Waive** B.
+- [ ] 6.1 **[Owner/br1]** Use a fresh state: reopen (step 7) first, finalize again so A and B are unpaid with credit used (A 8.00 payable, B 13.00 payable). Then open B's row menu and choose **Waive the fee**.
   Expected: B row **paid / Fee Waived**, payable **0.00**, and B's **5.00 credit is returned**: B wallet **5.00 credit, 0 passes**.
 - [ ] 6.2 **[B/br3]** Expected alert: `Fee Waived · <session title>` ("Nothing to pay").
 
@@ -110,7 +110,7 @@ Create a second session S2 for these (same court/shuttle numbers, same members a
 - [ ] 10.1 **[Owner/br1]** and **[Owner/br1b, second tab/profile logged in as the same owner]** press Finalize on S1 at the same moment. Expected: wallets spent **once** (A 0 / 0.00, B 0 / 5.00 less 5.00 = 0.00); shares as in 3.2; no negative balances.
 - [ ] 10.2 **[Owner/br1]** adds +25.00 credit to B while **[Owner/br1b]** finalizes. Expected: B ends with the 25.00 intact (credit never lost).
 - [ ] 10.3 **[A/br2]** (A leaves S1 before the deadline) while **[Owner/br1]** finalizes. Expected: either finalize reports "changed their RSVP just now", or the split is consistent. Never an "out" row that still carries a pass or fee.
-- [ ] 10.4 **[Owner/br1]** presses **Received** on A while **[Owner/br1b]** recalculates. Expected: A still shows paid / cash.
+- [ ] 10.4 **[Owner/br1]** presses **Mark received** on A while **[Owner/br1b]** recalculates. Expected: A still shows paid / cash.
 - [ ] 10.5 **[Owner/br1]** reopens while **[Owner/br1b]** finalizes. Expected: ends either fully finalized (shares as 3.2, wallets 0 / 0.00) or fully open (wallets A 1 / 10.00, B 0 / 5.00), never half.
 
 ## 11. Notifications: one alert per event, none for your own action
@@ -131,6 +131,8 @@ Use browsers with notifications allowed, and keep each tab in the background.
 | 11.10 | Finalize | Owner | A, B: `Session Fees Finalized · <title>` | Owner |
 | 11.11 | Recalculate so a paid share changes | Owner | A, B: `Your Share Changed · <title>` | Owner |
 | 11.12 | Waive | Owner | B: `Fee Waived · <title>` | Owner |
+
+These are the titles of the system notification. Inside the app the same alert reads in sentence case without the session or club name (`Session fees finalized`).
 
 For each row also check: **exactly one** alert (reload the page and re-open the app: no repeat), and repeat 11.1 / 11.4 three times in a row (join, leave, join, leave): each repeat alerts again.
 

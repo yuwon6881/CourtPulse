@@ -21,15 +21,34 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&amp;family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&amp;family=IBM+Plex+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&amp;display=swap" rel="stylesheet" />
     <style>
       html {
-        background-color: #f2f4f5;
+        background-color: #f2f5f3;
         color-scheme: light;
       }
       html.dark {
-        background-color: #050505;
+        background-color: #0a0f0d;
         color-scheme: dark;
+      }
+      /* Shown until the app mounts; SplashScreen.tsx keeps the same mark in the same place */
+      .boot-splash {
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 24px;
+      }
+      .boot-splash span {
+        width: 96px;
+        height: 4px;
+        border-radius: 4px;
+        background: rgba(18, 26, 22, 0.08);
+      }
+      html.dark .boot-splash span {
+        background: rgba(255, 255, 255, 0.1);
       }
     </style>
     <script>
@@ -67,14 +86,14 @@
         root.dataset.theme = resolved;
         root.style.colorScheme = resolved;
         var meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute('content', isDark ? '#050505' : '#059669');
+        if (meta) meta.setAttribute('content', isDark ? '#0a0f0d' : '#f2f5f3');
         var statusBar = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
         if (statusBar) statusBar.setAttribute('content', isDark ? 'black-translucent' : 'default');
       })();
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="boot-splash"><img src="/favicon.svg" alt="" width="64" height="64" /><span></span></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

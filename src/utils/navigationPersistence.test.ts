@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import {
   MAX_NAV_RESTORE_AGE_MS,
   clearPersistedNavigationState,
-  getMobileNavIndicatorIndex,
   loadPersistedNavigationState,
   makeNavStateStorageKey,
   savePersistedNavigationState,
@@ -22,27 +21,6 @@ function makeStorage(initial: Record<string, string> = {}): Storage {
     clear: () => map.clear(),
   } as Storage;
 }
-
-test('getMobileNavIndicatorIndex maps tabs accurately for 3-tab and 4-tab layouts', () => {
-  assert.equal(getMobileNavIndicatorIndex('sessions', false), 0);
-  assert.equal(getMobileNavIndicatorIndex('rsvp', false), 0);
-  assert.equal(getMobileNavIndicatorIndex('leaderboard', false), 1);
-  assert.equal(getMobileNavIndicatorIndex('clubs', false), 2);
-  assert.equal(getMobileNavIndicatorIndex('users', false), -1);
-  assert.equal(getMobileNavIndicatorIndex('users', true), 3);
-  assert.equal(getMobileNavIndicatorIndex('profile', true), -1);
-  assert.equal(getMobileNavIndicatorIndex('gear', true), -1);
-  assert.equal(getMobileNavIndicatorIndex('settings', true), -1);
-});
-
-test('getMobileNavIndicatorIndex shifts indices cleanly when Standings is hidden', () => {
-  assert.equal(getMobileNavIndicatorIndex('sessions', false, false), 0);
-  assert.equal(getMobileNavIndicatorIndex('rsvp', true, false), 0);
-  assert.equal(getMobileNavIndicatorIndex('leaderboard', false, false), -1);
-  assert.equal(getMobileNavIndicatorIndex('clubs', false, false), 1);
-  assert.equal(getMobileNavIndicatorIndex('users', true, false), 2);
-  assert.equal(getMobileNavIndicatorIndex('users', false, false), -1);
-});
 
 test('save and load persisted navigation & log-match draft across reloads', () => {
   const storage = makeStorage();

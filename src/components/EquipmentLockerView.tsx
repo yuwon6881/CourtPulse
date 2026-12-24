@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Feather, Plus, X } from 'lucide-react';
-import { BadmintonRacketIcon } from './ui/BadmintonIcons';
-import { AnimatePresence, motion } from 'motion/react';
+import { Feather, Plus } from 'lucide-react';
+import { motion } from 'motion/react';
 import type { EquipmentLockerViewProps, UsageProfilePreset } from '../types/equipment';
 import {
   INITIAL_CONSUMABLES,
@@ -13,7 +12,7 @@ import { createEquipmentIndex } from '../utils/equipmentIndex';
 import { getUsageProfileConfig, todayIsoDate } from '../utils/equipmentMath';
 import { EMPTY_EQUIPMENT_STORE, type EquipmentStoreState } from '../utils/equipmentStorage';
 import { useEquipmentStore } from './useEquipmentStore';
-import { EquipmentLockerStats, EquipmentSyncNote } from './EquipmentLockerSummary';
+import { EquipmentLockerStats } from './EquipmentLockerSummary';
 import { EquipmentSection } from './EquipmentSection';
 import {
   type AddRacketPayload,
@@ -43,8 +42,15 @@ import {
 import { EquipmentRacketRow } from './EquipmentRacketRow';
 import { EquipmentShuttleTubeRow } from './EquipmentShuttleTubeRow';
 import { EquipmentStringingHistory } from './EquipmentStringingHistory';
+import { CARE_LABEL, careSummary } from './gear/gearWording';
+import { BadmintonRacketIcon } from './ui/BadmintonIcons';
 import { Button } from './ui/Button';
-import { SegmentedControl } from './ui/FormControls';
+import { EmptyState } from './ui/EmptyState';
+import { FormAlertBanner, SegmentedControl } from './ui/FormControls';
+import { listContainer, listItem } from './ui/motion';
+import { PageHeader } from './ui/PageHeader';
+import { Skeleton } from './ui/Skeleton';
+import { Toast } from './ui/Toast';
 
 const IS_DEV_MODE = Boolean(import.meta.env.DEV);
 
@@ -57,7 +63,7 @@ const DEV_SEED_EQUIPMENT_STORE: EquipmentStoreState = {
 
 const PROFILE_OPTIONS: { value: UsageProfilePreset; label: string }[] = (
   ['cost_saving', 'balanced', 'performance'] as const
-).map((value) => ({ value, label: getUsageProfileConfig(value).label }));
+).map((value) => ({ value, label: CARE_LABEL[value] }));
 
 const CARE_SCHEDULE_PREF_KEY = 'courtpulse_care_schedule_pref_v1';
 
@@ -159,7 +165,7 @@ export const EquipmentLockerView: React.FC<EquipmentLockerViewProps> = ({
     saveRememberedCarePreset(player.id, preset);
     setRememberedPreset(preset);
     setStore((prev) => setPlayerProfilePreset(prev, player.id, preset));
-    setFeedback(`Care schedule set to ${getUsageProfileConfig(preset).label}`);
+    setFeedback(`Care schedule set to ${CARE_LABEL[preset].toLowerCase()}`);
   };
 
   const handleRestring = useCallback(
@@ -168,7 +174,7 @@ export const EquipmentLockerView: React.FC<EquipmentLockerViewProps> = ({
         restringRacket(prev, payload, { today, newLogId: `slog-${Date.now()}` })
       );
       setFeedback(
-        `Restrung ${racketLabel(payload.racketId)} (${payload.stringModel} at ${payload.mainTensionLbs} lbs)`
+        `${racketLabel(payload.racketId)} restrung at ${payload.mainTensionLbs} lbs`
       );
     },
     [today, racketLabel]
@@ -195,7 +201,7 @@ export const EquipmentLockerView: React.FC<EquipmentLockerViewProps> = ({
   const handleMarkSnapped = useCallback(
     (racketId: string) => {
       setStore((prev) => markRacketStringSnapped(prev, racketId, today));
-      setFeedback(`Marked ${racketLabel(racketId)} as snapped`);
+      setFeedback(`${racketLabel(racketId)} needs a restring`);
     },
     [today, racketLabel]
   );
@@ -203,7 +209,7 @@ export const EquipmentLockerView: React.FC<EquipmentLockerViewProps> = ({
   const handleRewrapGrip = useCallback(
     (racketId: string) => {
       setStore((prev) => rewrapRacketGrip(prev, racketId, today));
-      setFeedback(`Fresh grip wrapped on ${racketLabel(racketId)}`);
+      setFeedback(`Fresh grip on ${racketLabel(racketId)}`);
     },
     [today, racketLabel]
   );
@@ -211,7 +217,7 @@ export const EquipmentLockerView: React.FC<EquipmentLockerViewProps> = ({
   const handleChangeGrip = useCallback(
     (payload: GripChangePayload) => {
       setStore((prev) => changeRacketGrip(prev, payload));
-      setFeedback(`Updated grip on ${racketLabel(payload.racketId)} (${payload.gripBrandModel})`);
+      setFeedback(`${payload.gripBrandModel} is now on ${racketLabel(payload.racketId)}`);
     },
     [racketLabel]
   );
@@ -226,13 +232,13 @@ export const EquipmentLockerView: React.FC<EquipmentLockerViewProps> = ({
         logId: `slog-init-${stamp}`,
       })
     );
-    setFeedback(`Added ${payload.model}`);
+    setFeedback(`${payload.nickname || payload.model} added`);
   };
 
   const handleUseShuttle = useCallback(
     (tubeId: string) => {
       setStore((prev) => takeShuttleFromTube(prev, tubeId));
-      setFeedback(`Used 1 shuttle from ${tubeLabel(tubeId)}`);
+      setFeedback(`Took one shuttle from ${tubeLabel(tubeId)}`);
     },
     [tubeLabel]
   );
@@ -240,7 +246,7 @@ export const EquipmentLockerView: React.FC<EquipmentLockerViewProps> = ({
   const handleFinishTube = useCallback(
     (tubeId: string) => {
       setStore((prev) => finishShuttleTube(prev, tubeId));
-      setFeedback(`${tubeLabel(tubeId)} marked empty`);
+      setFeedback(`${tubeLabel(tubeId)} is empty`);
     },
     [tubeLabel]
   );
@@ -256,7 +262,7 @@ export const EquipmentLockerView: React.FC<EquipmentLockerViewProps> = ({
   const handleRemoveTube = useCallback(
     (tubeId: string) => {
       setStore((prev) => removeShuttleTube(prev, tubeId));
-      setFeedback(`Removed empty tube (${tubeLabel(tubeId)})`);
+      setFeedback(`${tubeLabel(tubeId)} removed`);
     },
     [tubeLabel]
   );
@@ -265,13 +271,13 @@ export const EquipmentLockerView: React.FC<EquipmentLockerViewProps> = ({
     setStore((prev) =>
       addShuttleTube(prev, payload, { playerId: player.id, today, tubeId: `cons-${Date.now()}` })
     );
-    setFeedback(`Added ${payload.brandModel} (${payload.shuttleCount} shuttles)`);
+    setFeedback(`${payload.brandModel} added with ${payload.shuttleCount} shuttles`);
   };
 
   const handleClearArchived = () => {
     const playerRacketIds = new Set(playerRackets.map((r) => r.id));
     setStore((prev) => clearArchivedStringLogs(prev, playerRacketIds));
-    setFeedback('Cleared old stringing logs. Current strings are kept.');
+    setFeedback('Old strings cleared');
   };
 
   const modalRacketId =
@@ -280,200 +286,168 @@ export const EquipmentLockerView: React.FC<EquipmentLockerViewProps> = ({
     equipmentIndex.activeLogByRacketId.get(modalRacketId) ||
     equipmentIndex.latestLogByRacketId.get(modalRacketId);
 
+  const isSaving = status === 'saving' && canEdit;
+  const openAddRacket = () => setModal({ kind: 'add_racket' });
+  const openAddTube = () => setModal({ kind: 'add_tube' });
+
   return (
-    <div className="space-y-4 sm:space-y-6">
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800 pb-4">
-        <div className="min-w-0">
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-            Gear Locker
-          </h1>
-          <EquipmentSyncNote status={status} canEdit={canEdit} playerName={player.name} />
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between lg:justify-end gap-2.5 sm:gap-3 w-full lg:w-auto shrink-0">
-          <div className="flex flex-wrap items-center gap-2 min-w-0">
-            <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap shrink-0">
-              Care:
-            </span>
-            {canEdit ? (
-              <SegmentedControl
-                size="sm"
-                options={PROFILE_OPTIONS}
-                value={activeProfilePreset}
-                onChange={handleSelectProfilePreset}
-              />
-            ) : (
-              <span className="h-8 px-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center shrink-0">
-                {activeProfileConfig.label}
-              </span>
-            )}
-          </div>
-
-          {isEditable && (
-            <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto shrink-0">
-              <Button size="md" className="w-full sm:w-auto max-sm:min-h-11" onClick={() => setModal({ kind: 'add_tube' })}>
-                <Plus className="w-3.5 h-3.5" />
-                Shuttle tube
-              </Button>
-              <Button size="md" variant="primary" className="w-full sm:w-auto max-sm:min-h-11" onClick={() => setModal({ kind: 'add_racket' })}>
-                <Plus className="w-3.5 h-3.5" />
-                Racket
-              </Button>
-            </div>
-          )}
-        </div>
-      </div>
-
-      <EquipmentLockerStats summary={summary} />
+    <div className="space-y-6">
+      <PageHeader
+        title="Gear locker"
+        subtitle={<span aria-live="polite">{isSaving ? 'Saving…' : 'Strings, grips and shuttles'}</span>}
+        actions={
+          isEditable && (
+            <Button variant="primary" icon={<Plus />} onClick={openAddRacket}>
+              Add racket
+            </Button>
+          )
+        }
+      />
 
       {syncError && (
-        <div
-          role="alert"
-          className="px-4 py-3 rounded-2xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex items-center justify-between gap-3"
-        >
-          <span>{syncError}</span>
-          <button
-            type="button"
-            onClick={retrySync}
-            className="shrink-0 font-semibold underline hover:no-underline cursor-pointer"
-          >
-            Retry now
-          </button>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+          <FormAlertBanner message={syncError} variant="warning" className="flex-1" />
+          <Button onClick={retrySync}>Try again</Button>
         </div>
       )}
 
       {status === 'loading' ? (
-        <div
-          role="status"
-          aria-label="Loading gear"
-          className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start animate-pulse"
-        >
-          <div className="lg:col-span-7 h-72 rounded-2xl bg-slate-100/80 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-800" />
-          <div className="lg:col-span-5 space-y-4">
-            <div className="h-40 rounded-2xl bg-slate-100/80 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-800" />
-            <div className="h-14 rounded-2xl bg-slate-100/80 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-800" />
+        <div role="status" aria-label="Loading gear" className="space-y-6">
+          <Skeleton className="h-28 w-full rounded-2xl" />
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div className="lg:col-span-7 space-y-4">
+              <Skeleton className="h-52 w-full rounded-2xl" />
+              <Skeleton className="h-52 w-full rounded-2xl" />
+            </div>
+            <div className="lg:col-span-5 space-y-4">
+              <Skeleton className="h-40 w-full rounded-2xl" />
+              <Skeleton className="h-14 w-full rounded-2xl" />
+            </div>
           </div>
         </div>
       ) : (
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        <EquipmentSection
-          title="Rackets, Strings & Grips"
-          icon={<BadmintonRacketIcon className="w-3.5 h-3.5" />}
-          tone="emerald"
-          count={playerRackets.length}
-          className="lg:col-span-7"
-        >
-          {playerRackets.length === 0 ? (
-            <div className="p-10 text-center space-y-3">
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                No rackets in {player.name}&apos;s locker yet.
-              </p>
-              {isEditable && (
-                <Button variant="primary" className="hidden sm:inline-flex" onClick={() => setModal({ kind: 'add_racket' })}>
-                  <Plus className="w-3.5 h-3.5" />
-                  Add racket
-                </Button>
+        <>
+          {(playerRackets.length > 0 || shuttleTubes.length > 0) && <EquipmentLockerStats summary={summary} />}
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <EquipmentSection
+              title="Rackets"
+              count={playerRackets.length || undefined}
+              className="lg:col-span-7"
+            >
+              {playerRackets.length === 0 ? (
+                <EmptyState
+                  icon={<BadmintonRacketIcon />}
+                  title="No rackets yet"
+                  action={
+                    isEditable && (
+                      <Button icon={<Plus />} onClick={openAddRacket}>
+                        Add racket
+                      </Button>
+                    )
+                  }
+                >
+                  Add one to track its string and grip, and know when each is due.
+                </EmptyState>
+              ) : (
+                <motion.div variants={listContainer} initial="hidden" animate="shown" className="space-y-4">
+                  {playerRackets.map((racket) => {
+                    const rec = equipmentIndex.durationRecByRacketId.get(racket.id);
+                    const gripStatus = equipmentIndex.gripStatusByRacketId.get(racket.id);
+                    if (!rec || !gripStatus) return null;
+                    return (
+                      <motion.div key={racket.id} variants={listItem}>
+                        <EquipmentRacketRow
+                          racket={racket}
+                          today={today}
+                          currentLog={equipmentIndex.activeLogByRacketId.get(racket.id)}
+                          latestLog={equipmentIndex.latestLogByRacketId.get(racket.id)}
+                          durationRec={rec}
+                          gripStatus={gripStatus}
+                          profilePreset={activeProfilePreset}
+                          readOnly={!isEditable}
+                          onOpenRestring={(id) => setModal({ kind: 'restring', racketId: id })}
+                          onQuickRepeatRestring={handleQuickRepeatRestring}
+                          onMarkSnapped={handleMarkSnapped}
+                          onResetGrip={handleRewrapGrip}
+                          onOpenChangeGrip={(id) => setModal({ kind: 'grip', racketId: id })}
+                        />
+                      </motion.div>
+                    );
+                  })}
+                </motion.div>
               )}
-            </div>
-          ) : (
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
-              {playerRackets.map((racket) => {
-                const rec = equipmentIndex.durationRecByRacketId.get(racket.id);
-                const gripStatus = equipmentIndex.gripStatusByRacketId.get(racket.id);
-                if (!rec || !gripStatus) return null;
-                return (
-                  <EquipmentRacketRow
-                    key={racket.id}
-                    racket={racket}
-                    currentLog={equipmentIndex.activeLogByRacketId.get(racket.id)}
-                    latestLog={equipmentIndex.latestLogByRacketId.get(racket.id)}
-                    durationRec={rec}
-                    gripStatus={gripStatus}
-                    profilePreset={activeProfilePreset}
-                    readOnly={!isEditable}
-                    onOpenRestring={(id) => setModal({ kind: 'restring', racketId: id })}
-                    onQuickRepeatRestring={handleQuickRepeatRestring}
-                    onMarkSnapped={handleMarkSnapped}
-                    onResetGrip={handleRewrapGrip}
-                    onOpenChangeGrip={(id) => setModal({ kind: 'grip', racketId: id })}
-                  />
-                );
-              })}
-            </div>
-          )}
-        </EquipmentSection>
+            </EquipmentSection>
 
-        <div className="lg:col-span-5 space-y-4">
-          <EquipmentSection
-            title="Shuttle Tubes"
-            icon={<Feather className="w-3.5 h-3.5" />}
-            tone="amber"
-            count={shuttleTubes.length}
-            delay={0.05}
-          >
-            {shuttleTubes.length === 0 ? (
-              <div className="p-6 text-center space-y-3">
-                <p className="text-xs text-slate-400 dark:text-slate-500">No shuttle tubes recorded.</p>
-                {isEditable && (
-                  <Button size="sm" className="hidden sm:inline-flex" onClick={() => setModal({ kind: 'add_tube' })}>
-                    <Plus className="w-3.5 h-3.5" />
-                    Add tube
-                  </Button>
+            <div className="lg:col-span-5 space-y-6 min-w-0">
+              <EquipmentSection
+                title="Shuttle tubes"
+                count={shuttleTubes.length || undefined}
+                action={
+                  isEditable && (
+                    <Button size="sm" icon={<Plus />} onClick={openAddTube}>
+                      Add tube
+                    </Button>
+                  )
+                }
+              >
+                {shuttleTubes.length === 0 ? (
+                  <EmptyState icon={<Feather />} title="No shuttles yet" size="inline" className="surface">
+                    Add a tube and tick shuttles off as you use them.
+                  </EmptyState>
+                ) : (
+                  <ul className="surface px-4 sm:px-5 divide-y divide-slate-200/70 dark:divide-white/6">
+                    {shuttleTubes.map((tube) => (
+                      <EquipmentShuttleTubeRow
+                        key={tube.id}
+                        tube={tube}
+                        today={today}
+                        lowThreshold={activeProfileConfig.shuttleLowThreshold}
+                        readOnly={!isEditable}
+                        onUseShuttle={handleUseShuttle}
+                        onFinishTube={handleFinishTube}
+                        onRestockTube={handleRestockTube}
+                        onRemoveFinishedTube={handleRemoveTube}
+                      />
+                    ))}
+                  </ul>
                 )}
-              </div>
-            ) : (
-              <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                {shuttleTubes.map((tube) => (
-                  <EquipmentShuttleTubeRow
-                    key={tube.id}
-                    tube={tube}
-                    lowThreshold={activeProfileConfig.shuttleLowThreshold}
-                    readOnly={!isEditable}
-                    onUseShuttle={handleUseShuttle}
-                    onFinishTube={handleFinishTube}
-                    onRestockTube={handleRestockTube}
-                    onRemoveFinishedTube={handleRemoveTube}
-                  />
-                ))}
-              </div>
-            )}
-          </EquipmentSection>
+              </EquipmentSection>
 
-          <EquipmentStringingHistory
-            playerId={player.id}
-            today={today}
-            playerRackets={playerRackets}
-            racketById={racketById}
-            sortedLogs={equipmentIndex.playerStringLogsSorted}
-            onClearArchived={isEditable ? handleClearArchived : undefined}
-          />
-        </div>
-      </div>
+              <section aria-label="Care schedule" className="surface p-4 sm:p-5">
+                <h2 className="text-base font-bold text-slate-900 dark:text-white">Care schedule</h2>
+                {canEdit ? (
+                  <SegmentedControl
+                    fullWidth
+                    className="mt-3"
+                    options={PROFILE_OPTIONS}
+                    value={activeProfilePreset}
+                    onChange={handleSelectProfilePreset}
+                  />
+                ) : (
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white mt-1">
+                    {CARE_LABEL[activeProfilePreset]}
+                  </p>
+                )}
+                <p className="text-xs text-slate-600 dark:text-slate-400 mt-3 text-pretty">
+                  {careSummary(activeProfilePreset)}
+                </p>
+              </section>
+
+              <EquipmentStringingHistory
+                playerId={player.id}
+                today={today}
+                playerRackets={playerRackets}
+                racketById={racketById}
+                sortedLogs={equipmentIndex.playerStringLogsSorted}
+                onClearArchived={isEditable ? handleClearArchived : undefined}
+              />
+            </div>
+          </div>
+        </>
       )}
 
-      <AnimatePresence>
-        {feedback && (
-          <motion.div
-            role="status"
-            aria-live="polite"
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 12, transition: { duration: 0.12, ease: 'easeIn' } }}
-            transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-            className="fixed bottom-20 md:bottom-4 right-4 left-4 sm:left-auto z-50 sm:max-w-sm bg-slate-900 dark:bg-slate-800 text-white border border-transparent dark:border-slate-700 pl-3.5 pr-1.5 py-1.5 rounded-xl shadow-xl shadow-slate-900/20 dark:shadow-black/40 flex items-center justify-between gap-3 text-xs"
-          >
-            <span className="truncate">{feedback}</span>
-            <button
-              type="button"
-              onClick={() => setFeedback('')}
-              aria-label="Dismiss notification"
-              className="h-8 w-8 flex items-center justify-center text-slate-400 hover:text-white rounded-lg shrink-0 cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <Toast message={feedback || null} tone="success" onDismiss={() => setFeedback('')} />
 
       <RestringModal
         isOpen={modal.kind === 'restring'}

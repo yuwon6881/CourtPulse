@@ -1,10 +1,14 @@
 import React from 'react';
 import { motion } from 'motion/react';
 import type { FootwearAndConsumableItem } from '../types/equipment';
+import { gearDate } from './gear/gearWording';
 import { Button } from './ui/Button';
+import { EASE_OUT, hapticTap } from './ui/motion';
+import { NumberTicker } from './ui/NumberTicker';
 
 interface ShuttleTubeRowProps {
   tube: FootwearAndConsumableItem;
+  today: string;
   lowThreshold: number;
   readOnly: boolean;
   onUseShuttle: (tubeId: string) => void;
@@ -14,95 +18,89 @@ interface ShuttleTubeRowProps {
 }
 
 export const EquipmentShuttleTubeRow = React.memo<ShuttleTubeRowProps>(
-  ({ tube, lowThreshold, readOnly, onUseShuttle, onFinishTube, onRestockTube, onRemoveFinishedTube }) => {
+  ({ tube, today, lowThreshold, readOnly, onUseShuttle, onFinishTube, onRestockTube, onRemoveFinishedTube }) => {
     const totalPcs = Math.max(1, tube.maxRecommendedHours || 12);
     const remainingPcs = Math.max(0, totalPcs - tube.hoursOrSessionsUsed);
     const isFinished = remainingPcs === 0;
     const isLow = !isFinished && remainingPcs <= lowThreshold;
 
-    const segmentCount = Math.min(12, totalPcs);
-    const filledSegments = Math.round((remainingPcs / totalPcs) * segmentCount);
+    const pipCount = Math.min(12, totalPcs);
+    const filledPips = Math.round((remainingPcs / totalPcs) * pipCount);
 
     return (
-      <div className="p-4 sm:p-5 space-y-2.5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div className="min-w-0 flex-1 space-y-0.5">
-            <h3 className="text-xs font-bold text-slate-900 dark:text-white truncate">{tube.brandModel}</h3>
-            <p className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
-              Added {tube.acquiredDate}
+      <li className="py-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white truncate">{tube.brandModel}</h3>
+            <p className="text-xs text-slate-600 dark:text-slate-400">
+              {isFinished ? (
+                'Empty'
+              ) : isLow ? (
+                <span className="font-semibold text-amber-700 dark:text-amber-400">Running low</span>
+              ) : (
+                `Added ${gearDate(tube.acquiredDate, today)}`
+              )}
             </p>
           </div>
-
-          {!readOnly && (
-            <div className="grid grid-cols-2 gap-2 sm:gap-1.5 w-full sm:w-52 shrink-0 max-sm:[&>button]:min-h-11">
-              {isFinished ? (
-                <>
-                  <Button size="sm" variant="success" onClick={() => onRestockTube(tube.id)}>
-                    Refill {totalPcs}
-                  </Button>
-                  <Button size="sm" onClick={() => onRemoveFinishedTube(tube.id)}>
-                    Remove
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <Button
-                    size="sm"
-                    onClick={() => onUseShuttle(tube.id)}
-                    aria-label={`Use one shuttle from ${tube.brandModel}`}
-                  >
-                    Use 1
-                  </Button>
-                  <Button size="sm" variant="destructive" onClick={() => onFinishTube(tube.id)}>
-                    Mark empty
-                  </Button>
-                </>
-              )}
-            </div>
-          )}
+          <p className="shrink-0 whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">
+            <NumberTicker value={remainingPcs} className="font-score text-2xl text-slate-900 dark:text-white" /> of{' '}
+            {totalPcs} left
+          </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
-          <div
-            role="meter"
-            aria-label={`${remainingPcs} of ${totalPcs} shuttles left`}
-            aria-valuemin={0}
-            aria-valuemax={totalPcs}
-            aria-valuenow={remainingPcs}
-            className="flex-1 grid gap-1"
-            style={{ gridTemplateColumns: `repeat(${segmentCount}, minmax(0, 1fr))` }}
-          >
-            {Array.from({ length: segmentCount }, (_, idx) => {
-              const isFilled = idx < filledSegments;
-              return (
-                <motion.div
-                  key={idx}
-                  initial={false}
-                  animate={{
-                    scaleY: isFilled ? 1 : 0.78,
-                    opacity: isFilled ? 1 : 0.65,
+        <div
+          role="meter"
+          aria-label={`Shuttles left in ${tube.brandModel}`}
+          aria-valuemin={0}
+          aria-valuemax={totalPcs}
+          aria-valuenow={remainingPcs}
+          className="flex gap-1 mt-2.5"
+        >
+          {Array.from({ length: pipCount }, (_, i) => (
+            <span key={i} className="relative h-2 flex-1 rounded-full overflow-hidden bg-slate-200 dark:bg-slate-700/80">
+              <motion.span
+                initial={{ scaleX: 0 }}
+                animate={{ scaleX: i < filledPips ? 1 : 0 }}
+                transition={{ duration: 0.3, ease: EASE_OUT }}
+                className={`absolute inset-0 origin-left rounded-full ${
+                  isLow ? 'bg-amber-500 dark:bg-amber-400' : 'bg-emerald-600 dark:bg-emerald-400'
+                }`}
+              />
+            </span>
+          ))}
+        </div>
+
+        {!readOnly && (
+          <div className="flex items-center justify-end gap-2 mt-3">
+            {isFinished ? (
+              <>
+                <Button size="sm" variant="ghost" onClick={() => onRemoveFinishedTube(tube.id)}>
+                  Remove
+                </Button>
+                <Button size="sm" variant="tonal" onClick={() => onRestockTube(tube.id)}>
+                  Refill with {totalPcs}
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button size="sm" variant="ghost" onClick={() => onFinishTube(tube.id)}>
+                  Mark empty
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    hapticTap();
+                    onUseShuttle(tube.id);
                   }}
-                  transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                  className={`h-1.5 rounded-full transition-colors duration-300 ${
-                    !isFilled
-                      ? 'bg-slate-200/80 dark:bg-slate-800'
-                      : isLow
-                      ? 'bg-amber-400'
-                      : 'bg-emerald-500'
-                  }`}
-                />
-              );
-            })}
+                  aria-label={`Use one shuttle from ${tube.brandModel}`}
+                >
+                  Use one
+                </Button>
+              </>
+            )}
           </div>
-          <span
-            className={`w-12 text-right text-xs font-mono tabular-nums font-semibold shrink-0 ${
-              isFinished ? 'text-rose-600 dark:text-rose-400' : isLow ? 'text-amber-700 dark:text-amber-400' : 'text-slate-600 dark:text-slate-400'
-            }`}
-          >
-            {isFinished ? '0 left' : `${remainingPcs}/${totalPcs}`}
-          </span>
-        </div>
-      </div>
+        )}
+      </li>
     );
   }
 );

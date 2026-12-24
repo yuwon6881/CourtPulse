@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Activity, CirclePlus, Feather, Hand } from 'lucide-react';
+import { Feather, Hand } from 'lucide-react';
 import type { RacketGearItem } from '../types/equipment';
 import type {
   AddRacketPayload,
@@ -8,12 +8,21 @@ import type {
   RestringPayload,
 } from '../utils/equipmentActions';
 import { getRacketLabel } from '../utils/equipmentActions';
+import { BadmintonRacketIcon } from './ui/BadmintonIcons';
 import { Button } from './ui/Button';
+import { ChoiceChips } from './ui/ChoiceChips';
 import { StyledInput, StyledSelect } from './ui/FormControls';
 import { Modal } from './ui/Modal';
 
 const TENSION_OPTIONS = [22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32];
-const POPULAR_STRINGS = ['Yonex Exbolt 65', 'Yonex BG80', 'Yonex BG65 Ti', 'Yonex Aerobite'];
+const POPULAR_STRINGS = ['Yonex Exbolt 65', 'Yonex BG80', 'Yonex BG65 Ti', 'Yonex Aerobite'].map((value) => ({
+  value,
+  label: value.replace(/^Yonex /, ''),
+}));
+const POPULAR_GRIPS = ['Yonex Super Grap', 'Victor Towel Grip', 'Li-Ning GP1000'].map((value) => ({
+  value,
+  label: value.replace(/^(Yonex|Victor|Li-Ning) /, ''),
+}));
 const DEFAULT_TENSION_LBS = 27;
 const DEFAULT_GAUGE_MM = 0.66;
 const DEFAULT_GRIP_MODEL = 'Yonex Super Grap';
@@ -118,12 +127,12 @@ export const RestringModal: React.FC<RestringModalProps> = ({
     e.preventDefault();
     const trimmedString = stringModel.trim();
     if (!racketId) return;
-    const sErr = !trimmedString ? 'Enter the string model installed.' : '';
+    const sErr = !trimmedString ? 'Enter the string you put in.' : '';
     const dErr =
       !strungAtDate
-        ? 'Select the restring date.'
+        ? 'Pick the day it was strung.'
         : strungAtDate > today
-        ? 'Restring date cannot be in the future.'
+        ? 'Pick today or an earlier day.'
         : '';
     setStringError(sErr);
     setDateError(dErr);
@@ -143,11 +152,12 @@ export const RestringModal: React.FC<RestringModalProps> = ({
   return (
     <Modal
       isOpen={isOpen}
-      title="Log Restring"
-      icon={<Activity className="w-4 h-4" />}
+      title="Restring"
+      description="Log the new string and its condition starts fresh."
+      icon={<BadmintonRacketIcon />}
       onClose={onClose}
       onSubmit={handleSubmit}
-      footer={<ModalActions onCancel={onClose} submitLabel="Save Restring" />}
+      footer={<ModalActions onCancel={onClose} submitLabel="Save restring" />}
     >
       <RacketSelect
         id="restring-racket"
@@ -155,43 +165,33 @@ export const RestringModal: React.FC<RestringModalProps> = ({
         value={racketId}
         onChange={setRacketId}
       />
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         <StyledInput
           id="restring-string-input"
-          label="Installed string"
+          label="String"
           value={stringModel}
           error={stringError}
           onChange={(e) => {
             setStringModel(e.target.value);
             if (stringError) setStringError('');
           }}
-          placeholder="e.g. Yonex Exbolt 65 or BG80"
+          placeholder="Yonex Exbolt 65"
         />
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-1">
-          {POPULAR_STRINGS.map((preset) => (
-            <button
-              key={preset}
-              type="button"
-              onClick={() => {
-                setStringModel(preset);
-                if (stringError) setStringError('');
-              }}
-              className={`h-9 sm:h-6 px-2.5 sm:px-2 rounded-lg sm:rounded-md text-xs sm:text-[11px] font-medium transition-colors cursor-pointer ${
-                stringModel.trim() === preset
-                  ? 'bg-emerald-600 text-white'
-                  : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300'
-              }`}
-            >
-              {preset.replace(/^Yonex /, '')}
-            </button>
-          ))}
-        </div>
+        <ChoiceChips
+          label="Popular strings"
+          options={POPULAR_STRINGS}
+          value={stringModel.trim()}
+          onChange={(preset) => {
+            setStringModel(preset);
+            if (stringError) setStringError('');
+          }}
+        />
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <TensionSelect id="restring-tension" value={tensionLbs} onChange={setTensionLbs} />
         <StyledInput
           id="restring-date-input"
-          label="Restring date"
+          label="Strung on"
           type="date"
           max={today}
           value={strungAtDate}
@@ -244,12 +244,12 @@ export const ChangeGripModal: React.FC<ChangeGripModalProps> = ({
     e.preventDefault();
     const trimmedGrip = gripBrandModel.trim();
     if (!racketId) return;
-    const gErr = !trimmedGrip ? 'Enter the grip brand or model.' : '';
+    const gErr = !trimmedGrip ? 'Enter the grip you put on.' : '';
     const dErr =
       !wrappedAtDate
-        ? 'Select the wrap date.'
+        ? 'Pick the day it was wrapped.'
         : wrappedAtDate > today
-        ? 'Wrap date cannot be in the future.'
+        ? 'Pick today or an earlier day.'
         : '';
     setGripError(gErr);
     setDateError(dErr);
@@ -266,11 +266,11 @@ export const ChangeGripModal: React.FC<ChangeGripModalProps> = ({
   return (
     <Modal
       isOpen={isOpen}
-      title="Change Grip"
-      icon={<Hand className="w-4 h-4" />}
+      title="Change grip"
+      icon={<Hand />}
       onClose={onClose}
       onSubmit={handleSubmit}
-      footer={<ModalActions onCancel={onClose} submitLabel="Save Grip" />}
+      footer={<ModalActions onCancel={onClose} submitLabel="Save grip" />}
     >
       <RacketSelect
         id="grip-modal-racket"
@@ -278,20 +278,31 @@ export const ChangeGripModal: React.FC<ChangeGripModalProps> = ({
         value={racketId}
         onChange={setRacketId}
       />
-      <StyledInput
-        id="grip-modal-model-input"
-        label="Installed grip"
-        value={gripBrandModel}
-        error={gripError}
-        onChange={(e) => {
-          setGripBrandModel(e.target.value);
-          if (gripError) setGripError('');
-        }}
-        placeholder="e.g. Yonex Super Grap (White) or Victor Towel Grip"
-      />
+      <div className="space-y-2">
+        <StyledInput
+          id="grip-modal-model-input"
+          label="Grip"
+          value={gripBrandModel}
+          error={gripError}
+          onChange={(e) => {
+            setGripBrandModel(e.target.value);
+            if (gripError) setGripError('');
+          }}
+          placeholder="Yonex Super Grap"
+        />
+        <ChoiceChips
+          label="Popular grips"
+          options={POPULAR_GRIPS}
+          value={gripBrandModel.trim()}
+          onChange={(preset) => {
+            setGripBrandModel(preset);
+            if (gripError) setGripError('');
+          }}
+        />
+      </div>
       <StyledInput
         id="grip-modal-date-input"
-        label="Wrap date"
+        label="Wrapped on"
         type="date"
         max={today}
         value={wrappedAtDate}
@@ -345,13 +356,13 @@ export const AddRacketModal: React.FC<AddRacketModalProps> = ({
     e.preventDefault();
     const trimmedModel = racketModel.trim();
     const trimmedString = installedString.trim();
-    const mErr = !trimmedModel ? 'Enter the racket brand and model.' : '';
-    const sErr = !trimmedString ? 'Enter the installed string model.' : '';
+    const mErr = !trimmedModel ? 'Enter the racket’s brand and model.' : '';
+    const sErr = !trimmedString ? 'Enter the string it has now.' : '';
     const dErr =
       !strungAtDate
-        ? 'Select the stringing date.'
+        ? 'Pick the day it was strung.'
         : strungAtDate > today
-        ? 'Date cannot be in the future.'
+        ? 'Pick today or an earlier day.'
         : '';
 
     setModelError(mErr);
@@ -376,13 +387,14 @@ export const AddRacketModal: React.FC<AddRacketModalProps> = ({
   return (
     <Modal
       isOpen={isOpen}
-      title="Add Racket"
-      icon={<CirclePlus className="w-4 h-4" />}
+      title="Add racket"
+      icon={<BadmintonRacketIcon />}
+      size="lg"
       onClose={onClose}
       onSubmit={handleSubmit}
-      footer={<ModalActions onCancel={onClose} submitLabel="Add Racket" />}
+      footer={<ModalActions onCancel={onClose} submitLabel="Add racket" />}
     >
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <StyledInput
           id="racket-model-input"
           label="Racket model"
@@ -392,7 +404,7 @@ export const AddRacketModal: React.FC<AddRacketModalProps> = ({
             setRacketModel(e.target.value);
             if (modelError) setModelError('');
           }}
-          placeholder="e.g. Yonex Astrox 88D Pro"
+          placeholder="Yonex Astrox 88D Pro"
         />
         <StyledInput
           id="racket-custom-label"
@@ -400,30 +412,30 @@ export const AddRacketModal: React.FC<AddRacketModalProps> = ({
           hint="Optional"
           value={nickname}
           onChange={(e) => setNickname(e.target.value)}
-          placeholder="e.g. Doubles #1"
+          placeholder="Doubles racket"
         />
         <StyledInput
           id="racket-string-input"
-          label="Installed string"
+          label="String"
           value={installedString}
           error={stringError}
           onChange={(e) => {
             setInstalledString(e.target.value);
             if (stringError) setStringError('');
           }}
-          placeholder="e.g. Yonex Exbolt 65"
+          placeholder="Yonex Exbolt 65"
         />
         <StyledInput
           id="racket-grip-input"
-          label="Installed grip"
+          label="Grip"
           value={installedGrip}
           onChange={(e) => setInstalledGrip(e.target.value)}
-          placeholder="e.g. Yonex Super Grap"
+          placeholder="Yonex Super Grap"
         />
         <TensionSelect id="racket-tension" value={tensionLbs} onChange={setTensionLbs} />
         <StyledInput
           id="racket-strung-date"
-          label="Strung & wrapped on"
+          label="Strung and wrapped on"
           type="date"
           max={today}
           value={strungAtDate}
@@ -469,7 +481,7 @@ export const AddShuttleTubeModal: React.FC<AddShuttleTubeModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = brandModel.trim();
-    const bErr = !trimmed ? 'Enter the shuttle brand or model.' : '';
+    const bErr = !trimmed ? 'Enter the shuttle’s brand or model.' : '';
     const cErr = !isCountValid
       ? 'Enter a whole number between 1 and 24.'
       : '';
@@ -484,31 +496,31 @@ export const AddShuttleTubeModal: React.FC<AddShuttleTubeModalProps> = ({
   return (
     <Modal
       isOpen={isOpen}
-      title="Add Shuttle Tube"
-      icon={<Feather className="w-4 h-4" />}
+      title="Add tube"
+      icon={<Feather />}
       onClose={onClose}
       onSubmit={handleSubmit}
       footer={
         <ModalActions
           onCancel={onClose}
-          submitLabel={isCountValid ? `Add Tube (${shuttleCount})` : 'Add Tube'}
+          submitLabel="Add tube"
         />
       }
     >
       <StyledInput
         id="shuttle-tube-description"
-        label="Shuttle brand or model"
+        label="Shuttle"
         value={brandModel}
         error={brandError}
         onChange={(e) => {
           setBrandModel(e.target.value);
           if (brandError) setBrandError('');
         }}
-        placeholder="e.g. Yonex AS-50 or RSL Classic"
+        placeholder="Yonex AS-50"
       />
       <StyledInput
         id="shuttle-tube-quantity"
-        label="Shuttles per tube"
+        label="How many shuttles"
         type="number"
         inputMode="numeric"
         value={shuttleCountText}

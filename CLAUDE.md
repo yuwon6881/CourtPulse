@@ -82,6 +82,8 @@ When writing a prompt for Gemini, include this block verbatim:
 
 ## Conventions
 
+- `docs/DESIGN.md` is the design contract (colour, type, wording, components, motion, widths to check). Read it before
+  changing anything visible, and include it when briefing Gemini on UI work.
 - Source files are stored with LF line endings in git (a Windows checkout may show CRLF through autocrlf). When scripting
   edits keep whatever the file in front of you uses (`git ls-files --eol <file>` shows both).
 - Club time is the club's IANA `timezone` (default `Asia/Singapore`); never use the device's zone for

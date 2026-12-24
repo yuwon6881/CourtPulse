@@ -1,103 +1,161 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+ * CourtPulse design tokens. The contract (when to use what) is docs/DESIGN.md.
+ * Neutrals carry a slight court-green bias; `emerald` IS the brand scale, `slate` IS the neutral
+ * scale, so every existing utility resolves to this palette.
+ */
 @theme {
-  --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
-  --font-display: 'Bricolage Grotesque', system-ui, -apple-system, sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  /* One variable family: normal width for text, wide for titles, condensed for the scoreboard. */
+  --font-sans: 'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* `font-mono` marks figures: same family with tabular numerals, never a code face. */
+  --font-mono: 'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono--font-feature-settings: 'tnum' 1, 'lnum' 1;
+
+  --text-3xs: 0.6875rem;
+  --text-3xs--line-height: 1rem;
+  --text-2xs: 0.75rem;
+  --text-2xs--line-height: 1.0625rem;
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.1875rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.375rem;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.1875rem;
+  --text-lg--line-height: 1.5625rem;
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 1.6875rem;
+  --text-2xl: 1.75rem;
+  --text-2xl--line-height: 2.0625rem;
+  --text-3xl: 2.125rem;
+  --text-3xl--line-height: 2.375rem;
+
+  --radius-md: 0.5rem;
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1.25rem;
+  --radius-3xl: 1.75rem;
+
+  /* Court mat green */
+  --color-emerald-50: #edf8f3;
+  --color-emerald-100: #d5efe3;
+  --color-emerald-200: #addfc9;
+  --color-emerald-300: #7acaa8;
+  --color-emerald-400: #45b088;
+  --color-emerald-500: #1d946c;
+  --color-emerald-600: #0b7756;
+  --color-emerald-700: #086046;
+  --color-emerald-800: #094c39;
+  --color-emerald-900: #083e30;
+  --color-emerald-950: #05261d;
+
+  /* Cork: money that is owed, deadlines, penalties */
+  --color-amber-50: #fdf6ea;
+  --color-amber-100: #faead0;
+  --color-amber-200: #f3d5a0;
+  --color-amber-300: #ebbc68;
+  --color-amber-400: #de9f3a;
+  --color-amber-500: #c98320;
+  --color-amber-600: #ab6812;
+  --color-amber-700: #8a5210;
+  --color-amber-800: #6e4113;
+  --color-amber-900: #5a3614;
+  --color-amber-950: #331d08;
+
+  --color-court: #0a6a4d;
+  --color-court-deep: #075641;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @layer base {
   html {
     -webkit-tap-highlight-color: transparent;
     overflow-x: clip;
-    scroll-behavior: smooth;
-    background-color: #f2f4f5;
+    background-color: var(--app-ground);
     color-scheme: light;
-    /* Architectural neutral-mineral graphite scale — light sibling of the obsidian dark tokens */
-    --color-slate-50: #f7f8f9;
-    --color-slate-100: #eef0f2;
-    --color-slate-200: #dfe3e7;
-    --color-slate-300: #cbd1d8;
-    --color-slate-400: #969fa9;
-    --color-slate-500: #66707c;
-    --color-slate-600: #49525e;
-    --color-slate-700: #313842;
-    --color-slate-800: #1d2229;
-    --color-slate-900: #111418;
-    --color-slate-950: #090b0e;
-    /* Refined light-mode architectural elevation shadows */
-    --shadow-2xs: 0 1px 2px rgba(15, 20, 26, 0.045), 0 0 0 1px rgba(15, 20, 26, 0.015);
-    --shadow-xs: 0 1px 2px rgba(15, 20, 26, 0.06), 0 3px 8px -2px rgba(15, 20, 26, 0.045);
-    --shadow-sm: 0 2px 4px rgba(15, 20, 26, 0.05), 0 6px 14px -4px rgba(15, 20, 26, 0.055);
+    --app-ground: #f2f5f3;
+    --color-slate-50: #f6f8f7;
+    --color-slate-100: #ecf0ee;
+    --color-slate-200: #e0e6e3;
+    --color-slate-300: #c9d2cd;
+    --color-slate-400: #86938d;
+    --color-slate-500: #5f6e67;
+    --color-slate-600: #48564f;
+    --color-slate-700: #313d37;
+    --color-slate-800: #1d2722;
+    --color-slate-900: #121a16;
+    --color-slate-950: #0a100d;
+    --shadow-2xs: 0 1px 1px rgba(12, 32, 24, 0.05);
+    --shadow-xs: 0 1px 2px rgba(12, 32, 24, 0.07);
+    --shadow-sm: 0 1px 2px rgba(12, 32, 24, 0.05), 0 8px 20px -10px rgba(12, 32, 24, 0.12);
+    --shadow-md: 0 2px 4px rgba(12, 32, 24, 0.05), 0 16px 32px -14px rgba(12, 32, 24, 0.2);
+    --surface-shadow: 0 0 0 1px rgba(12, 32, 24, 0.055), 0 1px 2px rgba(12, 32, 24, 0.04);
+    --surface-shadow-hover: 0 0 0 1px rgba(12, 32, 24, 0.09), 0 14px 30px -16px rgba(12, 32, 24, 0.24);
   }
 
   html.dark {
-    background-color: #050505;
     color-scheme: dark;
-    --color-slate-50: #fafafa;
-    --color-slate-100: #f3f4f6;
-    --color-slate-200: #e5e7eb;
-    --color-slate-300: #d1d5db;
-    --color-slate-400: #9ca3af;
-    --color-slate-500: #717884;
-    --color-slate-600: #4b5260;
-    --color-slate-700: #282c34;
-    --color-slate-800: #1b1e24;
-    --color-slate-900: #111317;
-    --color-slate-950: #090a0d;
-    --shadow-2xs: 0 1px 0 rgba(0, 0, 0, 0.25);
-    --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.32);
-    --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.36);
+    --app-ground: #0a0f0d;
+    --color-slate-50: #f7faf8;
+    --color-slate-100: #eef3f0;
+    --color-slate-200: #dee6e2;
+    --color-slate-300: #c5d0ca;
+    --color-slate-400: #9eaca5;
+    --color-slate-500: #7f8d87;
+    --color-slate-600: #4a5852;
+    --color-slate-700: #2d3934;
+    --color-slate-800: #1e2823;
+    --color-slate-900: #141b18;
+    --color-slate-950: #0c1210;
+    --color-court: #0b5a43;
+    --color-court-deep: #084635;
+    --shadow-2xs: none;
+    --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.34);
+    --shadow-md: 0 16px 32px -14px rgba(0, 0, 0, 0.6);
+    --surface-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.055);
+    --surface-shadow-hover: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
   }
 
   body {
     font-family: var(--font-sans);
-    background-color: #f2f4f5;
-    background-image:
-      radial-gradient(ellipse 90% 42% at 50% -10%, rgba(16, 185, 129, 0.06), transparent 68%),
-      linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, rgba(242, 244, 245, 0) 220px);
-    color: #111418;
+    background-color: var(--app-ground);
+    color: var(--color-slate-900);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
     overflow-x: clip;
-    transition: background-color 180ms ease, color 180ms ease;
   }
 
   html.dark body {
-    background-color: #050505;
-    background-image: none;
-    color: #f3f4f6;
+    color: var(--color-slate-100);
   }
 
   h1, h2, h3, .font-display {
-    letter-spacing: -0.022em;
+    font-stretch: 108%;
+    letter-spacing: -0.018em;
     text-wrap: balance;
   }
 
   ::selection {
-    background-color: #d1fae5;
-    color: #064e3b;
-  }
-
-  html.dark ::selection {
-    background-color: rgba(16, 185, 129, 0.28);
-    color: #ecfdf5;
+    background-color: var(--color-emerald-200);
+    color: var(--color-emerald-950);
   }
 
   :focus-visible {
-    outline: 2px solid #10b981;
+    outline: 2px solid var(--color-emerald-500);
     outline-offset: 2px;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    html {
-      scroll-behavior: auto !important;
-    }
     *, *::before, *::after {
       scroll-behavior: auto !important;
       animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
     }
   }
@@ -107,27 +165,118 @@
     margin: 0 !important;
   }
 
-  /* Custom subtle scrollbars */
   ::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+    width: 8px;
+    height: 8px;
   }
   ::-webkit-scrollbar-track {
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: #cbd1d8;
+    background: var(--color-slate-300);
     border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
   }
-  ::-webkit-scrollbar-thumb:hover {
-    background: #969fa9;
+  html.dark ::-webkit-scrollbar-thumb {
+    background-color: var(--color-slate-700);
+  }
+}
+
+@layer components {
+  /* The one raised surface. Hairline comes from the shadow, so nested content never doubles borders. */
+  .surface {
+    background-color: #fff;
+    border-radius: var(--radius-2xl);
+    box-shadow: var(--surface-shadow);
+  }
+  html.dark .surface {
+    background-color: var(--color-slate-900);
+  }
+  .surface-interactive {
+    transition: box-shadow 200ms var(--ease-out-expo), transform 200ms var(--ease-out-expo);
+  }
+  @media (hover: hover) {
+    .surface-interactive:hover {
+      box-shadow: var(--surface-shadow-hover);
+      transform: translateY(-1px);
+    }
+  }
+  .surface-interactive:active {
+    transform: scale(0.992);
   }
 
-  html.dark ::-webkit-scrollbar-thumb {
-    background: #282c34;
+  /* Quiet inset area inside a surface */
+  .inset-panel {
+    background-color: var(--color-slate-50);
+    border-radius: var(--radius-xl);
   }
-  html.dark ::-webkit-scrollbar-thumb:hover {
-    background: #3f4654;
+  html.dark .inset-panel {
+    background-color: color-mix(in oklab, var(--color-slate-800) 55%, transparent);
+  }
+
+  /* Scoreboard figures: times, scores, headcounts, ratings shown large */
+  .font-score {
+    font-family: var(--font-sans);
+    font-stretch: 76%;
+    font-weight: 700;
+    font-feature-settings: 'tnum' 1, 'lnum' 1;
+    letter-spacing: -0.005em;
+  }
+
+  /* Player avatars: a stable tint per person */
+  .avatar-tone-0 { background-color: #d3ebdf; color: #0c5039; }
+  .avatar-tone-1 { background-color: #f6e3c3; color: #6b430f; }
+  .avatar-tone-2 { background-color: #d5e5f3; color: #1f4b70; }
+  .avatar-tone-3 { background-color: #f5d9d3; color: #7b3325; }
+  .avatar-tone-4 { background-color: #e3ddf2; color: #4b3a7a; }
+  .avatar-tone-5 { background-color: #dfe8c4; color: #49570f; }
+  .avatar-tone-6 { background-color: #f3d8e4; color: #742f51; }
+  .avatar-tone-7 { background-color: #cfe9ea; color: #14525a; }
+  html.dark .avatar-tone-0 { background-color: #184837; color: #a6dfc7; }
+  html.dark .avatar-tone-1 { background-color: #4a3414; color: #f0cc8c; }
+  html.dark .avatar-tone-2 { background-color: #1f3e58; color: #aed2ef; }
+  html.dark .avatar-tone-3 { background-color: #552b22; color: #f3b9ab; }
+  html.dark .avatar-tone-4 { background-color: #382f58; color: #cbbdf0; }
+  html.dark .avatar-tone-5 { background-color: #3a4417; color: #d0df93; }
+  html.dark .avatar-tone-6 { background-color: #532740; color: #efb4d1; }
+  html.dark .avatar-tone-7 { background-color: #17434a; color: #a0dde2; }
+
+  .skeleton {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--color-slate-200);
+    border-radius: var(--radius-lg);
+  }
+  html.dark .skeleton {
+    background-color: var(--color-slate-800);
+  }
+  .skeleton::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background-image: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+    animation: skeleton-sweep 1.5s ease-in-out infinite;
+  }
+  html.dark .skeleton::after {
+    background-image: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.06), transparent);
+  }
+}
+
+@keyframes skeleton-sweep {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* Court lines draw themselves in once when the panel first appears */
+@keyframes court-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
   }
 }
 

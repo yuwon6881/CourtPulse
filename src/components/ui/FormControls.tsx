@@ -22,7 +22,9 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { backdropClose } from '../../utils/backdropClose';
+import { Button } from './Button';
+import { Dialog, DialogBody, DialogFooter, DialogHeader } from './Dialog';
+import { SPRING } from './motion';
 
 interface ParsedOption {
   value: string;
@@ -103,7 +105,7 @@ export const StyledSelect: React.FC<StyledSelectProps> = ({
   containerClassName = '',
   className = '',
   children,
-  id,
+  id: idProp,
   icon,
   value,
   defaultValue,
@@ -111,6 +113,8 @@ export const StyledSelect: React.FC<StyledSelectProps> = ({
   onChange,
   'aria-label': ariaLabel,
 }) => {
+  const autoId = useId();
+  const id = idProp ?? autoId;
   const [open, setOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [highlightedIndex, setHighlightedIndex] = useState<number>(-1);
@@ -333,7 +337,7 @@ export const StyledSelect: React.FC<StyledSelectProps> = ({
           {label && (
             <label
               htmlFor={id}
-              className={`text-xs font-semibold tracking-tight whitespace-nowrap ${
+              className={`text-xs font-semibold whitespace-nowrap ${
                 hasError ? 'text-rose-700 dark:text-rose-400' : 'text-slate-800 dark:text-slate-200'
               }`}
             >
@@ -341,7 +345,7 @@ export const StyledSelect: React.FC<StyledSelectProps> = ({
             </label>
           )}
           {hint && (
-            <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap truncate">
+            <span className="text-2xs font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap truncate">
               {hint}
             </span>
           )}
@@ -378,9 +382,9 @@ export const StyledSelect: React.FC<StyledSelectProps> = ({
             setOpen((prev) => !prev);
           }}
           onKeyDown={handleTriggerKeyDown}
-          className={`w-full h-10 text-left ${
+          className={`w-full h-11 sm:h-10 text-left ${
             icon ? 'pl-9' : 'pl-3.5'
-          } pr-9 text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900 border rounded-xl shadow-2xs transition-all flex items-center justify-between cursor-pointer active:scale-[0.99] focus-visible:outline-none ${
+          } pr-9 text-sm sm:text-xs font-medium text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-800/60 border rounded-xl transition-all flex items-center justify-between cursor-pointer active:scale-[0.99] focus-visible:outline-none ${
             hasError
               ? 'border-rose-500 bg-rose-50/20 dark:bg-rose-950/30 ring-3 ring-rose-500/10'
               : open
@@ -431,7 +435,7 @@ export const StyledSelect: React.FC<StyledSelectProps> = ({
                     bottom: position.bottom,
                     maxHeight: position.maxHeight,
                   }}
-                  className="z-[100] bg-white dark:bg-slate-900 border border-slate-200/95 dark:border-slate-700/90 rounded-xl shadow-xl shadow-slate-900/10 dark:shadow-black/50 flex flex-col overflow-hidden ring-1 ring-slate-900/5 dark:ring-white/5"
+                  className="z-[100] bg-white dark:bg-slate-800 rounded-2xl shadow-[0_16px_48px_-12px_rgba(6,24,17,0.32)] dark:shadow-black/60 flex flex-col overflow-hidden ring-1 ring-slate-900/5 dark:ring-white/5"
                 >
                   {showSearch && (
                     <div className="p-2 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 shrink-0">
@@ -446,7 +450,7 @@ export const StyledSelect: React.FC<StyledSelectProps> = ({
                             setHighlightedIndex(0);
                           }}
                           placeholder="Filter options..."
-                          className="w-full h-9 sm:h-8 pl-8 pr-7 text-sm sm:text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
+                          className="w-full h-9 sm:h-8 pl-8 pr-7 text-[1rem] sm:text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
                         />
                         {searchQuery && (
                           <button
@@ -483,7 +487,7 @@ export const StyledSelect: React.FC<StyledSelectProps> = ({
                           <React.Fragment key={`${opt.value}_${idx}`}>
                             {showGroupHeader && (
                               <div
-                                className={`px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 bg-slate-50/80 dark:bg-slate-950/60 select-none ${
+                                className={`px-3.5 pt-2.5 pb-1 text-2xs font-semibold text-slate-600 dark:text-slate-400 select-none ${
                                   idx > 0 ? 'mt-1 border-t border-slate-100 dark:border-slate-800' : ''
                                 }`}
                               >
@@ -535,13 +539,13 @@ export const StyledSelect: React.FC<StyledSelectProps> = ({
             exit={{ opacity: 0, y: -3 }}
             transition={{ duration: 0.14 }}
             role="alert"
-            className="flex items-start gap-1.5 text-[11px] font-semibold text-rose-600 dark:text-rose-400 leading-snug pt-0.5"
+            className="flex items-start gap-1.5 text-2xs font-semibold text-rose-600 dark:text-rose-400 leading-snug pt-0.5"
           >
             <AlertCircle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
             <span>{error}</span>
           </motion.div>
         ) : helperText ? (
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug pt-0.5">
+          <p className="text-2xs text-slate-500 dark:text-slate-400 leading-snug pt-0.5">
             {helperText}
           </p>
         ) : null}
@@ -653,8 +657,8 @@ function formatDateTriggerDisplay(iso: string): {
     // The year is only worth the space when it is not the current one (the field is narrow)
     primary:
       parts.year === new Date().getFullYear()
-        ? `${monthShort} ${parts.day}`
-        : `${monthShort} ${parts.day}, ${parts.year}`,
+        ? `${parts.day} ${monthShort}`
+        : `${parts.day} ${monthShort} ${parts.year}`,
     weekday,
     iso,
   };
@@ -686,7 +690,7 @@ export interface StyledDatePickerProps {
 }
 
 export const StyledDatePicker: React.FC<StyledDatePickerProps> = ({
-  id,
+  id: idProp,
   label,
   hint,
   error,
@@ -700,6 +704,8 @@ export const StyledDatePicker: React.FC<StyledDatePickerProps> = ({
   className = '',
   onChange,
 }) => {
+  const autoId = useId();
+  const id = idProp ?? autoId;
   const todayIso = useMemo(() => getLocalTodayIso(), []);
   const parsedValue = useMemo(() => parseIsoDateParts(value), [value]);
   const parsedToday = useMemo(
@@ -908,7 +914,7 @@ export const StyledDatePicker: React.FC<StyledDatePickerProps> = ({
           {label && (
             <label
               htmlFor={id}
-              className={`text-xs font-semibold tracking-tight whitespace-nowrap ${
+              className={`text-xs font-semibold whitespace-nowrap ${
                 hasError ? 'text-rose-700 dark:text-rose-400' : 'text-slate-800 dark:text-slate-200'
               }`}
             >
@@ -916,7 +922,7 @@ export const StyledDatePicker: React.FC<StyledDatePickerProps> = ({
             </label>
           )}
           {hint && (
-            <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap truncate">
+            <span className="text-2xs font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap truncate">
               {hint}
             </span>
           )}
@@ -961,7 +967,7 @@ export const StyledDatePicker: React.FC<StyledDatePickerProps> = ({
               setOpen((prev) => !prev);
             }
           }}
-          className={`w-full h-10 pl-9 pr-9 text-left text-xs sm:text-sm bg-white dark:bg-slate-900 border rounded-xl shadow-2xs transition-all flex items-center justify-between gap-2 cursor-pointer active:scale-[0.99] focus-visible:outline-none ${
+          className={`w-full h-11 sm:h-10 pl-9 pr-9 text-left text-sm sm:text-xs bg-white dark:bg-slate-800/60 border rounded-xl transition-all flex items-center justify-between gap-2 cursor-pointer active:scale-[0.99] focus-visible:outline-none ${
             hasError
               ? 'border-rose-500 bg-rose-50/20 dark:bg-rose-950/30 ring-3 ring-rose-500/10'
               : open
@@ -974,8 +980,8 @@ export const StyledDatePicker: React.FC<StyledDatePickerProps> = ({
               <span className="font-semibold text-slate-900 dark:text-slate-100 font-sans truncate">
                 {formattedTrigger.primary}
               </span>
-              <span className="text-[11px] font-mono tabular-nums font-medium text-slate-500 dark:text-slate-400 shrink-0">
-                · {formattedTrigger.weekday}
+              <span className="text-2xs font-mono tabular-nums font-medium text-slate-500 dark:text-slate-400 shrink-0">
+                {formattedTrigger.weekday}
               </span>
             </span>
           ) : (
@@ -1024,7 +1030,7 @@ export const StyledDatePicker: React.FC<StyledDatePickerProps> = ({
                     top: position.top,
                     bottom: position.bottom,
                   }}
-                  className="z-[100] bg-white dark:bg-slate-900 border border-slate-200/95 dark:border-slate-700/90 rounded-2xl shadow-xl shadow-slate-900/12 dark:shadow-black/60 p-3.5 space-y-3 ring-1 ring-slate-900/5 dark:ring-white/5 select-none"
+                  className="z-[100] bg-white dark:bg-slate-800 rounded-2xl shadow-[0_16px_48px_-12px_rgba(6,24,17,0.32)] dark:shadow-black/60 shadow-slate-900/12 dark:shadow-black/60 p-3.5 space-y-3 ring-1 ring-slate-900/5 dark:ring-white/5 select-none"
                 >
                   {/* Quick Preset Bar */}
                   {quickPresets.length > 0 && (
@@ -1036,7 +1042,7 @@ export const StyledDatePicker: React.FC<StyledDatePickerProps> = ({
                             key={preset.label}
                             type="button"
                             onClick={() => emitDateChange(preset.iso)}
-                            className={`h-7 px-2.5 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer active:scale-95 ${
+                            className={`h-7 px-2.5 rounded-lg text-2xs font-semibold whitespace-nowrap transition-all cursor-pointer active:scale-95 ${
                               isPresetActive
                                 ? 'bg-emerald-600 text-white shadow-2xs'
                                 : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -1080,7 +1086,7 @@ export const StyledDatePicker: React.FC<StyledDatePickerProps> = ({
                     {WEEKDAY_SHORT_HEADERS.map((wd) => (
                       <div
                         key={wd}
-                        className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 py-0.5"
+                        className="text-2xs font-medium text-slate-500 dark:text-slate-400 py-0.5"
                       >
                         {wd}
                       </div>
@@ -1115,7 +1121,7 @@ export const StyledDatePicker: React.FC<StyledDatePickerProps> = ({
                   </div>
 
                   {/* Footer with ISO readout & Jump to Today */}
-                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-[11px]">
+                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-2xs">
                     <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
                       {value || 'No date selected'}
                     </span>
@@ -1146,13 +1152,13 @@ export const StyledDatePicker: React.FC<StyledDatePickerProps> = ({
             exit={{ opacity: 0, y: -3 }}
             transition={{ duration: 0.14 }}
             role="alert"
-            className="flex items-start gap-1.5 text-[11px] font-semibold text-rose-600 dark:text-rose-400 leading-snug pt-0.5"
+            className="flex items-start gap-1.5 text-2xs font-semibold text-rose-600 dark:text-rose-400 leading-snug pt-0.5"
           >
             <AlertCircle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
             <span>{error}</span>
           </motion.div>
         ) : helperText ? (
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug pt-0.5">
+          <p className="text-2xs text-slate-500 dark:text-slate-400 leading-snug pt-0.5">
             {helperText}
           </p>
         ) : null}
@@ -1197,7 +1203,7 @@ export interface StyledTimePickerProps {
 }
 
 export const StyledTimePicker: React.FC<StyledTimePickerProps> = ({
-  id,
+  id: idProp,
   label,
   hint,
   error,
@@ -1209,6 +1215,8 @@ export const StyledTimePicker: React.FC<StyledTimePickerProps> = ({
   className = '',
   onChange,
 }) => {
+  const autoId = useId();
+  const id = idProp ?? autoId;
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const wrapperRef = useRef<HTMLDivElement | null>(null);
@@ -1280,7 +1288,7 @@ export const StyledTimePicker: React.FC<StyledTimePickerProps> = ({
           {label && (
             <label
               htmlFor={id}
-              className={`text-xs font-semibold tracking-tight whitespace-nowrap ${
+              className={`text-xs font-semibold whitespace-nowrap ${
                 hasError ? 'text-rose-700 dark:text-rose-400' : 'text-slate-800 dark:text-slate-200'
               }`}
             >
@@ -1288,7 +1296,7 @@ export const StyledTimePicker: React.FC<StyledTimePickerProps> = ({
             </label>
           )}
           {hint && (
-            <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap truncate">
+            <span className="text-2xs font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap truncate">
               {hint}
             </span>
           )}
@@ -1320,12 +1328,12 @@ export const StyledTimePicker: React.FC<StyledTimePickerProps> = ({
             if (!disabled) setOpen(true);
           }}
           onChange={(e) => onChange({ target: { value: e.target.value } })}
-          className={`w-full h-10 pl-9 pr-9 text-sm font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100 border rounded-xl shadow-2xs transition-all focus:outline-none placeholder:text-slate-400 dark:placeholder:text-slate-500 disabled:bg-slate-100 dark:disabled:bg-slate-800/70 disabled:text-slate-500 disabled:cursor-not-allowed ${
+          className={`w-full h-11 sm:h-10 pl-9 pr-9 text-[1rem] sm:text-xs font-mono text-slate-900 dark:text-slate-100 border rounded-xl transition-[border-color,box-shadow,background-color] focus:outline-none placeholder:text-slate-400 dark:placeholder:text-slate-500 disabled:bg-slate-100 dark:disabled:bg-slate-800/70 disabled:text-slate-500 disabled:cursor-not-allowed ${
             hasError
               ? 'border-rose-500 bg-rose-50/20 dark:bg-rose-950/30 hover:border-rose-600 focus:border-rose-600 focus:ring-3 focus:ring-rose-500/15'
               : open
-              ? 'bg-white dark:bg-slate-900 border-emerald-600 dark:border-emerald-500 ring-3 ring-emerald-500/15'
-              : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600 focus:border-emerald-600 dark:focus:border-emerald-500 focus:ring-3 focus:ring-emerald-500/15'
+              ? 'bg-white dark:bg-slate-800/60 border-emerald-600 dark:border-emerald-500 ring-3 ring-emerald-500/15'
+              : 'bg-white dark:bg-slate-800/60 border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600 focus:border-emerald-600 dark:focus:border-emerald-500 focus:ring-3 focus:ring-emerald-500/15'
           } ${className}`}
         />
 
@@ -1376,7 +1384,7 @@ export const StyledTimePicker: React.FC<StyledTimePickerProps> = ({
                     bottom: position.bottom,
                     maxHeight: position.maxHeight,
                   }}
-                  className="z-[100] bg-white dark:bg-slate-900 border border-slate-200/95 dark:border-slate-700/90 rounded-xl shadow-xl shadow-slate-900/10 dark:shadow-black/50 py-1.5 overflow-y-auto overscroll-contain ring-1 ring-slate-900/5 dark:ring-white/5"
+                  className="z-[100] bg-white dark:bg-slate-800 rounded-2xl shadow-[0_16px_48px_-12px_rgba(6,24,17,0.32)] dark:shadow-black/60 py-1.5 overflow-y-auto overscroll-contain ring-1 ring-slate-900/5 dark:ring-white/5"
                 >
                   {TIME_SLOT_OPTIONS.map((slot) => {
                     const isSelected = slot.value === value.trim();
@@ -1400,7 +1408,7 @@ export const StyledTimePicker: React.FC<StyledTimePickerProps> = ({
                         <span className="font-mono tabular-nums font-semibold">
                           {slot.value}
                         </span>
-                        <span className="flex items-center gap-1.5 text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                        <span className="flex items-center gap-1.5 text-2xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                           <span>{slot.label12h}</span>
                           {isSelected && (
                             <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -1426,13 +1434,13 @@ export const StyledTimePicker: React.FC<StyledTimePickerProps> = ({
             exit={{ opacity: 0, y: -3 }}
             transition={{ duration: 0.14 }}
             role="alert"
-            className="flex items-start gap-1.5 text-[11px] font-semibold text-rose-600 dark:text-rose-400 leading-snug pt-0.5"
+            className="flex items-start gap-1.5 text-2xs font-semibold text-rose-600 dark:text-rose-400 leading-snug pt-0.5"
           >
             <AlertCircle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
             <span>{error}</span>
           </motion.div>
         ) : helperText ? (
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug pt-0.5">
+          <p className="text-2xs text-slate-500 dark:text-slate-400 leading-snug pt-0.5">
             {helperText}
           </p>
         ) : null}
@@ -1460,7 +1468,7 @@ export const StyledInput: React.FC<StyledInputProps> = ({
   helperText,
   containerClassName = '',
   className = '',
-  id,
+  id: idProp,
   icon,
   prefixText,
   suffixText,
@@ -1468,6 +1476,8 @@ export const StyledInput: React.FC<StyledInputProps> = ({
   type,
   ...props
 }) => {
+  const autoId = useId();
+  const id = idProp ?? autoId;
   if (type === 'date') {
     return (
       <StyledDatePicker
@@ -1519,7 +1529,7 @@ export const StyledInput: React.FC<StyledInputProps> = ({
           {label && (
             <label
               htmlFor={id}
-              className={`text-xs font-semibold tracking-tight whitespace-nowrap ${
+              className={`text-xs font-semibold whitespace-nowrap ${
                 hasError ? 'text-rose-700 dark:text-rose-400' : 'text-slate-800 dark:text-slate-200'
               }`}
             >
@@ -1527,7 +1537,7 @@ export const StyledInput: React.FC<StyledInputProps> = ({
             </label>
           )}
           {hint && (
-            <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap truncate">
+            <span className="text-2xs font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap truncate">
               {hint}
             </span>
           )}
@@ -1558,14 +1568,14 @@ export const StyledInput: React.FC<StyledInputProps> = ({
           aria-invalid={hasError || undefined}
           aria-describedby={hasError && errorId ? errorId : undefined}
           {...props}
-          className={`w-full h-10 ${
+          className={`w-full h-11 sm:h-10 ${
             icon ? 'pl-9' : prefixText ? 'pl-7' : 'pl-3.5'
           } ${
             suffixText || onClear ? 'pr-9' : 'pr-3.5'
-          } text-sm text-slate-900 dark:text-slate-100 border rounded-xl shadow-2xs transition-all focus:outline-none placeholder:text-slate-400 dark:placeholder:text-slate-500 disabled:bg-slate-100 dark:disabled:bg-slate-800/70 disabled:text-slate-500 disabled:cursor-not-allowed ${
+          } text-[1rem] sm:text-xs text-slate-900 dark:text-slate-100 border rounded-xl transition-[border-color,box-shadow,background-color] focus:outline-none placeholder:text-slate-400 dark:placeholder:text-slate-500 disabled:bg-slate-100 dark:disabled:bg-slate-800/70 disabled:text-slate-500 disabled:cursor-not-allowed ${
             hasError
               ? 'border-rose-500 bg-rose-50/20 dark:bg-rose-950/30 hover:border-rose-600 focus:border-rose-600 focus:ring-3 focus:ring-rose-500/15'
-              : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600 focus:border-emerald-600 dark:focus:border-emerald-500 focus:ring-3 focus:ring-emerald-500/15'
+              : 'bg-white dark:bg-slate-800/60 border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600 focus:border-emerald-600 dark:focus:border-emerald-500 focus:ring-3 focus:ring-emerald-500/15'
           } ${className}`}
         />
         <AnimatePresence initial={false}>
@@ -1605,13 +1615,13 @@ export const StyledInput: React.FC<StyledInputProps> = ({
             exit={{ opacity: 0, y: -3 }}
             transition={{ duration: 0.14 }}
             role="alert"
-            className="flex items-start gap-1.5 text-[11px] font-semibold text-rose-600 dark:text-rose-400 leading-snug pt-0.5"
+            className="flex items-start gap-1.5 text-2xs font-semibold text-rose-600 dark:text-rose-400 leading-snug pt-0.5"
           >
             <AlertCircle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
             <span>{error}</span>
           </motion.div>
         ) : helperText ? (
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug pt-0.5">
+          <p className="text-2xs text-slate-500 dark:text-slate-400 leading-snug pt-0.5">
             {helperText}
           </p>
         ) : null}
@@ -1635,12 +1645,12 @@ export const FormAlertBanner: React.FC<FormAlertBannerProps> = ({
 }) => {
   const styles =
     variant === 'error'
-      ? 'bg-rose-50/90 dark:bg-rose-950/50 border-rose-200 dark:border-rose-800/80 text-rose-900 dark:text-rose-200'
+      ? 'bg-rose-50 dark:bg-rose-400/10 text-rose-900 dark:text-rose-200'
       : variant === 'warning'
-      ? 'bg-amber-50/90 dark:bg-amber-950/50 border-amber-200 dark:border-amber-800/80 text-amber-900 dark:text-amber-200'
+      ? 'bg-amber-50 dark:bg-amber-400/10 text-amber-900 dark:text-amber-200'
       : variant === 'success'
-      ? 'bg-emerald-50/90 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800/80 text-emerald-900 dark:text-emerald-200'
-      : 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200';
+      ? 'bg-emerald-50 dark:bg-emerald-400/10 text-emerald-900 dark:text-emerald-200'
+      : 'bg-slate-100/80 dark:bg-slate-800/70 text-slate-800 dark:text-slate-200';
 
   const icon =
     variant === 'error' ? (
@@ -1663,7 +1673,7 @@ export const FormAlertBanner: React.FC<FormAlertBannerProps> = ({
           exit={{ opacity: 0, y: -4 }}
           transition={{ duration: 0.15 }}
           role={variant === 'error' || variant === 'warning' ? 'alert' : 'status'}
-          className={`rounded-xl border px-3.5 py-2.5 flex items-start justify-between gap-2.5 text-xs font-medium leading-relaxed ${styles} ${className}`}
+          className={`rounded-xl px-3.5 py-2.5 flex items-start justify-between gap-2.5 text-xs font-medium leading-relaxed ${styles} ${className}`}
         >
           <div className="flex items-start gap-2 min-w-0">
             {icon}
@@ -1714,8 +1724,9 @@ export function SegmentedControl<T extends string>({
     <div
       role="tablist"
       className={`${
-        fullWidth ? 'flex w-full' : 'inline-flex'
-      } flex-wrap sm:flex-nowrap items-center gap-0.5 bg-slate-200/65 dark:bg-slate-800/85 p-1 rounded-xl border border-slate-200/95 dark:border-slate-700/75 max-w-full ${className}`}
+        // Two choices share the row equally; more than that take the room their label needs
+        fullWidth ? (options.length === 2 ? 'grid grid-cols-2 w-full' : 'flex w-full') : 'inline-flex'
+      } flex-wrap sm:flex-nowrap items-center gap-0.5 bg-slate-900/6 dark:bg-white/7 p-1 rounded-xl max-w-full ${className}`}
     >
       {options.map((opt) => {
         const active = opt.value === value;
@@ -1735,19 +1746,19 @@ export function SegmentedControl<T extends string>({
               fullWidth ? 'flex-auto' : 'flex-auto sm:flex-initial'
             } flex items-center justify-center gap-1.5 rounded-lg font-semibold sm:whitespace-nowrap text-center leading-tight transition-colors duration-150 cursor-pointer select-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/30 ${
               size === 'sm'
-                ? 'px-2.5 sm:px-3 py-1.5 text-xs min-h-[34px] sm:min-h-[30px]'
-                : 'px-3 sm:px-3.5 py-2 text-xs min-h-[38px] sm:min-h-[36px]'
+                ? 'px-3 py-1.5 text-xs min-h-9 sm:min-h-8'
+                : 'px-3.5 py-2 text-xs min-h-10 sm:min-h-9'
             } ${
               active
-                ? 'text-slate-950 dark:text-white font-bold'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white hover:bg-white/60 dark:hover:bg-slate-700/45'
+                ? 'text-slate-950 dark:text-white'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white'
             }`}
           >
             {active && (
               <motion.span
                 layoutId={`segmented-pill-${indicatorId}`}
-                transition={{ type: 'spring', stiffness: 460, damping: 36, mass: 0.85 }}
-                className="absolute inset-0 bg-white dark:bg-slate-900 rounded-lg shadow-[0_1px_3px_rgba(15,20,26,0.10),0_1px_1px_rgba(15,20,26,0.04)] dark:shadow-xs ring-1 ring-slate-900/7 dark:ring-white/10"
+                transition={SPRING.snappy}
+                className="absolute inset-0 bg-white dark:bg-slate-700 rounded-lg shadow-[0_1px_3px_rgba(12,32,24,0.14)] dark:shadow-none"
                 aria-hidden="true"
               />
             )}
@@ -1756,7 +1767,7 @@ export function SegmentedControl<T extends string>({
             </span>
             {typeof opt.count === 'number' && (
               <span
-                className={`relative z-10 pointer-events-none shrink-0 font-mono text-[11px] tabular-nums ${
+                className={`relative z-10 pointer-events-none shrink-0 font-mono text-2xs tabular-nums ${
                   active
                     ? 'text-emerald-700 dark:text-emerald-400 font-bold'
                     : 'text-slate-500 dark:text-slate-400'
@@ -1798,18 +1809,8 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   const descriptionId = useId();
 
   useEffect(() => {
-    if (!open) {
-      setSubmitting(false);
-      return;
-    }
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onCancel();
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [open, onCancel]);
+    if (!open) setSubmitting(false);
+  }, [open]);
 
   const handleConfirmClick = async () => {
     setSubmitting(true);
@@ -1820,100 +1821,29 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
     }
   };
 
-  const confirmBtnStyles =
-    variant === 'danger'
-      ? 'bg-rose-600 hover:bg-rose-700 text-white'
-      : variant === 'warning'
-      ? 'bg-amber-600 hover:bg-amber-700 text-white'
-      : 'bg-emerald-600 hover:bg-emerald-700 text-white';
-
-  const iconBadgeStyles =
-    variant === 'danger'
-      ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border-rose-200/80 dark:border-rose-800/80'
-      : variant === 'warning'
-      ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border-amber-200/80 dark:border-amber-800/80'
-      : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border-emerald-200/80 dark:border-emerald-800/80';
-
   return (
-    <AnimatePresence>
-      {open && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.15 }}
-          className="fixed inset-0 z-50 bg-slate-950/55 dark:bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={titleId}
-          aria-describedby={descriptionId}
-          {...backdropClose(onCancel)}
+    <Dialog open={open} onClose={onCancel} labelledBy={titleId} describedBy={descriptionId} zClassName="z-[60]">
+      <DialogHeader title={title} titleId={titleId} onClose={onCancel} closeLabel="Close confirmation dialog" />
+      <DialogBody>
+        <div
+          id={descriptionId}
+          className="text-sm sm:text-xs text-slate-600 dark:text-slate-300 [&_strong]:text-slate-900 dark:[&_strong]:text-white"
         >
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 16 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 16, transition: { duration: 0.12, ease: 'easeIn' } }}
-            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-            onClick={(e) => e.stopPropagation()}
-            className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl border-t sm:border border-slate-200/90 dark:border-slate-800 shadow-2xl shadow-slate-950/20 dark:shadow-black/60 w-full sm:max-w-md max-h-[90dvh] flex flex-col overflow-hidden"
-          >
-            <div className="sm:hidden pt-2.5 pb-0.5 flex justify-center shrink-0" aria-hidden="true">
-              <div className="w-9 h-1 rounded-full bg-slate-300/90 dark:bg-slate-700" />
-            </div>
-            <div className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-start gap-3 min-w-0">
-                  <div
-                    className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${iconBadgeStyles}`}
-                  >
-                    <AlertTriangle className="w-4 h-4" />
-                  </div>
-                  <div className="space-y-1.5 min-w-0">
-                    <h3
-                      id={titleId}
-                      className="text-base font-bold text-slate-900 dark:text-white font-display leading-snug"
-                    >
-                      {title}
-                    </h3>
-                    <div id={descriptionId} className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed [&_strong]:text-slate-900 dark:[&_strong]:text-white">
-                      {description}
-                    </div>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={onCancel}
-                  className="hidden sm:flex w-9 h-9 sm:w-8 sm:h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-all active:scale-95 cursor-pointer shrink-0"
-                  aria-label="Close confirmation dialog"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            <div className="shrink-0 px-4 sm:px-6 py-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-4 border-t border-slate-100 dark:border-slate-800/90 bg-slate-50/75 dark:bg-slate-950/60 grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:flex sm:flex-row items-center sm:justify-end gap-2">
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={onCancel}
-                className="w-full sm:w-auto min-h-[44px] sm:min-h-[36px] px-4 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-all active:scale-[0.98] cursor-pointer"
-              >
-                {cancelLabel}
-              </button>
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={handleConfirmClick}
-                className={`w-full sm:w-auto min-h-[44px] sm:min-h-[36px] px-4 rounded-xl text-xs font-semibold transition-all active:scale-[0.98] cursor-pointer shadow-xs text-center ${confirmBtnStyles}`}
-              >
-                {submitting ? 'Processing...' : confirmLabel}
-              </button>
-            </div>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+          {description}
+        </div>
+      </DialogBody>
+      <DialogFooter>
+        <Button disabled={submitting} onClick={onCancel}>
+          {cancelLabel}
+        </Button>
+        <Button
+          variant={variant === 'danger' ? 'danger' : variant}
+          loading={submitting}
+          onClick={handleConfirmClick}
+        >
+          {confirmLabel}
+        </Button>
+      </DialogFooter>
+    </Dialog>
   );
 };
-
-
