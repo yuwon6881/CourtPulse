@@ -59,20 +59,29 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
   </section>
 );
 
-function attendanceLine(rsvp: SessionRsvp | null): string {
+function attendanceLine(rsvp: SessionRsvp | null, showFees: boolean): string {
   if (!rsvp) return 'Played';
   if (rsvp.status === 'out') return 'Did not play';
-  if (rsvp.status === 'late_out') return `Cancelled late, charged ${rsvp.penaltyPercentApplied}%`;
+  if (rsvp.status === 'late_out') {
+    return showFees ? `Cancelled late, charged ${rsvp.penaltyPercentApplied}%` : 'Cancelled late';
+  }
   return rsvp.attendanceOutcome === 'no_show' ? 'Did not show up' : 'Attended';
 }
 
 interface RecentSessionsProps {
   records: { session: Session; rsvp: SessionRsvp | null }[];
   moneyForClub: (clubId: string | undefined, amount: number) => string;
+  /** Whether the viewer may see what this player owes and has paid in a club. */
+  showFeesFor: (clubId: string) => boolean;
   onOpenSession?: (sessionId: string) => void;
 }
 
-export const RecentSessions: React.FC<RecentSessionsProps> = ({ records, moneyForClub, onOpenSession }) => (
+export const RecentSessions: React.FC<RecentSessionsProps> = ({
+  records,
+  moneyForClub,
+  showFeesFor,
+  onOpenSession,
+}) => (
   <section className="surface p-4 sm:p-5">
     <SectionHeader title="Recent sessions" />
     {records.length === 0 ? (
@@ -82,6 +91,7 @@ export const RecentSessions: React.FC<RecentSessionsProps> = ({ records, moneyFo
     ) : (
       <ul className="-mb-2 mt-1 divide-y divide-slate-200/70 dark:divide-white/6">
         {records.slice(0, 5).map(({ session, rsvp }) => {
+          const showFees = showFeesFor(session.clubId);
           const paidSoFar = rsvp ? getRsvpCashPaid(rsvp) : 0;
           return (
             <SessionLine
@@ -89,7 +99,7 @@ export const RecentSessions: React.FC<RecentSessionsProps> = ({ records, moneyFo
               session={session}
               onOpen={onOpenSession}
               aside={
-                rsvp && session.feeSplitFinalized ? (
+                !showFees ? undefined : rsvp && session.feeSplitFinalized ? (
                   <>
                     <span className="block font-score text-xl text-slate-900 dark:text-white">
                       {moneyForClub(session.clubId, rsvp.feeShare)}
@@ -107,8 +117,8 @@ export const RecentSessions: React.FC<RecentSessionsProps> = ({ records, moneyFo
                 )
               }
             >
-              <p>{attendanceLine(rsvp)}</p>
-              {rsvp && session.feeSplitFinalized && rsvp.paidStatus !== 'paid' && paidSoFar > 0 && (
+              <p>{attendanceLine(rsvp, showFees)}</p>
+              {showFees && rsvp && session.feeSplitFinalized && rsvp.paidStatus !== 'paid' && paidSoFar > 0 && (
                 <p>{moneyForClub(session.clubId, paidSoFar)} already paid</p>
               )}
             </SessionLine>

@@ -31,6 +31,7 @@ import {
   TapRsvpResult,
 } from '../utils/badmintonLogic';
 import { resolveClubTimeZone } from '../utils/clubTime';
+import { getFeeVisibleClubs } from '../utils/feeVisibility';
 import { isClubMatchHistoryAndStandingsEnabled } from '../utils/sessionFlowHelpers';
 import type { WalletUpdate } from '../utils/walletLedger';
 import { EditProfileCard } from './profile/EditProfileCard';
@@ -544,7 +545,6 @@ export const PlayerProfileAndHistoryView: React.FC<
     upcomingSessionsWithRsvp,
     pastSessionRecords,
     attendanceStats,
-    financialStats,
   } = useMemo(() => {
     const playerRsvpBySession = new Map<string, SessionRsvp>();
     rsvps
@@ -595,15 +595,8 @@ export const PlayerProfileAndHistoryView: React.FC<
     let attendedCount = 0;
     let lateOutCount = 0;
     let noShowCount = 0;
-    let totalPaidAmount = 0;
-    let totalUnpaidAmount = 0;
-    let totalPendingAmount = 0;
-    let paidCount = 0;
-    let unpaidCount = 0;
-    let pendingCount = 0;
-    let waivedOrPassSessionsCount = 0;
 
-    pastRecords.forEach(({ session, rsvp }) => {
+    pastRecords.forEach(({ rsvp }) => {
       if (!rsvp) {
         attendedCount += 1;
         return;
@@ -614,47 +607,6 @@ export const PlayerProfileAndHistoryView: React.FC<
         lateOutCount += 1;
       } else if (rsvp.attendanceOutcome === 'no_show') {
         noShowCount += 1;
-      }
-
-      const sessionClub = clubMap.get(session.clubId);
-      const isClubOwner =
-        sessionClub?.clubOwnerPlayerId === targetRankedPlayer.id;
-      const isOwnerExcluded =
-        isClubOwner &&
-        Boolean(sessionClub?.excludeOwnerFromBilling) &&
-        getRsvpGuestCount(rsvp) === 0;
-
-      const ledger = getRsvpWalletLedger(rsvp);
-      const confirmedCash = isOwnerExcluded ? 0 : getRsvpCashPaid(rsvp);
-      const hadChargeableShare =
-        rsvp.feeShare > 0 ||
-        confirmedCash > 0 ||
-        ledger.grossFeeShare > 0 ||
-        ledger.walletCreditApplied > 0 ||
-        ledger.walletPassApplied ||
-        ledger.walletWaiverApplied;
-
-      if (session.feeSplitFinalized && (hadChargeableShare || isOwnerExcluded)) {
-        if (isOwnerExcluded || rsvp.paidStatus === 'paid') {
-          paidCount += 1;
-          // Ledger fields decide what was covered by a wallet benefit; no paidMethod text parsing
-          if (isOwnerExcluded || isCoveredRsvp(rsvp)) {
-            waivedOrPassSessionsCount += 1;
-          } else {
-            totalPaidAmount += confirmedCash;
-            if (ledger.walletCreditApplied > 0 && rsvp.feeShare === 0) {
-              waivedOrPassSessionsCount += 1;
-            }
-          }
-        } else if (rsvp.paidStatus === 'pending_approval') {
-          if (confirmedCash > 0) totalPaidAmount += confirmedCash;
-          pendingCount += 1;
-          totalPendingAmount += rsvp.feeShare;
-        } else {
-          if (confirmedCash > 0) totalPaidAmount += confirmedCash;
-          unpaidCount += 1;
-          totalUnpaidAmount += rsvp.feeShare;
-        }
       }
     });
 
@@ -672,15 +624,6 @@ export const PlayerProfileAndHistoryView: React.FC<
         lateOutCount,
         noShowCount,
         reliabilityRate,
-      },
-      financialStats: {
-        totalPaidAmount,
-        totalUnpaidAmount,
-        totalPendingAmount,
-        paidCount,
-        unpaidCount,
-        pendingCount,
-        waivedOrPassSessionsCount,
       },
     };
   }, [sessions, rsvps, targetRankedPlayer.id, playerMatches, clubMap, nowMs]);
@@ -714,20 +657,21 @@ export const PlayerProfileAndHistoryView: React.FC<
     [playerJoinedClubs]
   );
 
-  const selectedWalletClub = useMemo(
-    () =>
-      playerJoinedClubs.find((c) => c.id === selectedWalletClubId) ||
-      playerJoinedClubs.find((c) => c.id === activeClub.id) ||
-      playerJoinedClubs[0] ||
-      activeClub,
-    [playerJoinedClubs, selectedWalletClubId, activeClub]
-  );
-
   // Wallet grant/adjust follows firestore.rules: owner OR admin of that club may write wallets
   // (isOwnerOfClubById would wrongly lock out a site admin who is not the club owner)
-  const canManageSelectedWalletClub = canManageClubById
-    ? canManageClubById(selectedWalletClub.id)
-    : canManageClub && selectedWalletClub.id === activeClub.id;
+  const managesClub = (clubId: string): boolean =>
+    canManageClubById ? canManageClubById(clubId) : canManageClub && clubId === activeClub.id;
+
+  // Every amount, balance and paid/unpaid state on this page is limited to these clubs
+  const feeClubs = getFeeVisibleClubs(playerJoinedClubs, { isSelf, managesClub });
+  const canSeeFees = feeClubs.length > 0;
+  const canSeeFeesIn = (clubId: string) => feeClubs.some((c) => c.id === clubId);
+
+  const selectedWalletClub =
+    feeClubs.find((c) => c.id === selectedWalletClubId) ||
+    feeClubs.find((c) => c.id === activeClub.id) ||
+    feeClubs[0] ||
+    activeClub;
 
   const activeClubWallet = getPlayerClubWallet(
     targetRankedPlayer,
@@ -743,7 +687,7 @@ export const PlayerProfileAndHistoryView: React.FC<
   // Amounts follow the currency of the club they belong to; totals across clubs show a symbol only
   // when every club uses the same currency.
   const walletMoney = (n: number) => formatClubCurrency(n, selectedWalletClub);
-  const allClubsMoney = (n: number) => formatMixedMoney(n, playerJoinedClubs);
+  const allClubsMoney = (n: number) => formatMixedMoney(n, feeClubs);
   const moneyForClub = (clubId: string | undefined, n: number) =>
     formatClubCurrency(n, (clubId && clubMap.get(clubId)) || selectedWalletClub);
 
@@ -913,13 +857,9 @@ export const PlayerProfileAndHistoryView: React.FC<
     selectedWalletClub.id,
   ]);
 
-  // Only the player themselves or an authorized club owner/admin can view/manage member balances & wallets
-  const canViewWalletAndLedger =
-    isSelf || canManageClub || canManageSelectedWalletClub;
-
   const activeSection: ProfileSectionTab =
     (!isSelf && sectionTab === 'settings') ||
-    (!canViewWalletAndLedger && sectionTab === 'wallet') ||
+    (!canSeeFees && sectionTab === 'wallet') ||
     (!matchHistoryEnabled && sectionTab === 'matches')
       ? 'overview'
       : sectionTab;
@@ -932,7 +872,7 @@ export const PlayerProfileAndHistoryView: React.FC<
       onSelectInspectedPlayer(playerId);
     });
 
-  const perks = canViewWalletAndLedger
+  const perks = canSeeFees
     ? [
         isWaived && 'Fees waived',
         freePasses > 0 && plural(freePasses, 'free session'),
@@ -987,7 +927,12 @@ export const PlayerProfileAndHistoryView: React.FC<
   // Someone who has not played yet gets one line saying so, not a page of empty panels
   const hasMatches = matchHistoryEnabled && playerMatches.length > 0;
 
-  const owed = financialStats.totalUnpaidAmount;
+  const hasCommitted =
+    attendanceStats.attendedCount + attendanceStats.lateOutCount + attendanceStats.noShowCount > 0;
+
+  const sumFeeClubs = (key: 'totalUnpaidAmount' | 'totalPaidAmount') =>
+    feeClubs.reduce((sum, c) => sum + (perClubSummaryMap.get(c.id)?.financialStats[key] || 0), 0);
+  const owed = sumFeeClubs('totalUnpaidAmount');
   const otherClubsOwed = owed - selectedClubFinancialStats.totalUnpaidAmount;
 
   const handleJoin = async (session: Session) => {
@@ -1049,7 +994,7 @@ export const PlayerProfileAndHistoryView: React.FC<
     }
   };
 
-  const canAdjustWallet = canManageSelectedWalletClub && Boolean(onUpdatePlayerWallet);
+  const canAdjustWallet = managesClub(selectedWalletClub.id) && Boolean(onUpdatePlayerWallet);
 
   return (
     <div className="space-y-6">
@@ -1072,7 +1017,7 @@ export const PlayerProfileAndHistoryView: React.FC<
           options={[
             { value: 'overview', label: 'Overview' },
             ...(matchHistoryEnabled ? [{ value: 'matches' as const, label: 'Matches' }] : []),
-            ...(canViewWalletAndLedger ? [{ value: 'wallet' as const, label: 'Wallet' }] : []),
+            ...(canSeeFees ? [{ value: 'wallet' as const, label: 'Wallet' }] : []),
             ...(isSelf ? [{ value: 'settings' as const, label: 'Edit' }] : []),
           ]}
           value={activeSection}
@@ -1145,22 +1090,30 @@ export const PlayerProfileAndHistoryView: React.FC<
                 <Stat
                   label="Sessions"
                   value={attendanceStats.attendedCount}
-                  detail={`Showed up ${attendanceStats.reliabilityRate}%`}
+                  detail={canSeeFees ? `Showed up ${attendanceStats.reliabilityRate}%` : 'Played so far'}
                 />
-                <Stat
-                  label={owed > 0 ? (isSelf ? 'You owe' : 'Owes') : creditBal > 0 ? 'Credit' : 'Fees'}
-                  value={
-                    owed > 0 ? allClubsMoney(owed) : creditBal > 0 ? walletMoney(creditBal) : 'All paid'
-                  }
-                  tone={owed > 0 ? 'owed' : 'default'}
-                  detail={
-                    freePasses > 0
-                      ? `${plural(freePasses, 'free session')} left`
-                      : isWaived
-                      ? 'Fees waived'
-                      : `${allClubsMoney(financialStats.totalPaidAmount)} paid so far`
-                  }
-                />
+                {canSeeFees ? (
+                  <Stat
+                    label={owed > 0 ? (isSelf ? 'You owe' : 'Owes') : creditBal > 0 ? 'Credit' : 'Fees'}
+                    value={
+                      owed > 0 ? allClubsMoney(owed) : creditBal > 0 ? walletMoney(creditBal) : 'All paid'
+                    }
+                    tone={owed > 0 ? 'owed' : 'default'}
+                    detail={
+                      freePasses > 0
+                        ? `${plural(freePasses, 'free session')} left`
+                        : isWaived
+                        ? 'Fees waived'
+                        : `${allClubsMoney(sumFeeClubs('totalPaidAmount'))} paid so far`
+                    }
+                  />
+                ) : (
+                  <Stat
+                    label="Showed up"
+                    value={hasCommitted ? `${attendanceStats.reliabilityRate}%` : '–'}
+                    detail={hasCommitted ? 'Of sessions joined' : 'Not played yet'}
+                  />
+                )}
               </StatGrid>
             </section>
 
@@ -1177,6 +1130,7 @@ export const PlayerProfileAndHistoryView: React.FC<
               <RecentSessions
                 records={pastSessionRecords}
                 moneyForClub={moneyForClub}
+                showFeesFor={canSeeFeesIn}
                 onOpenSession={onOpenSessionDetail && ((id) => onOpenSessionDetail(id))}
               />
               {hasMatches && (
@@ -1221,7 +1175,7 @@ export const PlayerProfileAndHistoryView: React.FC<
           <>
             <WalletBalance
               club={selectedWalletClub}
-              clubOptions={playerJoinedClubs.map((c) => {
+              clubOptions={feeClubs.map((c) => {
                 const stats = perClubSummaryMap.get(c.id);
                 const unpaid = stats?.financialStats.totalUnpaidAmount || 0;
                 const upcomingCount = stats?.clubUpcoming.length || 0;

@@ -77,6 +77,8 @@ When writing a prompt for Gemini, include this block verbatim:
 - Amounts are shown in the club's own currency (`formatClubCurrency`); use `formatMixedMoney` for totals across clubs.
   Stored `paidMethod` labels such as "Credit ($12.50)" are parsed back and must not change; display them through
   `describeWalletPaidMethod`.
+- On a profile, a member's fees, balances and paid state show only to that member and to whoever runs the club they
+  belong to (`getFeeVisibleClubs`). This is display only: `firestore.rules` lets every club member read the club's RSVPs.
 - `src/utils/ledgerInvariants.test.ts` replays random action sequences against the real ledger functions; a failure
   prints the seed. `docs/QA_LIVE_CHECKLIST.md` is the manual walkthrough with expected numbers.
 
