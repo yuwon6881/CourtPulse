@@ -1478,6 +1478,13 @@ export const StyledInput: React.FC<StyledInputProps> = ({
 }) => {
   const autoId = useId();
   const id = idProp ?? autoId;
+  const inputRef = useRef<HTMLInputElement>(null);
+  const focusInput = (e: React.MouseEvent) => {
+    if (!props.disabled) {
+      e.preventDefault();
+      inputRef.current?.focus();
+    }
+  };
   if (type === 'date') {
     return (
       <StyledDatePicker
@@ -1543,10 +1550,19 @@ export const StyledInput: React.FC<StyledInputProps> = ({
           )}
         </div>
       )}
-      <div className="relative flex items-center">
+      <div
+        className={`relative flex items-center w-full border rounded-xl overflow-hidden transition-[border-color,box-shadow,background-color] ${
+          props.disabled
+            ? 'bg-slate-100 dark:bg-slate-800/70 border-slate-300 dark:border-slate-700 cursor-not-allowed'
+            : hasError
+              ? 'border-rose-500 bg-rose-50/20 dark:bg-rose-950/30 hover:border-rose-600 focus-within:border-rose-600 focus-within:ring-3 focus-within:ring-rose-500/15'
+              : 'bg-white dark:bg-slate-800/60 border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600 focus-within:border-emerald-600 dark:focus-within:border-emerald-500 focus-within:ring-3 focus-within:ring-emerald-500/15'
+        }`}
+      >
         {icon && (
           <div
-            className={`pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 ${
+            onMouseDown={focusInput}
+            className={`shrink-0 flex items-center pl-3 ${
               hasError ? 'text-rose-500 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'
             }`}
           >
@@ -1554,29 +1570,28 @@ export const StyledInput: React.FC<StyledInputProps> = ({
           </div>
         )}
         {prefixText && !icon && (
-          <div
-            className={`pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-xs font-semibold font-mono ${
+          <span
+            aria-hidden="true"
+            onMouseDown={focusInput}
+            className={`shrink-0 select-none pl-3.5 pr-1 text-xs font-semibold font-mono ${
               hasError ? 'text-rose-600 dark:text-rose-400' : 'text-slate-600 dark:text-slate-400'
             }`}
           >
             {prefixText}
-          </div>
+          </span>
         )}
         <input
+          ref={inputRef}
           id={id}
           type={type}
           aria-invalid={hasError || undefined}
           aria-describedby={hasError && errorId ? errorId : undefined}
           {...props}
-          className={`w-full h-11 sm:h-10 ${
-            icon ? 'pl-9' : prefixText ? 'pl-7' : 'pl-3.5'
+          className={`flex-1 min-w-0 w-full h-[42px] sm:h-[38px] bg-transparent border-0 ${
+            icon ? 'pl-2' : prefixText ? 'pl-0.5' : 'pl-3.5'
           } ${
-            suffixText || onClear ? 'pr-9' : 'pr-3.5'
-          } text-[1rem] sm:text-xs text-slate-900 dark:text-slate-100 border rounded-xl transition-[border-color,box-shadow,background-color] focus:outline-none placeholder:text-slate-400 dark:placeholder:text-slate-500 disabled:bg-slate-100 dark:disabled:bg-slate-800/70 disabled:text-slate-500 disabled:cursor-not-allowed ${
-            hasError
-              ? 'border-rose-500 bg-rose-50/20 dark:bg-rose-950/30 hover:border-rose-600 focus:border-rose-600 focus:ring-3 focus:ring-rose-500/15'
-              : 'bg-white dark:bg-slate-800/60 border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600 focus:border-emerald-600 dark:focus:border-emerald-500 focus:ring-3 focus:ring-emerald-500/15'
-          } ${className}`}
+            suffixText ? 'pr-1.5' : onClear ? 'pr-9' : 'pr-3.5'
+          } text-[1rem] sm:text-xs text-slate-900 dark:text-slate-100 focus:outline-none placeholder:text-slate-400 dark:placeholder:text-slate-500 disabled:text-slate-500 disabled:cursor-not-allowed ${className}`}
         />
         <AnimatePresence initial={false}>
           {showClearButton && (
@@ -1596,13 +1611,15 @@ export const StyledInput: React.FC<StyledInputProps> = ({
           )}
         </AnimatePresence>
         {suffixText && (
-          <div
-            className={`pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-xs font-semibold font-mono ${
+          <span
+            aria-hidden="true"
+            onMouseDown={focusInput}
+            className={`shrink-0 select-none pr-3 text-xs font-semibold font-mono ${
               hasError ? 'text-rose-600 dark:text-rose-400' : 'text-slate-600 dark:text-slate-400'
             }`}
           >
             {suffixText}
-          </div>
+          </span>
         )}
       </div>
       <AnimatePresence initial={false}>

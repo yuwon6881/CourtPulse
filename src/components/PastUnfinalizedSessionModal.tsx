@@ -185,7 +185,6 @@ export const PastUnfinalizedSessionModal: React.FC<
 
   const many = sessions.length > 1;
   const symbol = getClubCurrencySymbol(activeClub);
-  const inset = symbol.length > 2 ? 'pl-12!' : symbol.length > 1 ? 'pl-10!' : '';
 
   return (
     <Modal
@@ -274,7 +273,7 @@ export const PastUnfinalizedSessionModal: React.FC<
                 value={courtFee}
                 disabled={submitting}
                 onChange={(e) => setCourtFee(parseFloat(e.target.value) || 0)}
-                className={`font-mono ${inset}`}
+                className="font-mono"
               />
               <StyledInput
                 label="Shuttles used"
@@ -298,7 +297,7 @@ export const PastUnfinalizedSessionModal: React.FC<
                 value={shuttleUnitCost}
                 disabled={submitting}
                 onChange={(e) => setShuttleUnitCost(parseFloat(e.target.value) || 0)}
-                className={`font-mono ${inset}`}
+                className="font-mono"
               />
             </div>
 

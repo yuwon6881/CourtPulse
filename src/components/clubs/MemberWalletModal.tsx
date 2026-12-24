@@ -86,7 +86,7 @@ export const MemberWalletModal: React.FC<MemberWalletModalProps> = ({ target, on
             setCredit(e.target.value);
             setErrors((prev) => ({ ...prev, credit: undefined }));
           }}
-          className={`font-mono no-spinner ${symbol.length > 2 ? 'pl-12' : symbol.length > 1 ? 'pl-10' : ''}`}
+          className="font-mono no-spinner"
         />
         <StyledInput
           id={`${id}-passes`}

@@ -50,8 +50,6 @@ export const PartialPaymentModal: React.FC<PartialPaymentModalProps> = ({
 
   const money = (amount: number) => formatClubCurrency(amount, club);
   const currencySymbol = getClubCurrencySymbol(club);
-  const prefixPadding =
-    currencySymbol.length > 2 ? 'pl-12!' : currencySymbol.length > 1 ? 'pl-10!' : '';
 
   const remainingDue = rsvp ? Math.max(0, Number(rsvp.feeShare || 0)) : 0;
   const priorCashPaid = rsvp ? getRsvpCashPaid(rsvp) : 0;
@@ -171,7 +169,7 @@ export const PartialPaymentModal: React.FC<PartialPaymentModalProps> = ({
             min="0.01"
             max={remainingDue}
             prefixText={currencySymbol}
-            className={`font-mono tabular-nums font-semibold ${prefixPadding}`}
+            className="font-mono tabular-nums font-semibold"
             value={amountInput}
             onChange={(e) => {
               setAmountInput(e.target.value);
@@ -250,8 +248,6 @@ export const EditOweAmountModal: React.FC<EditOweAmountModalProps> = ({
 
   const money = (amount: number) => formatClubCurrency(amount, club);
   const currencySymbol = getClubCurrencySymbol(club);
-  const prefixPadding =
-    currencySymbol.length > 2 ? 'pl-12!' : currencySymbol.length > 1 ? 'pl-10!' : '';
 
   const initialCashPaid = rsvp ? getRsvpCashPaid(rsvp) : 0;
   const initialRemaining = rsvp
@@ -369,7 +365,7 @@ export const EditOweAmountModal: React.FC<EditOweAmountModalProps> = ({
               min="0"
               max={100000}
               prefixText={currencySymbol}
-              className={`font-mono tabular-nums font-semibold ${prefixPadding}`}
+              className="font-mono tabular-nums font-semibold"
               value={cashPaidInput}
               onChange={(e) => {
                 const raw = e.target.value;
@@ -397,7 +393,7 @@ export const EditOweAmountModal: React.FC<EditOweAmountModalProps> = ({
               min="0"
               max={100000}
               prefixText={currencySymbol}
-              className={`font-mono tabular-nums font-semibold ${prefixPadding}`}
+              className="font-mono tabular-nums font-semibold"
               value={remainingInput}
               onChange={(e) => {
                 setRemainingInput(e.target.value);

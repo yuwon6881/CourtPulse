@@ -197,9 +197,7 @@ const ReportOnePayment: React.FC<ReportOnePaymentProps> = ({ id, due, club, busy
         max={due}
         prefixText={symbol}
         containerClassName="flex-1"
-        className={`font-mono tabular-nums font-semibold ${
-          symbol.length > 2 ? 'pl-12!' : symbol.length > 1 ? 'pl-10!' : ''
-        }`}
+        className="font-mono tabular-nums font-semibold"
         value={input}
         error={error}
         helperText={

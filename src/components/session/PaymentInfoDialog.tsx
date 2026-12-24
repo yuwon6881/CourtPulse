@@ -303,7 +303,7 @@ const PaymentInfo: React.FC<PaymentInfoProps & { titleId: string }> = ({
                 min="0.01"
                 max={due}
                 prefixText={symbol}
-                className={`font-mono ${symbol.length > 2 ? 'pl-12!' : symbol.length > 1 ? 'pl-10!' : ''}`}
+                className="font-mono"
                 value={partial}
                 onChange={(e) => {
                   setPartial(e.target.value);
