@@ -6,8 +6,6 @@ import type { evaluateJoinWindow, evaluateTapOutWindow } from '../../utils/badmi
 import { Button, IconButton } from '../ui/Button';
 import { SPRING } from '../ui/motion';
 
-const MAX_GUESTS = 4;
-
 interface RsvpPanelProps {
   /** The viewer's current answer; undefined before they have given one. */
   status: RsvpStatus | undefined;
@@ -45,8 +43,6 @@ export const RsvpPanel: React.FC<RsvpPanelProps> = ({
   const guestStop =
     !canAnswer || guests === 0
       ? ''
-      : guests >= MAX_GUESTS
-      ? ` ${MAX_GUESTS} is the most one player can bring.`
       : spotsLeft < 1
       ? ' The session is full, so there is no room for another.'
       : '';
@@ -111,8 +107,8 @@ export const RsvpPanel: React.FC<RsvpPanelProps> = ({
                     label="Add another guest"
                     variant="onCourtQuiet"
                     className="bg-transparent!"
-                    disabled={spotsLeft < 1 || guests >= MAX_GUESTS || !canAnswer}
-                    onClick={() => onGoing(Math.min(MAX_GUESTS, guests + 1))}
+                    disabled={spotsLeft < 1 || !canAnswer}
+                    onClick={() => onGoing(guests + 1)}
                   >
                     <Plus />
                   </IconButton>

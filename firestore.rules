@@ -145,6 +145,8 @@ service cloud.firestore {
     }
 
     // Validation Blueprint: SessionRsvp
+    // guestCount: a player may bring guests until the session is full. Rules cannot count the other sign-ups, so the
+    // app checks the free spots; 63 here is the largest session (64) less the player.
     function isValidSessionRsvp(data) {
       return data.keys().hasAll([
         'clubId', 'sessionId', 'playerId', 'playerName', 'status',
@@ -161,7 +163,7 @@ service cloud.firestore {
       isValidId(data.sessionId) &&
       isValidId(data.playerId) &&
       data.playerName is string && data.playerName.size() >= 1 && data.playerName.size() <= 80 &&
-      (!('guestCount' in data) || (data.guestCount is int && data.guestCount >= 0 && data.guestCount <= 4)) &&
+      (!('guestCount' in data) || (data.guestCount is int && data.guestCount >= 0 && data.guestCount <= 63)) &&
       (!('guestNames' in data) || (data.guestNames is string && data.guestNames.size() <= 200)) &&
       data.status is string && data.status.size() >= 1 && data.status.size() <= 20 &&
       (data.status == 'going' || data.status == 'out' || data.status == 'late_out') &&
@@ -625,7 +627,7 @@ service cloud.firestore {
         request.resource.data.playerName is string &&
         request.resource.data.playerName.size() >= 1 && request.resource.data.playerName.size() <= 80 &&
         request.resource.data.get('guestCount', 0) is int &&
-        request.resource.data.get('guestCount', 0) >= 0 && request.resource.data.get('guestCount', 0) <= 4 &&
+        request.resource.data.get('guestCount', 0) >= 0 && request.resource.data.get('guestCount', 0) <= 63 &&
         request.resource.data.get('guestNames', '') is string &&
         request.resource.data.get('guestNames', '').size() <= 200 &&
         resource.data.feeShare == 0;

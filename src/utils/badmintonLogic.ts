@@ -64,6 +64,16 @@ export function removeClubFromCsv(rawCsv: string, clubId: string): string {
     .join(',');
 }
 
+/**
+ * A player may bring guests until the session is full: the free spots are the real limit. This is only
+ * the largest session (64) less the player, and firestore.rules refuses more.
+ */
+export const MAX_GUESTS_PER_PLAYER = 63;
+
+export function clampGuestCount(value: unknown): number {
+  return Math.max(0, Math.min(MAX_GUESTS_PER_PLAYER, Math.floor(Number(value) || 0)));
+}
+
 export function getRsvpGuestCount(
   rsvp: Pick<SessionRsvp, 'guestCount'> | null | undefined
 ): number {
@@ -1865,6 +1875,45 @@ export function computeWeightedSessionSplits(
     noShowFeePercent,
     options
   ).splits;
+}
+
+/**
+ * Who a split bills, for the one line that explains it: the players with a share, the spots they pay for
+ * (their guests included) and what one spot costs. A player's own share says little when they bring guests.
+ */
+export function summarizeSplit(
+  splits: ReadonlyMap<string, { feeShare: number }>,
+  sessionRsvps: SessionRsvp[],
+  options?: { clubOwnerPlayerId?: string; excludeOwnerFromBilling?: boolean }
+): { players: number; spots: number; perSpot: number } {
+  const shareOf = (r: SessionRsvp) => splits.get(r.id)?.feeShare ?? 0;
+  // An owner who is not billed still pays for the guests they bring.
+  const spotsOf = (r: SessionRsvp) =>
+    options?.excludeOwnerFromBilling && r.playerId === options.clubOwnerPlayerId
+      ? getRsvpGuestCount(r)
+      : getRsvpPartySize(r);
+  const billed = sessionRsvps.filter((r) => shareOf(r) > 0);
+  // Someone who played: a no-show or late cancel may pay only a part.
+  const typical =
+    billed.find((r) => r.status === 'going' && r.attendanceOutcome === 'present') ?? billed[0];
+  return {
+    players: billed.length,
+    spots: billed.reduce((sum, r) => sum + spotsOf(r), 0),
+    perSpot: typical ? Number((shareOf(typical) / Math.max(1, spotsOf(typical))).toFixed(2)) : 0,
+  };
+}
+
+/** "12 players pay for 18 spots, about $4.67 each"; the spots are left out when nobody brings a guest. */
+export function describeSplitBasis(
+  { players, spots, perSpot }: { players: number; spots: number; perSpot: number },
+  verb: 'pay' | 'bill',
+  money: (amount: number) => string
+): string {
+  const one = players === 1;
+  const who = `${players} ${one ? 'player' : 'players'} ${
+    verb === 'pay' ? (one ? 'pays' : 'pay') : one ? 'is billed' : 'are billed'
+  }`;
+  return `${who}${spots > players ? ` for ${spots} spots` : ''}${perSpot > 0 ? `, about ${money(perSpot)} each` : ''}`;
 }
 
 /**

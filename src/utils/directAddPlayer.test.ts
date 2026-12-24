@@ -348,7 +348,7 @@ test('checkDirectAddCapacity: allows capacity overflow when manager override is 
   assert.equal(result.warning, 'Session capacity exceeded (manager override).');
 });
 
-test('checkDirectAddCapacity: clamps guest count to 0..4', () => {
+test('checkDirectAddCapacity: guests count until the session is full', () => {
   const session = createMockSession(10);
   const rsvps: SessionRsvp[] = [];
 
@@ -356,9 +356,11 @@ test('checkDirectAddCapacity: clamps guest count to 0..4', () => {
   const resNeg = checkDirectAddCapacity(session, rsvps, -3);
   assert.equal(resNeg.partySize, 1);
 
-  // Over 4 guests clamped to 4 -> partySize 5
+  // Nine guests and the player fill all ten spots; one more does not fit
+  const resFull = checkDirectAddCapacity(session, rsvps, 9);
+  assert.deepEqual([resFull.ok, resFull.partySize], [true, 10]);
   const resOver = checkDirectAddCapacity(session, rsvps, 10);
-  assert.equal(resOver.partySize, 5);
+  assert.deepEqual([resOver.ok, resOver.partySize], [false, 11]);
 });
 
 test('checkDirectAddCapacity: cancelled RSVPs (out and late_out) do not count towards headcount', () => {

@@ -4,7 +4,7 @@
  * detecting already-enrolled idempotency, and validating manager authorization.
  */
 import type { Club, PermissionTier, Player, Session, SessionRsvp } from '../types';
-import { getRsvpPartySize, getSessionGoingHeadcount } from './badmintonLogic';
+import { clampGuestCount, getRsvpPartySize, getSessionGoingHeadcount } from './badmintonLogic';
 
 export interface EligibleDirectAddMembersResult {
   /** Members who are not currently 'going' in the session (eligible to be added). */
@@ -128,7 +128,7 @@ export function checkDirectAddCapacity(
   existingRsvp?: Pick<SessionRsvp, 'status' | 'guestCount'> | null
 ): DirectAddCapacityResult {
   const maxPlayers = Math.max(1, Math.floor(session.maxPlayers || 0));
-  const resolvedGuests = Math.max(0, Math.min(4, Math.floor(Number(guestCount) || 0)));
+  const resolvedGuests = clampGuestCount(guestCount);
   const partySize = 1 + resolvedGuests;
 
   const rsvpsForSession = session.id

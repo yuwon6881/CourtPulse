@@ -149,17 +149,18 @@ test('ADVERSARIAL CAPACITY: guest count fuzzing (negative, extreme, non-integer,
   assert.equal(checkDirectAddCapacity(session, rsvps, -100).partySize, 1);
   assert.equal(checkDirectAddCapacity(session, rsvps, -Infinity).partySize, 1);
 
-  // Exact 0..4 range
+  // Every guest takes a spot
   assert.equal(checkDirectAddCapacity(session, rsvps, 0).partySize, 1);
   assert.equal(checkDirectAddCapacity(session, rsvps, 1).partySize, 2);
   assert.equal(checkDirectAddCapacity(session, rsvps, 2).partySize, 3);
   assert.equal(checkDirectAddCapacity(session, rsvps, 3).partySize, 4);
   assert.equal(checkDirectAddCapacity(session, rsvps, 4).partySize, 5);
 
-  // Overflow guest counts clamped to 4 -> partySize 5
-  assert.equal(checkDirectAddCapacity(session, rsvps, 5).partySize, 5);
-  assert.equal(checkDirectAddCapacity(session, rsvps, 999).partySize, 5);
-  assert.equal(checkDirectAddCapacity(session, rsvps, Infinity).partySize, 5);
+  assert.equal(checkDirectAddCapacity(session, rsvps, 5).partySize, 6);
+
+  // Absurd counts stop at the largest session the rules accept (64 with the player)
+  assert.equal(checkDirectAddCapacity(session, rsvps, 999).partySize, 64);
+  assert.equal(checkDirectAddCapacity(session, rsvps, Infinity).partySize, 64);
 
   // Non-integer guest counts floored
   assert.equal(checkDirectAddCapacity(session, rsvps, 2.9).partySize, 3);

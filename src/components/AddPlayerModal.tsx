@@ -2,7 +2,13 @@ import React, { useMemo, useState } from 'react';
 import { Check, Minus, Plus, Search, UserPlus } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { Player, RankedPlayer, Session, SessionRsvp } from '../types';
-import { getSessionDateDisplay, getSessionGoingHeadcount, hasPlayerJoinedClub } from '../utils/badmintonLogic';
+import {
+  MAX_GUESTS_PER_PLAYER,
+  clampGuestCount,
+  getSessionDateDisplay,
+  getSessionGoingHeadcount,
+  hasPlayerJoinedClub,
+} from '../utils/badmintonLogic';
 import { Avatar } from './ui/Avatar';
 import { Badge } from './ui/Badge';
 import { Button, IconButton } from './ui/Button';
@@ -26,7 +32,6 @@ export interface AddPlayerModalProps {
   ) => Promise<{ ok: boolean; reason?: string }>;
 }
 
-const MAX_GUESTS = 4;
 
 export const AddPlayerModal: React.FC<AddPlayerModalProps> = ({
   isOpen,
@@ -264,7 +269,7 @@ export const AddPlayerModal: React.FC<AddPlayerModalProps> = ({
                     <p className="text-sm font-semibold text-slate-900 dark:text-white">Guests</p>
                     <p className="text-xs text-slate-600 dark:text-slate-400 text-pretty">
                       {guests > 0
-                        ? `${selected.name} pays for ${party} spots.${guests >= MAX_GUESTS ? ` ${MAX_GUESTS} guests is the most.` : ''}`
+                        ? `${selected.name} pays for ${party} spots.`
                         : `Anyone ${selected.name.split(' ')[0]} brings along.`}
                     </p>
                   </div>
@@ -284,8 +289,8 @@ export const AddPlayerModal: React.FC<AddPlayerModalProps> = ({
                     </span>
                     <IconButton
                       label="One guest more"
-                      disabled={guests >= MAX_GUESTS || submitting}
-                      onClick={() => setGuests((n) => Math.min(MAX_GUESTS, n + 1))}
+                      disabled={guests >= MAX_GUESTS_PER_PLAYER || submitting}
+                      onClick={() => setGuests((n) => clampGuestCount(n + 1))}
                     >
                       <Plus />
                     </IconButton>

@@ -33,6 +33,7 @@ Tick each box only when the expected value was seen exactly.
 - [ ] 2.1 **[Owner/br1]** Create session S1 (court fee 60.00, 4 shuttles x 3.00 can be entered later). Expected: A and B (and Owner) get a "New Session" alert only if they have not joined: title `New Session · QA Club`.
 - [ ] 2.2 **[Owner/br1]** Join S1 yourself (no guest). **[B/br3]** Join S1, no guest. **[A/br2]** Join S1 and add **1 guest**.
   Expected: roster shows Owner 1, B 1, A + 1 guest. Headcount **4**.
+  A player may add guests until the session is full; at the last spot the plus greys out and the line below says why.
 - [ ] 2.3 **[Owner/br1]** Expected alerts: `A Joined Session` (body mentions the guest), `B Joined Session`. No alert about your own join.
 - [ ] 2.4 **[A/br2]** Before finalize, check A, B and Owner each show **no fee** (preview only). Expected per row: fee share 0.00, nothing billed. Wallets unchanged: A 1 pass / 10.00, B 0 / 5.00.
 

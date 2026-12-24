@@ -58,6 +58,8 @@ When writing a prompt for Gemini, include this block verbatim:
 - Player RSVP rules run close to the budget. Any change to them needs a full-payload scenario in
   `tests/rules/firestore.rules.test.mjs`; a small clause can push the real app payload over the limit
   while unit-style tests still pass.
+- Rules cannot count sign-ups, so the player limit is enforced by the app only. A player may bring guests until the session
+  is full; the rules just cap `guestCount` at 63 (`MAX_GUESTS_PER_PLAYER`). Change both together.
 - A directory query on `clubs` must pin `visibility == 'public'`; do not use `.get('visibility', ...)` in list rules.
 
 ## Money and wallets

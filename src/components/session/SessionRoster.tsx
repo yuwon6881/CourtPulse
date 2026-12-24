@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { AttendanceOutcome, SessionRsvp } from '../../types';
+import { MAX_GUESTS_PER_PLAYER } from '../../utils/badmintonLogic';
 import { ActionMenu, type ActionMenuItem } from '../ui/ActionMenu';
 import { Avatar } from '../ui/Avatar';
 import { Badge } from '../ui/Badge';
@@ -47,17 +48,16 @@ export interface RosterActions {
   onSettleAdjustment?: (rsvp: SessionRsvp) => void;
 }
 
-const MAX_GUESTS = 4;
-
 interface RosterRowProps {
   view: RosterRowView;
   actions: RosterActions;
   /** Once play has started attendance is a visible switch; before that it is tucked into the menu. */
   showAttendance: boolean;
+  spotsLeft: number;
   busy: boolean;
 }
 
-const RosterRow: React.FC<RosterRowProps> = ({ view, actions, showAttendance, busy }) => {
+const RosterRow: React.FC<RosterRowProps> = ({ view, actions, showAttendance, spotsLeft, busy }) => {
   const { rsvp, guests, isSelf, status, detail, adjustment } = view;
   const noShow = rsvp.attendanceOutcome === 'no_show';
   const unsettled = view.paidStatus !== 'paid';
@@ -66,12 +66,12 @@ const RosterRow: React.FC<RosterRowProps> = ({ view, actions, showAttendance, bu
   const menu: ActionMenuItem[] = [];
   if (actions.onSetGuests) {
     const { onSetGuests } = actions;
-    const atLimit = guests >= MAX_GUESTS;
     menu.push({
       label: guests === 0 ? 'Add a guest' : 'Add another guest',
-      description: atLimit ? `${MAX_GUESTS} is the most one player can bring` : `Billed to ${rsvp.playerName}`,
+      // The host may go over the limit on purpose, so a full session only gets a word of warning.
+      description: spotsLeft < 1 ? 'Full, so this goes over the limit' : `Billed to ${rsvp.playerName}`,
       icon: <UserPlus />,
-      disabled: busy || atLimit,
+      disabled: busy || guests >= MAX_GUESTS_PER_PLAYER,
       onSelect: () => onSetGuests(rsvp, guests + 1),
     });
     if (guests > 0) {
@@ -204,6 +204,7 @@ interface SessionRosterProps {
   actionsFor: (view: RosterRowView) => RosterActions;
   isRowBusy: (view: RosterRowView) => boolean;
   showAttendance: boolean;
+  spotsLeft: number;
   /** Shown under the heading while the split is open. */
   hint?: string;
   notComing: string[];
@@ -226,6 +227,7 @@ export const SessionRoster: React.FC<SessionRosterProps> = ({
   actionsFor,
   isRowBusy,
   showAttendance,
+  spotsLeft,
   hint,
   notComing,
   search,
@@ -320,6 +322,7 @@ export const SessionRoster: React.FC<SessionRosterProps> = ({
               view={view}
               actions={actionsFor(view)}
               showAttendance={showAttendance}
+              spotsLeft={spotsLeft}
               busy={isRowBusy(view)}
             />
           ))}

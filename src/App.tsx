@@ -128,6 +128,7 @@ import {
   type SessionInstants,
   getMatchSidePlayers,
   getPlayerJoinedClubIds,
+  clampGuestCount,
   getRsvpPartySize,
   getSessionGoingHeadcount,
   computeSessionInstants,
@@ -639,7 +640,7 @@ function parseRsvpDoc(id: string, raw: Record<string, unknown>): SessionRsvp {
     clubId: typeof raw.clubId === 'string' ? raw.clubId : 'club_bintang_prime',
     guestCount:
       typeof raw.guestCount === 'number'
-        ? Math.max(0, Math.min(4, Math.floor(raw.guestCount)))
+        ? clampGuestCount(raw.guestCount)
         : 0,
     attendanceOutcome:
       typeof raw.attendanceOutcome === 'string'
@@ -769,7 +770,7 @@ export default function App() {
           : 0;
       const guestCount =
         r.status === 'going'
-          ? Math.max(0, Math.min(4, Math.floor(Number(mappedGuests || 0))))
+          ? clampGuestCount(mappedGuests)
           : 0;
       // Rows that need no change keep their identity, so nothing that shows them renders again.
       return r.guestCount === guestCount ? r : { ...r, guestCount };
@@ -1558,7 +1559,7 @@ export default function App() {
             sessionId: sanitizeId(r.sessionId),
             playerId: sanitizeId(r.playerId),
             playerName: clampString(r.playerName, 80),
-            guestCount: Math.max(0, Math.min(4, Math.floor(r.guestCount || 0))),
+            guestCount: clampGuestCount(r.guestCount),
             status: r.status,
             attendanceOutcome: r.attendanceOutcome,
             penaltyPercentApplied: clampNumber(r.penaltyPercentApplied, 0, 100),
@@ -4556,9 +4557,9 @@ export default function App() {
       const currentGuestCount = Math.max(0, Math.floor(Number(existingRsvp.guestCount || 0)));
       const nextGuestCount =
         guestCount !== undefined
-          ? Math.max(0, Math.min(4, Math.floor(Number(guestCount))))
+          ? clampGuestCount(guestCount)
           : currentGuestCount;
-      // An organiser may adjust any going player's guest count (0..4) before the split is finalized.
+      // An organiser may adjust any going player's guest count before the split is finalized.
       const managerAdjustsGuests =
         !isSelfRsvp &&
         isManager &&
@@ -4601,7 +4602,7 @@ export default function App() {
       status === 'going' &&
       existingRsvp?.status === 'going' &&
       guestCount !== undefined &&
-      Math.max(0, Math.min(4, Math.floor(guestCount))) < currentGuestCount;
+      clampGuestCount(guestCount) < currentGuestCount;
     if (!isManager && status === 'going' && !isGuestDecrease) {
       const joinWindow = evaluateJoinWindow(session, Date.now(), clubTimeZone);
       if (!joinWindow.canJoin) {
@@ -4664,7 +4665,7 @@ export default function App() {
       status !== 'going'
         ? 0
         : guestCount !== undefined
-        ? Math.max(0, Math.min(4, Math.floor(guestCount)))
+        ? clampGuestCount(guestCount)
         : Math.max(0, Math.floor(Number(existingRsvp?.guestCount || 0)));
 
     // P1-5: Enforce session.maxPlayers across all open sessions whenever adding spots.

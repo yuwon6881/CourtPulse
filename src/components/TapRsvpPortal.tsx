@@ -20,6 +20,7 @@ import {
   checkSessionFeeInputs,
   computePlayerLeaderboardAndTiers,
   computeSessionSplitDetails,
+  summarizeSplit,
   evaluateFinalizeReadiness,
   evaluateJoinWindow,
   evaluateTapOutWindow,
@@ -817,21 +818,19 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
       ? myCoverage.youPay
       : myShareAmount;
 
-  const presentSample = sessionRsvps.find(
-    (r) =>
-      r.status === 'going' &&
-      r.attendanceOutcome === 'present' &&
-      (!activeClub.excludeOwnerFromBilling ||
-        r.playerId !== activeClub.clubOwnerPlayerId)
-  );
-  const samplePresentShare = presentSample
-    ? Number(
-        (
-          (previewSplits.get(presentSample.id)?.feeShare || 0) /
-          Math.max(1, getRsvpPartySize(presentSample))
-        ).toFixed(2)
-      )
-    : 0;
+  const billedNow = summarizeSplit(previewSplits, sessionRsvps, {
+    clubOwnerPlayerId: activeClub.clubOwnerPlayerId,
+    excludeOwnerFromBilling: activeClub.excludeOwnerFromBilling,
+  });
+  // Before any cost is entered nobody has a share yet: say who will pay.
+  const splitBasis =
+    billedNow.players > 0
+      ? billedNow
+      : {
+          players: chargeableRsvps.length,
+          spots: chargeableRsvps.reduce((sum, r) => sum + getRsvpPartySize(r), 0),
+          perSpot: 0,
+        };
 
   const adjustmentRows = isCompleted
     ? sessionRsvps
@@ -1440,8 +1439,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
         shuttleFee={draftShuttleFee}
         total={draftTotalSessionFee}
         shuttlesAreEstimate={!drafts[session.id] && estimatedShuttlesFor(session) > 0}
-        payingCount={chargeableRsvps.length}
-        perPlayer={samplePresentShare}
+        basis={splitBasis}
         isCompleted={isCompleted}
         totals={
           isCompleted
@@ -1671,6 +1669,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                 actionsFor={rosterActionsFor}
                 isRowBusy={(view) => isSubmittingRsvp || adjustmentBusyId === view.rsvp.id}
                 showAttendance={canManageClub && !isCompleted && hasStarted}
+                spotsLeft={spotsOpen}
                 hint={
                   canManageClub && !isCompleted && hasStarted
                     ? 'Mark anyone who did not turn up, then finalize the split.'

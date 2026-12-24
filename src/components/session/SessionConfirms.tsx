@@ -3,11 +3,13 @@ import type { BadmintonMatch, Club, Session, SessionRsvp } from '../../types';
 import {
   checkSessionFeeInputs,
   computeSessionSplitDetails,
+  describeSplitBasis,
   type evaluateTapOutWindow,
   formatClubCurrency,
   formatMatchSideLabel,
   getRsvpGuestCount,
   getSessionDateDisplay,
+  summarizeSplit,
 } from '../../utils/badmintonLogic';
 import { formatClubInstant } from '../../utils/clubTime';
 import type { SessionCostDraft } from '../../utils/sessionFlowHelpers';
@@ -97,13 +99,11 @@ export const FinalizeConfirm: React.FC<FinalizeConfirmProps> = ({
   const money = (amount: number) => formatClubCurrency(amount, club);
   const fees = checkSessionFeeInputs(draft.courtFee, draft.shuttlesUsed, draft.shuttleUnitCost);
   // Cost nobody would be charged for (e.g. nobody marked present) is flagged, never finalized silently.
-  const split = computeSessionSplitDetails(fees.courtFee, fees.shuttleFee, rsvps, club.noShowFeePercent, {
+  const billing = {
     clubOwnerPlayerId: club.clubOwnerPlayerId,
     excludeOwnerFromBilling: club.excludeOwnerFromBilling,
-  });
-  const shares = Array.from(split.splits.values())
-    .map((entry) => entry.feeShare)
-    .filter((amount) => amount > 0);
+  };
+  const split = computeSessionSplitDetails(fees.courtFee, fees.shuttleFee, rsvps, club.noShowFeePercent, billing);
 
   return (
     <ConfirmModal
@@ -118,8 +118,7 @@ export const FinalizeConfirm: React.FC<FinalizeConfirmProps> = ({
               {money(fees.shuttleFee)}
             </p>
             <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
-              {shares.length} {shares.length === 1 ? 'player is' : 'players are'} billed
-              {shares.length > 0 && `, about ${money(shares[0])} each`}
+              {describeSplitBasis(summarizeSplit(split.splits, rsvps, billing), 'bill', money)}
             </p>
           </div>
           <p>

@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import {
   computeSessionSplitDetails,
   computeWeightedSessionSplits,
+  describeSplitBasis,
   getRsvpGuestCount,
   getRsvpPartySize,
   getSessionGoingHeadcount,
+  summarizeSplit,
 } from './badmintonLogic';
 import {
   filterEligibleDirectAddMembers,
@@ -320,4 +322,29 @@ test('CAPACITY & AUTH: Capacity and authorization boundaries function as expecte
   assert.equal(canDirectAddPlayer('c1', makePlayer('p_admin', 'Admin'), 'admin', clubs), true);
   assert.equal(canDirectAddPlayer('c1', makePlayer('p_owner', 'Owner'), 'club_owner', clubs), true);
   assert.equal(canDirectAddPlayer('c1', makePlayer('p_reg', 'Regular'), 'user', clubs), false);
+});
+
+const dollars = (n: number) => `$${n.toFixed(2)}`;
+
+test('the line under a split adds up when players bring guests, whoever is listed first', () => {
+  const rsvps = [makeRsvp('p1', { guestCount: 6 }), ...Array.from({ length: 11 }, (_, i) => makeRsvp(`q${i}`))];
+  const { splits } = computeSessionSplitDetails(72, 12, rsvps, 100);
+  const basis = summarizeSplit(splits, rsvps);
+  assert.deepEqual([basis.players, basis.spots], [12, 18]);
+  assert.ok(Math.abs(basis.perSpot * basis.spots - 84) < 0.2);
+  assert.equal(describeSplitBasis(basis, 'bill', dollars), '12 players are billed for 18 spots, about $4.67 each');
+});
+
+test('without guests the line names only the players', () => {
+  const rsvps = [makeRsvp('p1'), makeRsvp('p2')];
+  const { splits } = computeSessionSplitDetails(40, 0, rsvps, 100);
+  assert.equal(describeSplitBasis(summarizeSplit(splits, rsvps), 'pay', dollars), '2 players pay, about $20.00 each');
+  assert.equal(describeSplitBasis({ players: 1, spots: 1, perSpot: 0 }, 'pay', dollars), '1 player pays');
+});
+
+test('an owner who is not billed counts only for the guests they bring', () => {
+  const options = { clubOwnerPlayerId: 'p1', excludeOwnerFromBilling: true };
+  const rsvps = [makeRsvp('p1', { guestCount: 2 }), makeRsvp('p2'), makeRsvp('p3')];
+  const { splits } = computeSessionSplitDetails(40, 0, rsvps, 100, options);
+  assert.deepEqual(summarizeSplit(splits, rsvps, options), { players: 3, spots: 4, perSpot: 10 });
 });

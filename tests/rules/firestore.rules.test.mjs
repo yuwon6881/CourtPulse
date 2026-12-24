@@ -169,9 +169,27 @@ await t('guests: player can set guestCount 2 on own open RSVP', async () => {
   await seedRsvp('p_a');
   await ok(ctx('u_a').doc('rsvps/rsvp_s1_p_a').update({ guestCount: 2, guestNames: 'A, B', updatedAt: ST() }));
 });
-await t('guests: guestCount 9 rejected', async () => {
+await t('guests: as many as a session can hold, never more, below zero or a fraction', async () => {
   await seedRsvp('p_a');
-  await no(ctx('u_a').doc('rsvps/rsvp_s1_p_a').update({ guestCount: 9, updatedAt: ST() }));
+  const set = (guestCount) => ctx('u_a').doc('rsvps/rsvp_s1_p_a').update({ guestCount, updatedAt: ST() });
+  await ok(set(5));
+  await ok(set(63));
+  await no(set(64));
+  await no(set(-1));
+  await no(set(6.5));
+});
+await t('guests: a player brings seven with the full payload the app sends, joining and later', async () => {
+  const ref = ctx('u_a').doc('rsvps/rsvp_s1_p_a');
+  const full = { clubId: 'c1', sessionId: 's1', playerId: 'p_a', playerName: 'Test Player', status: 'going', attendanceOutcome: 'present', penaltyPercentApplied: 0, feeShare: 0, grossFeeShare: 0, walletCreditApplied: 0, walletPassApplied: false, walletWaiverApplied: false, paidStatus: 'unpaid', paidMethod: 'pending', ownerId: 'u_a', createdAt: ST(), updatedAt: ST() };
+  await no(ref.set({ ...full, guestCount: 64 }));
+  await ok(ref.set({ ...full, guestCount: 6 }));
+  await ok(ref.update({ status: 'going', guestCount: 7, penaltyPercentApplied: 0, paidStatus: 'unpaid', paidMethod: 'pending', playerName: 'Test Player', updatedAt: ST() }));
+});
+await t('guests: the club owner can set seven guests for a member, not 64', async () => {
+  await seedRsvp('p_a');
+  const set = (guestCount) => ctx('u_owner').doc('rsvps/rsvp_s1_p_a').update({ guestCount, updatedAt: ST() });
+  await ok(set(7));
+  await no(set(64));
 });
 await t('owner can write ledger fields on RSVP', async () => {
   await seedRsvp('p_a', { feeShare: 20 });

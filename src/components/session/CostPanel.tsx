@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ChevronDown, Minus, Plus, RotateCcw } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { Club, Session, SessionRsvp } from '../../types';
-import { formatClubCurrency, getClubCurrencySymbol } from '../../utils/badmintonLogic';
+import { describeSplitBasis, formatClubCurrency, getClubCurrencySymbol } from '../../utils/badmintonLogic';
 import {
   countCourts,
   evaluateCourtBookingAdvice,
@@ -39,8 +39,8 @@ interface CostPanelProps {
   shuttleFee: number;
   total: number;
   shuttlesAreEstimate: boolean;
-  payingCount: number;
-  perPlayer: number;
+  /** Who pays, for how many spots, and what one spot costs. */
+  basis: { players: number; spots: number; perSpot: number };
   isCompleted: boolean;
   totals: CostTotals | null;
   finalize: { canFinalize: boolean; reason: string | null };
@@ -80,8 +80,7 @@ export const CostPanel: React.FC<CostPanelProps> = ({
   shuttleFee,
   total,
   shuttlesAreEstimate,
-  payingCount,
-  perPlayer,
+  basis,
   isCompleted,
   totals,
   finalize,
@@ -208,8 +207,7 @@ export const CostPanel: React.FC<CostPanelProps> = ({
             <NumberTicker value={total} format={money} />
           </Row>
           <p className="text-2xs text-slate-600 dark:text-slate-400">
-            {payingCount} {payingCount === 1 ? 'player pays' : 'players pay'}
-            {perPlayer > 0 && `, about ${money(perPlayer)} each`}
+            {describeSplitBasis(basis, 'pay', money)}
           </p>
         </div>
       </dl>
