@@ -89,7 +89,6 @@ test('alerts member when joined club has a new upcoming session they have not jo
     clubs: [club],
     sessions: [upcomingSession],
     rsvps: [],
-    activityEvents: [],
     prevSnapshot: null,
     notifiedKeys: new Set(),
     canManageClubById: () => false,
@@ -130,7 +129,6 @@ test('alerts member when joined session has fees calculated and finalized, and r
     clubs: [club],
     sessions: [finalizedSession],
     rsvps: [memberRsvp],
-    activityEvents: [],
     prevSnapshot: null,
     notifiedKeys: new Set(),
     canManageClubById: () => false,
@@ -151,7 +149,6 @@ test('alerts member when joined session has fees calculated and finalized, and r
     clubs: [club],
     sessions: [{ ...finalizedSession, bookingStatus: 'in_play', feeSplitFinalized: false }],
     rsvps: [memberRsvp],
-    activityEvents: [],
     prevSnapshot: null,
     notifiedKeys: storedKeys,
     canManageClubById: () => false,
@@ -164,92 +161,58 @@ test('alerts member when joined session has fees calculated and finalized, and r
 });
 
 test('alerts club owner with player name when a player joins, leaves, or presses the paid button', () => {
-  const joinLeavePaidEvents = [
-    {
-      id: 'act_1',
-      type: 'player_joined' as const,
-      clubId: 'club_1',
-      sessionId: upcomingSession.id,
-      sessionTitle: upcomingSession.title,
-      playerId: memberPlayer.id,
-      playerName: 'Sarah Jenkins',
-      guestCount: 1,
-      createdAtMs: 1000,
-    },
-    {
-      id: 'act_2',
-      type: 'player_left' as const,
-      clubId: 'club_1',
-      sessionId: upcomingSession.id,
-      sessionTitle: upcomingSession.title,
-      playerId: memberPlayer.id,
-      playerName: 'Sarah Jenkins',
-      isLateOut: true,
-      penaltyPercent: 50,
-      createdAtMs: 2000,
-    },
-    {
-      id: 'act_3',
-      type: 'player_paid' as const,
-      clubId: 'club_1',
-      sessionId: upcomingSession.id,
-      sessionTitle: upcomingSession.title,
-      playerId: memberPlayer.id,
-      playerName: 'Sarah Jenkins',
-      amount: 15,
-      paidMethod: 'Reported Paid',
-      createdAtMs: 3000,
-    },
-  ];
+  const look = (
+    row: Partial<SessionRsvp> | null,
+    prevSnapshot: ReturnType<typeof evaluateClubAndSessionNotifications>['nextSnapshot'] | null,
+    session: Session = upcomingSession
+  ) =>
+    evaluateClubAndSessionNotifications({
+      activePlayer: ownerPlayer,
+      clubs: [club],
+      sessions: [session],
+      rsvps: row
+        ? [
+            {
+              id: 'rsvp_1',
+              clubId: 'club_1',
+              sessionId: upcomingSession.id,
+              playerId: memberPlayer.id,
+              playerName: 'Sarah Jenkins',
+              status: 'going',
+              attendanceOutcome: 'present',
+              penaltyPercentApplied: 0,
+              feeShare: 0,
+              paidStatus: 'unpaid',
+              paidMethod: 'pending',
+              ownerId: 'uid_member',
+              ...row,
+            },
+          ]
+        : [],
+      prevSnapshot,
+      notifiedKeys: new Set(),
+      canManageClubById: (id) => id === 'club_1',
+    });
 
-  const ownerEval = evaluateClubAndSessionNotifications({
-    activePlayer: ownerPlayer,
-    clubs: [club],
-    sessions: [{ ...upcomingSession, feeSplitFinalized: true, bookingStatus: 'completed' }],
-    rsvps: [
-      {
-        id: 'rsvp_1',
-        clubId: 'club_1',
-        sessionId: upcomingSession.id,
-        playerId: memberPlayer.id,
-        playerName: 'Sarah Jenkins',
-        status: 'going',
-        attendanceOutcome: 'present',
-        penaltyPercentApplied: 100,
-        feeShare: 15,
-        paidStatus: 'pending_approval',
-        paidMethod: 'Reported Paid',
-        ownerId: 'uid_member',
-      },
-    ],
-    activityEvents: joinLeavePaidEvents,
-    prevSnapshot: null,
-    notifiedKeys: new Set(),
-    canManageClubById: (id) => id === 'club_1',
-  });
+  const start = look(null, null);
+  const joined = look({ guestCount: 1 }, start.nextSnapshot);
+  assert.deepEqual(joined.pendingToQueue.map((n) => n.category), ['owner_player_joined']);
+  assert.match(joined.pendingToQueue[0].title, /Sarah Jenkins Joined Session/);
+  assert.match(joined.pendingToQueue[0].body, /Sarah Jenkins \(\+1 guest\)/);
 
-  const joinedAlert = ownerEval.pendingToQueue.find(
-    (n) => n.category === 'owner_player_joined'
+  const left = look({ status: 'late_out', penaltyPercentApplied: 50 }, joined.nextSnapshot);
+  assert.deepEqual(left.pendingToQueue.map((n) => n.category), ['owner_player_left']);
+  assert.match(left.pendingToQueue[0].title, /Sarah Jenkins Left Session/);
+  assert.match(left.pendingToQueue[0].body, /50% fee applies/);
+
+  const paid = look(
+    { feeShare: 15, paidStatus: 'pending_approval', paidMethod: 'Reported Paid' },
+    joined.nextSnapshot,
+    { ...upcomingSession, feeSplitFinalized: true, bookingStatus: 'completed' }
   );
-  const leftAlert = ownerEval.pendingToQueue.find(
-    (n) => n.category === 'owner_player_left'
-  );
-  const paidAlert = ownerEval.pendingToQueue.filter(
-    (n) => n.category === 'owner_player_paid'
-  );
-
-  assert.ok(joinedAlert);
-  assert.match(joinedAlert.title, /Sarah Jenkins Joined Session/);
-  assert.match(joinedAlert.body, /Sarah Jenkins \(\+1 guest\)/);
-
-  assert.ok(leftAlert);
-  assert.match(leftAlert.title, /Sarah Jenkins Left Session/);
-  assert.match(leftAlert.body, /50% fee applies/);
-
-  // Paid alert should not be duplicated between activityEvents and pending_approval RSVP scan
-  assert.equal(paidAlert.length, 1);
-  assert.match(paidAlert[0].title, /Sarah Jenkins Pressed Paid/);
-  assert.match(paidAlert[0].body, /Sarah Jenkins marked/);
+  assert.deepEqual(paid.pendingToQueue.map((n) => n.category), ['owner_player_paid']);
+  assert.match(paid.pendingToQueue[0].title, /Sarah Jenkins Pressed Paid/);
+  assert.match(paid.pendingToQueue[0].body, /Sarah Jenkins marked/);
 });
 
 test('does not alert a club owner about their own join, leave or payment', () => {
@@ -273,18 +236,6 @@ test('does not alert a club owner about their own join, leave or payment', () =>
     clubs: [club],
     sessions: [upcomingSession],
     rsvps: [ownRsvp],
-    activityEvents: [
-      {
-        id: 'act_self',
-        type: 'player_joined',
-        clubId: 'club_1',
-        sessionId: upcomingSession.id,
-        sessionTitle: upcomingSession.title,
-        playerId: ownerPlayer.id,
-        playerName: ownerPlayer.name,
-        createdAtMs: 1000,
-      },
-    ],
     prevSnapshot: {},
     notifiedKeys: new Set(),
     canManageClubById: (id) => id === 'club_1',
@@ -335,7 +286,6 @@ function makeReplay(viewer: Player, canManage: boolean, session: Session = upcom
       clubs: [club],
       sessions: [sessionOverride ?? session],
       rsvps,
-      activityEvents: [],
       prevSnapshot: snapshot,
       notifiedKeys: keys,
       canManageClubById: () => canManage,
@@ -391,7 +341,6 @@ test('a late leave tells the owner about the fee, even when seen for the first t
     clubs: [club],
     sessions: [upcomingSession],
     rsvps: [rsvpAt('late_out', 1000, { penaltyPercentApplied: 50 })],
-    activityEvents: [],
     prevSnapshot: {
       '__evaluated_club__:club_1': {
         status: 'going', guestCount: 0, paidStatus: 'unpaid', paidMethod: '', feeShare: 0,
@@ -495,31 +444,6 @@ test('the first evaluation never floods alerts about changes it cannot know abou
   assert.equal(out.filter((m) => m.startsWith('member_payment') || m.startsWith('member_session')).length, 0);
 });
 
-test('a same-browser guest change is announced as a guest change, once per action', () => {
-  const run = (keys: Set<string>, id: string, guestCount: number, previousGuestCount: number) =>
-    evaluateClubAndSessionNotifications({
-      activePlayer: ownerPlayer,
-      clubs: [club],
-      sessions: [upcomingSession],
-      rsvps: [],
-      activityEvents: [
-        {
-          id, type: 'guests_changed', clubId: 'club_1', sessionId: upcomingSession.id,
-          sessionTitle: upcomingSession.title, playerId: memberPlayer.id, playerName: 'Sarah Jenkins',
-          guestCount, previousGuestCount, createdAtMs: 1,
-        },
-      ],
-      prevSnapshot: null,
-      notifiedKeys: keys,
-      canManageClubById: () => true,
-    });
-  const added = run(new Set(), 'act_a', 2, 1).pendingToQueue.find((p) => p.category === 'owner_guest_changed');
-  assert.match(added?.title ?? '', /Added 1 Guest/);
-  const removed = run(new Set(), 'act_b', 0, 1).pendingToQueue.find((p) => p.category === 'owner_guest_changed');
-  assert.match(removed?.title ?? '', /Removed 1 Guest/);
-  assert.notEqual(added?.dedupKey, removed?.dedupKey);
-});
-
 // ---------------------------------------------------------------------------------------------
 // Feed housekeeping
 // ---------------------------------------------------------------------------------------------
@@ -608,6 +532,8 @@ const otherRow = (): SessionRsvp =>
 function makeWalletReplay(session: Session = upcomingSession) {
   let snapshot: ReturnType<typeof evaluateClubAndSessionNotifications>['nextSnapshot'] | null = null;
   let keys = new Set<string>();
+  // Ten seconds between looks: something gone is only told once it stayed gone for a moment.
+  let nowMs = Date.parse('2026-10-22T00:00:00Z');
   return (
     rsvps: SessionRsvp[],
     passes: number | null,
@@ -619,7 +545,6 @@ function makeWalletReplay(session: Session = upcomingSession) {
       clubs: [club],
       sessions: [sessionOverride ?? session],
       rsvps,
-      activityEvents: [],
       prevSnapshot: snapshot,
       notifiedKeys: keys,
       canManageClubById: () => false,
@@ -628,7 +553,7 @@ function makeWalletReplay(session: Session = upcomingSession) {
           ? {}
           : { [`club_1::${memberPlayer.id}`]: { creditBalance: 0, freeSessionPasses: passes, waiveAllFees: false } },
       walletsReady,
-      nowMs: Date.parse('2026-10-22T00:00:00Z'),
+      nowMs: (nowMs += 10_000),
     });
     snapshot = out.nextSnapshot;
     keys = new Set(out.notifiedKeys);
@@ -646,6 +571,7 @@ function makeWalletReplay(session: Session = upcomingSession) {
 test('a player the organiser removed from an open session is told, once', () => {
   const step = makeWalletReplay();
   step([rsvpAt('going', 1000), otherRow()], null);
+  assert.deepEqual(step([otherRow()], null), [], 'the session may be on its way out too');
   const removed = step([otherRow()], null);
   assert.equal(removed.length, 1, removed.join(' | '));
   assert.match(removed[0], /^member_removed_from_session: .*removed you from Friday Night Smash.*not charged/);
@@ -654,10 +580,11 @@ test('a player the organiser removed from an open session is told, once', () => 
 
 test('removed again after signing up again is a new alert', () => {
   const step = makeWalletReplay();
-  step([rsvpAt('going', 1000), otherRow()], null);
-  assert.equal(step([otherRow()], null).length, 1);
-  step([rsvpAt('going', 2000), otherRow()], null);
-  assert.equal(step([otherRow()], null).length, 1);
+  for (const version of [1000, 2000]) {
+    step([rsvpAt('going', version), otherRow()], null);
+    step([otherRow()], null);
+    assert.equal(step([otherRow()], null).length, 1);
+  }
 });
 
 test('cancelling yourself (the row stays as out or late out) is not "removed"', () => {
@@ -682,7 +609,9 @@ test('a finalized, finished or deleted session never sends a removed alert', () 
   assert.deepEqual(step([otherRow()], null, finalized), []);
   const gone = makeWalletReplay();
   gone([rsvpAt('going', 1000), otherRow()], null);
-  assert.deepEqual(gone([], null, { ...upcomingSession, id: 'sess_other' }), []);
+  const elsewhere = { ...upcomingSession, id: 'sess_other' };
+  gone([], null, elsewhere);
+  assert.match(gone([], null, elsewhere).join(' | '), /^member_session_cancelled/);
 });
 
 test('a Free Session Pass given by the host is announced, with the new total', () => {
@@ -767,7 +696,6 @@ test('partial payment recorded by host and balance edits notify the member once'
       clubs: [{ ...club, currency: 'MYR' }],
       sessions: [finalized],
       rsvps: [myRow],
-      activityEvents: [],
       prevSnapshot: snapshot,
       notifiedKeys: keys,
       canManageClubById: () => false,
@@ -828,7 +756,6 @@ test('owner gets clear notification when member reports a partial payment amount
         paidMethod: 'Partial (RM10.00)',
       }),
     ],
-    activityEvents: [],
     prevSnapshot: null,
     notifiedKeys: new Set(),
     canManageClubById: () => true,
@@ -856,11 +783,6 @@ test('owner gets one consolidated notification when a player marks multiple sess
     clubs: [club],
     sessions: [s1, s2, s3],
     rsvps: pendingRsvps,
-    activityEvents: [
-      { id: 'ev1', type: 'player_paid', clubId: 'club_1', sessionId: 'sess_1', sessionTitle: s1.title, playerId: memberPlayer.id, playerName: memberPlayer.name, amount: 15, paidMethod: 'PayNow', createdAtMs: 1000 },
-      { id: 'ev2', type: 'player_paid', clubId: 'club_1', sessionId: 'sess_2', sessionTitle: s2.title, playerId: memberPlayer.id, playerName: memberPlayer.name, amount: 12, paidMethod: 'PayNow', createdAtMs: 2000 },
-      { id: 'ev3', type: 'player_paid', clubId: 'club_1', sessionId: 'sess_3', sessionTitle: s3.title, playerId: memberPlayer.id, playerName: memberPlayer.name, amount: 18, paidMethod: 'PayNow', createdAtMs: 3000 },
-    ],
     prevSnapshot: null,
     notifiedKeys: new Set(),
     canManageClubById: () => true,
@@ -892,7 +814,6 @@ test('confirming multiple bills sequentially does not re-fire pending paid toast
       clubs: [club],
       sessions,
       rsvps,
-      activityEvents: [],
       prevSnapshot: snapshot,
       notifiedKeys: keys,
       canManageClubById: () => true,

@@ -29,12 +29,12 @@ interface PaymentRequestBannerAndModalProps {
   onAcceptOrClearAll: (
     paymentMethod?: string,
     clubId?: string
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   onAcceptOrClearSingle: (
     rsvpId: string,
     paymentMethod?: string
-  ) => Promise<void>;
-  onRejectSingle: (rsvpId: string) => Promise<void>;
+  ) => Promise<boolean>;
+  onRejectSingle: (rsvpId: string) => Promise<boolean>;
   onRecordPartialPaymentForRsvp?: (
     rsvpId: string,
     amountPaid: number,

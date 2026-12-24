@@ -66,9 +66,10 @@ interface SessionFormProps {
   sessions: Session[];
   activePlayer: Player | null;
   onClose: () => void;
-  onCreateSession: (sessionData: Omit<Session, 'id' | 'ownerId'>) => Promise<Session>;
-  onCloneNextWeekSession: (session: Session, overrides?: CloneSessionOverrides) => Promise<Session | void>;
-  onPublished: (session: Session | null) => void;
+  /** Both resolve to nothing when the session was not saved (already reported): the form stays open. */
+  onCreateSession: (sessionData: Omit<Session, 'id' | 'ownerId'>) => Promise<Session | undefined>;
+  onCloneNextWeekSession: (session: Session, overrides?: CloneSessionOverrides) => Promise<Session | undefined>;
+  onPublished: (session: Session) => void;
 }
 
 const SessionForm: React.FC<SessionFormProps & { titleId: string }> = ({
@@ -208,7 +209,7 @@ const SessionForm: React.FC<SessionFormProps & { titleId: string }> = ({
             paymentInfo: club.paymentInfo,
             feeSplitFinalized: false,
           });
-      onPublished(created ?? null);
+      if (created) onPublished(created);
     } finally {
       setSubmitting(false);
     }

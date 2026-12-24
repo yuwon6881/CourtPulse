@@ -13,6 +13,7 @@ interface RsvpPanelProps {
   status: RsvpStatus | undefined;
   guests: number;
   spotsLeft: number;
+  /** An answer is being saved. Taps meanwhile still count, so nothing here goes grey for it. */
   busy: boolean;
   /** Organisers can always edit; players only until the session starts. */
   canAnswer: boolean;
@@ -85,7 +86,7 @@ export const RsvpPanel: React.FC<RsvpPanelProps> = ({
                   size="lg"
                   className="flex-1 px-3!"
                   icon={<UserPlus />}
-                  disabled={busy || spotsLeft < 1 || !canAnswer}
+                  disabled={spotsLeft < 1 || !canAnswer}
                   title="Bring someone without an account. Their share is billed to you."
                   onClick={() => onGoing(1)}
                 >
@@ -98,7 +99,7 @@ export const RsvpPanel: React.FC<RsvpPanelProps> = ({
                     title={canRemoveGuest ? 'Remove one guest' : 'Guests can only be removed while cancelling is free'}
                     variant="onCourtQuiet"
                     className="bg-transparent!"
-                    disabled={busy || !canRemoveGuest}
+                    disabled={!canRemoveGuest}
                     onClick={() => onGoing(Math.max(0, guests - 1))}
                   >
                     <Minus />
@@ -110,7 +111,7 @@ export const RsvpPanel: React.FC<RsvpPanelProps> = ({
                     label="Add another guest"
                     variant="onCourtQuiet"
                     className="bg-transparent!"
-                    disabled={busy || spotsLeft < 1 || guests >= MAX_GUESTS || !canAnswer}
+                    disabled={spotsLeft < 1 || guests >= MAX_GUESTS || !canAnswer}
                     onClick={() => onGoing(Math.min(MAX_GUESTS, guests + 1))}
                   >
                     <Plus />
@@ -122,7 +123,7 @@ export const RsvpPanel: React.FC<RsvpPanelProps> = ({
                 size="lg"
                 className="flex-1 px-3!"
                 icon={policy.canTapOut ? undefined : <Lock />}
-                disabled={busy || !policy.canTapOut}
+                disabled={!policy.canTapOut}
                 title={policy.canTapOut ? undefined : policy.policySummary}
                 onClick={onLeave}
               >

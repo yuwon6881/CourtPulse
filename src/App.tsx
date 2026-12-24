@@ -187,13 +187,17 @@ import {
   friendlyWriteError,
   rowNeedsLedgerWork,
   rsvpLedgerChanged,
+  walletsEqual,
   WalletUpdate,
 } from './utils/walletLedger';
 import {
   runRsvpWalletPairs,
   updateClubWalletTransactional,
+  type PairBatchResult,
   type RsvpWalletPairTask,
 } from './utils/walletTransactions';
+import { noteOwnChange, noteOwnRowChanges } from './utils/ownChanges';
+import { createOptimisticOverlay, type OverlayHold } from './utils/optimisticOverlay';
 import { reconcileSessionLedger } from './utils/sessionLedgerReconcile';
 import {
   isClubMatchHistoryAndStandingsEnabled,
@@ -225,10 +229,7 @@ import { SiteAdminUserManagement } from './components/SiteAdminUserManagement';
 import { PlayerProfileAndHistoryView } from './components/PlayerProfileAndHistoryView';
 import { SettingsView } from './components/SettingsView';
 import { EquipmentLockerView } from './components/EquipmentLockerView';
-import {
-  BrowserNotificationManager,
-  emitClubActivityNotificationEvent,
-} from './components/BrowserNotificationManager';
+import { BrowserNotificationManager } from './components/BrowserNotificationManager';
 import { PastUnfinalizedSessionModal } from './components/PastUnfinalizedSessionModal';
 import {
   canDeleteSessionWithPermission,
@@ -595,6 +596,43 @@ function instantsUpdateFields(
   return out;
 }
 
+interface WalletEntry {
+  key: string;
+  wallet: PlayerBenefitWallet;
+}
+
+const walletEntriesFromMap = (map: Record<string, PlayerBenefitWallet>): WalletEntry[] =>
+  Object.keys(map).map((key) => ({ key, wallet: map[key] }));
+
+const walletMapFromEntries = (entries: WalletEntry[]): Record<string, PlayerBenefitWallet> =>
+  Object.fromEntries(entries.map(({ key, wallet }) => [key, wallet]));
+
+interface LocalLedger {
+  settle: (batch?: PairBatchResult, savedWallets?: Record<string, PlayerBenefitWallet>) => void;
+}
+
+/** What a finished batch left on the server. Pairs run in sequence on one wallet, so the last one counts. */
+function collectLedgerFinals(
+  batch: PairBatchResult | undefined,
+  savedWallets: Record<string, PlayerBenefitWallet> = {}
+) {
+  const rows = new Map<string, SessionRsvp>();
+  const wallets = new Map(walletEntriesFromMap(savedWallets).map((entry) => [entry.key, entry]));
+  batch?.outcomes.forEach((outcome, rsvpId) => {
+    if (outcome.status !== 'updated') return;
+    rows.set(rsvpId, outcome.rsvp);
+    const key = makeClubWalletKey(outcome.rsvp.clubId, outcome.rsvp.playerId);
+    wallets.set(key, { key, wallet: outcome.wallet });
+  });
+  return { rows, wallets };
+}
+
+/** Why some of a member's bills could not be saved; the ones that were stay settled. */
+const describeUnsavedBills = ({ failed, total }: PairBatchResult): string =>
+  failed.length === total
+    ? failed[0].message
+    : `${failed.length} of ${total} bills were not saved. ${failed[0].message}`;
+
 function parseRsvpDoc(id: string, raw: Record<string, unknown>): SessionRsvp {
   return {
     ...(raw as unknown as Omit<SessionRsvp, 'id'>),
@@ -694,6 +732,32 @@ export default function App() {
   const [rawPlayers, setPlayers] = useState<Player[]>(initialLocal.players);
   const [rawRsvps, setRsvps] = useState<SessionRsvp[]>(initialLocal.rsvps);
 
+  // An action that saves several documents keeps its result on screen through these until the live
+  // listeners have caught up (see optimisticOverlay.ts). Signed in only; demo mode has no listeners.
+  const [rsvpOverlay] = useState(() =>
+    createOptimisticOverlay<SessionRsvp>({
+      idOf: (r) => r.id,
+      matches: (server, final) => !rsvpLedgerChanged(server, final),
+      versionOf: (r) => toEpochMs(r.updatedAt),
+      onChange: setRsvps,
+    })
+  );
+  const [sessionOverlay] = useState(() =>
+    createOptimisticOverlay<Session>({
+      idOf: (item) => item.id,
+      matches: (server, final) => server.feeSplitFinalized === final.feeSplitFinalized,
+      versionOf: (item) => toEpochMs(item.updatedAt),
+      onChange: setSessions,
+    })
+  );
+  const [walletOverlay] = useState(() =>
+    createOptimisticOverlay<WalletEntry>({
+      idOf: (entry) => entry.key,
+      matches: (server, final) => walletsEqual(server.wallet, final.wallet),
+      onChange: (entries) => setPlayerWalletsMap(walletMapFromEntries(entries)),
+    })
+  );
+
   // Enrich RSVPs with persistent +1 guest count (prefers cloud guestCount when signed in)
   const rsvps = useMemo<SessionRsvp[]>(() => {
     return rawRsvps.map((r) => {
@@ -703,13 +767,12 @@ export default function App() {
           : rsvpGuestsMap[r.id] !== undefined
           ? rsvpGuestsMap[r.id]
           : 0;
-      return {
-        ...r,
-        guestCount:
-          r.status === 'going'
-            ? Math.max(0, Math.min(4, Math.floor(Number(mappedGuests || 0))))
-            : 0,
-      };
+      const guestCount =
+        r.status === 'going'
+          ? Math.max(0, Math.min(4, Math.floor(Number(mappedGuests || 0))))
+          : 0;
+      // Rows that need no change keep their identity, so nothing that shows them renders again.
+      return r.guestCount === guestCount ? r : { ...r, guestCount };
     });
   }, [rawRsvps, rsvpGuestsMap]);
 
@@ -725,6 +788,9 @@ export default function App() {
   // must not start earlier: an empty list would be saved as the baseline and every existing RSVP
   // would then look newly joined.
   const [clubDataLoaded, setClubDataLoaded] = useState(false);
+  // True once the server has answered for this account's clubs. Alerts wait for it too: a session of a
+  // club that is not there yet would be skipped now and look brand new later.
+  const [clubsLoaded, setClubsLoaded] = useState(false);
   // True once the server has answered for this player's own club wallets (an empty map before that
   // is not "no passes"; the pass-received alert waits for it).
   const [walletsLoaded, setWalletsLoaded] = useState(false);
@@ -1023,6 +1089,9 @@ export default function App() {
   // Drops every piece of cloud-derived React state (clubs, sessions, players, RSVPs, matches,
   // wallets, requests, claims) so one account's data never shows up for the next one.
   const resetClientDataState = () => {
+    sessionOverlay.clear();
+    rsvpOverlay.clear();
+    walletOverlay.clear();
     const fallback = loadLocalClubState();
     const { hydratedSession } = getActiveParsedInvite();
     setRawClubs(fallback.clubs);
@@ -1047,6 +1116,9 @@ export default function App() {
     setProfileClaims([]);
     setIsAdminDoc(false);
     setPlayersLoaded(false);
+    setClubDataLoaded(false);
+    setClubsLoaded(false);
+    setWalletsLoaded(false);
     setDataError(null);
     setProfileMapReady(false);
     setConfirmedJoinedCsv(null);
@@ -1785,6 +1857,7 @@ export default function App() {
                 id: d.id,
               }))
             );
+            setClubsLoaded(true);
           },
           (err) => reportListenerError('clubs', err)
         )
@@ -1813,6 +1886,7 @@ export default function App() {
       answered.add(source);
       if (answered.size < sourceCount) return;
       setRawClubs(mergeById(directory, Array.from(docClubs.values())));
+      setClubsLoaded(true);
     };
 
     const directoryBase = collection(db, 'clubs');
@@ -2019,6 +2093,8 @@ export default function App() {
     const clubIds = unscoped || !scopeKey ? [] : clubIdsFromKey(scopeKey);
     // Never query with an empty `in` array: a player with no clubs simply has no club data.
     if (!unscoped && clubIds.length === 0) {
+      sessionOverlay.clear();
+      rsvpOverlay.clear();
       setSessions([]);
       setRsvps([]);
       setMatches([]);
@@ -2055,6 +2131,7 @@ export default function App() {
     ) => {
       const results = new Map<number, T[]>();
       chunks.forEach((chunk, index) => {
+        const parsed = new Map<string, T>();
         const base = collection(db, label);
         const scopedQuery = chunk
           ? query(
@@ -2070,10 +2147,23 @@ export default function App() {
             (snap) => {
               // Wait for the server instead of committing an empty cache snapshot.
               if (snap.metadata.fromCache && snap.empty) return;
+              // Only documents that changed are parsed again; the others keep their object, so a single
+              // new RSVP does not re-render every row on screen.
+              snap.docChanges().forEach(({ type, doc: changed }) => {
+                if (type === 'removed') parsed.delete(changed.id);
+                else {
+                  parsed.set(
+                    changed.id,
+                    parse(changed.id, changed.data() as Record<string, unknown>)
+                  );
+                }
+              });
               results.set(
                 index,
-                snap.docs.map((d) =>
-                  parse(d.id, d.data() as Record<string, unknown>)
+                snap.docs.map(
+                  (d) =>
+                    parsed.get(d.id) ??
+                    parse(d.id, d.data() as Record<string, unknown>)
                 )
               );
               if (results.size < chunks.length) return;
@@ -2110,7 +2200,7 @@ export default function App() {
       200,
       parseSessionDoc,
       (a, b) => String(b.sessionDate).localeCompare(String(a.sessionDate)),
-      setSessions
+      (items) => setSessions(sessionOverlay.receive(items))
     );
     subscribeScoped<SessionRsvp>(
       'rsvps',
@@ -2120,7 +2210,7 @@ export default function App() {
       (a, b) =>
         createdAtMillis((b as { createdAt?: unknown }).createdAt) -
         createdAtMillis((a as { createdAt?: unknown }).createdAt),
-      setRsvps
+      (items) => setRsvps(rsvpOverlay.receive(items))
     );
     subscribeScoped<BadmintonMatch>(
       'matches',
@@ -2161,6 +2251,11 @@ export default function App() {
     // "my wallet" and "my club's wallets" through isPlayerSelf().
     if (!isAdminAccount && !confirmedOwnPlayerId) return;
 
+    const showServerWallets = (map: Record<string, PlayerBenefitWallet>) =>
+      setPlayerWalletsMap(
+        walletMapFromEntries(walletOverlay.receive(walletEntriesFromMap(map)))
+      );
+
     const parseWalletDoc = (raw: Record<string, unknown>) => {
       const clubId = String(raw.clubId || '');
       const playerId = String(raw.playerId || '');
@@ -2194,7 +2289,7 @@ export default function App() {
             if (parsed) nextMap[parsed.key] = parsed.wallet;
           });
           cloudWalletDocIdsRef.current = nextIds;
-          setPlayerWalletsMap(nextMap);
+          showServerWallets(nextMap);
           if (!(snap.metadata.fromCache && snap.empty)) setWalletsLoaded(true);
         },
         (err) => reportListenerError('clubWallets', err)
@@ -2212,7 +2307,7 @@ export default function App() {
       cloudWalletDocIdsRef.current = new Set([...Array.from(selfIds), ...allClubIds]);
       const combined: Record<string, PlayerBenefitWallet> = { ...selfMap };
       clubMapsByClub.forEach((map) => Object.assign(combined, map));
-      setPlayerWalletsMap(combined);
+      showServerWallets(combined);
     };
 
     const unsubs: (() => void)[] = [];
@@ -3161,6 +3256,7 @@ export default function App() {
     const removed = clubJoinRequests.filter(shouldRemove);
     const removedIds = removed.map((r) => r.id);
     if (removedIds.length === 0) return;
+    noteOwnChange('request', removedIds);
     setClubJoinRequests((prev) => {
       const next = prev.filter((r) => !removedIds.includes(r.id));
       if (!user) saveClubJoinRequests(next);
@@ -3539,44 +3635,51 @@ export default function App() {
       )
     );
 
-    if (cleanName !== target.name) {
-      setRsvps((prev) =>
-        prev.map((r) =>
-          r.playerId === playerId ? { ...r, playerName: cleanName } : r
-        )
-      );
-    }
+    const nameHold =
+      cleanName !== target.name ? holdPlayerName(playerId, cleanName) : undefined;
 
     if (user) {
       const affectedRsvps =
         cleanName !== target.name
           ? rsvps.filter((r) => r.playerId === playerId)
           : [];
-      await safeBatchWrite([
-        {
-          type: 'update',
-          collectionName: 'players',
-          docId: playerId,
-          updates: {
-            name: cleanName,
-            ...(joinedCsv !== target.joinedClubIdsCsv
-              ? { joinedClubIdsCsv: joinedCsv }
-              : {}),
-          },
-        },
-        ...affectedRsvps.map(
-          (r): BatchWriteOperation => ({
+      try {
+        await safeBatchWrite([
+          {
             type: 'update',
-            collectionName: 'rsvps',
-            docId: r.id,
+            collectionName: 'players',
+            docId: playerId,
             updates: {
-              playerName: cleanName,
+              name: cleanName,
+              ...(joinedCsv !== target.joinedClubIdsCsv
+                ? { joinedClubIdsCsv: joinedCsv }
+                : {}),
             },
-          })
-        ),
-      ]);
+          },
+          ...affectedRsvps.map(
+            (r): BatchWriteOperation => ({
+              type: 'update',
+              collectionName: 'rsvps',
+              docId: r.id,
+              updates: {
+                playerName: cleanName,
+              },
+            })
+          ),
+        ]);
+      } finally {
+        nameHold?.settle();
+      }
     }
   };
+
+  /** Every RSVP of this player shows the new name while their rows are saved a few at a time. */
+  const holdPlayerName = (playerId: string, playerName: string) =>
+    holdRsvps(
+      new Map(
+        rsvps.filter((r) => r.playerId === playerId).map((r) => [r.id, { ...r, playerName }])
+      )
+    );
 
   const handleUpdateOwnProfile = async (updates: { name: string }) => {
     if (!activePlayer) return;
@@ -3594,13 +3697,10 @@ export default function App() {
       )
     );
 
-    if (cleanName !== activePlayer.name) {
-      setRsvps((prev) =>
-        prev.map((r) =>
-          r.playerId === activePlayer.id ? { ...r, playerName: cleanName } : r
-        )
-      );
-    }
+    const nameHold =
+      cleanName !== activePlayer.name
+        ? holdPlayerName(activePlayer.id, cleanName)
+        : undefined;
 
     if (user) {
       const affectedRsvps =
@@ -3636,16 +3736,9 @@ export default function App() {
             p.id === activePlayer.id ? { ...p, name: previousName } : p
           )
         );
-        if (cleanName !== previousName) {
-          setRsvps((prev) =>
-            prev.map((r) =>
-              r.playerId === activePlayer.id
-                ? { ...r, playerName: previousName }
-                : r
-            )
-          );
-        }
         throw err;
+      } finally {
+        nameHold?.settle();
       }
     }
   };
@@ -4331,10 +4424,13 @@ export default function App() {
 
   const handleCreateSession = async (
     sessionData: Omit<Session, 'id' | 'ownerId'>
-  ): Promise<Session> => {
+  ): Promise<Session | undefined> => {
     const targetClubId = sanitizeId(sessionData.clubId || activeClub.id);
-    if (!canManageClubById(targetClubId)) return sessions[0];
-    if (!enforceRateLimit('create_session')) return sessions[0];
+    if (!canManageClubById(targetClubId)) {
+      showError('Only the club organiser can create a session.');
+      return undefined;
+    }
+    if (!enforceRateLimit('create_session')) return undefined;
 
     const newId = sanitizeId(`session_${Date.now()}`);
     const ownerId = user ? user.uid : 'local_club';
@@ -4380,11 +4476,12 @@ export default function App() {
         ...payload
       } = newSession;
       try {
+        noteOwnChange('session', id);
         await safeSetDoc('sessions', id, { ...payload, ...instantsCreateFields(newInstants) });
       } catch (err) {
         setSessions((prev) => prev.filter((s) => s.id !== id));
         showError(err);
-        throw err;
+        return undefined;
       }
     }
     return newSession;
@@ -4602,27 +4699,18 @@ export default function App() {
       existingRsvp?.attendanceOutcome || 'present';
     const preservedFeeShare = existingRsvp ? existingRsvp.feeShare : 0;
 
-    // Optimistic state update (zero lag)
-    setRsvps((prev) => {
-      const exists = prev.some((r) => r.id === rsvpId);
-      if (exists) {
-        return prev.map((r) =>
-          r.id === rsvpId
-            ? {
-                ...r,
-                status,
-                guestCount: resolvedGuestCount,
-                attendanceOutcome: preservedAttendance,
-                penaltyPercentApplied: appliedPct,
-                feeShare: preservedFeeShare,
-                playerName: player.name,
-              }
-            : r
-        );
-      }
-      return [
-        ...prev,
-        {
+    // Shown at once, and kept while the server is asked and the save is on its way
+    const nextRow: SessionRsvp = existingRsvp
+      ? {
+          ...existingRsvp,
+          status,
+          guestCount: resolvedGuestCount,
+          attendanceOutcome: preservedAttendance,
+          penaltyPercentApplied: appliedPct,
+          feeShare: preservedFeeShare,
+          playerName: player.name,
+        }
+      : {
           id: rsvpId,
           clubId: session.clubId,
           sessionId,
@@ -4630,19 +4718,18 @@ export default function App() {
           playerName: player.name,
           guestCount: resolvedGuestCount,
           status,
-          attendanceOutcome: 'present' as const,
+          attendanceOutcome: 'present',
           penaltyPercentApplied: appliedPct,
           feeShare: 0,
           grossFeeShare: 0,
           walletCreditApplied: 0,
           walletPassApplied: false,
           walletWaiverApplied: false,
-          paidStatus: 'unpaid' as const,
+          paidStatus: 'unpaid',
           paidMethod: 'pending',
           ownerId,
-        },
-      ];
-    });
+        };
+    const hold = holdRsvps(new Map([[rsvpId, nextRow]]));
 
     if (user) {
       try {
@@ -4669,7 +4756,7 @@ export default function App() {
           if (serverSnap && serverSnap.exists()) {
             const serverData = serverSnap.data() as Record<string, unknown>;
             if (serverData.status === 'going' && status === 'going') {
-              setRsvps((prev) => prev.filter((r) => r.id !== rsvpId));
+              hold.settle();
               return fail('This player is already enrolled in this session.');
             }
             await safeUpdateDoc('rsvps', rsvpId, {
@@ -4708,39 +4795,14 @@ export default function App() {
             });
           }
         }
+        hold.settle();
       } catch (err) {
-        // Roll the optimistic row back so the roster never shows a spot that was not saved
-        setRsvps((prev) =>
-          existingRsvp
-            ? prev.map((r) => (r.id === rsvpId ? existingRsvp : r))
-            : prev.filter((r) => r.id !== rsvpId)
-        );
+        // The roster never keeps a spot that was not saved
+        hold.settle();
         return fail(`Your RSVP was not saved. ${friendlyWriteError(err)}`);
       }
     }
 
-    // Already going and only the number of guests changed: that is not a new join
-    const onlyGuestsChanged =
-      status === 'going' &&
-      existingRsvp?.status === 'going' &&
-      resolvedGuestCount !== currentGuestCount;
-    emitClubActivityNotificationEvent({
-      type: onlyGuestsChanged
-        ? 'guests_changed'
-        : status === 'going'
-        ? 'player_joined'
-        : 'player_left',
-      previousGuestCount: onlyGuestsChanged ? currentGuestCount : undefined,
-      clubId: session.clubId,
-      sessionId,
-      sessionTitle: session.title,
-      playerId: player.id,
-      playerName: player.name,
-      guestCount: resolvedGuestCount,
-      isLateOut: status === 'late_out',
-      penaltyPercent: appliedPct,
-      actorPlayerId: activePlayer?.id,
-    });
 
     return { ok: true, status, penaltyPercent: appliedPct };
     } finally {
@@ -4750,63 +4812,80 @@ export default function App() {
 
   // --- Session money ledger plumbing (shared by finalize / attendance edit / reopen) ---
 
-  // Optimistic local update of the session's rows and the affected wallets. Returns what
-  // is needed to undo it if the server write fails.
-  const applyLocalLedger = (
-    rowsById: Map<string, SessionRsvp>,
-    nextWallets: Record<string, PlayerBenefitWallet>
-  ) => {
-    const changedWallets: Record<string, PlayerBenefitWallet> = {};
-    const walletBackup: Record<string, PlayerBenefitWallet | undefined> = {};
-    Object.keys(nextWallets).forEach((key) => {
-      const before = playerWalletsMap[key];
-      const after = nextWallets[key];
-      if (
-        !before ||
-        before.creditBalance !== after.creditBalance ||
-        before.freeSessionPasses !== after.freeSessionPasses ||
-        before.waiveAllFees !== after.waiveAllFees
-      ) {
-        changedWallets[key] = after;
-        walletBackup[key] = before;
-      }
-    });
-    setRsvps((prev) => prev.map((r) => rowsById.get(r.id) || r));
-    rsvpsRef.current = rsvpsRef.current.map((r) => rowsById.get(r.id) || r);
-    if (Object.keys(changedWallets).length > 0) {
-      setPlayerWalletsMap((prev) => ({ ...prev, ...changedWallets }));
-    }
-    return { walletBackup };
-  };
-
-  const restoreLocalLedger = (
-    previousRowsById: Map<string, SessionRsvp>,
-    walletBackup: Record<string, PlayerBenefitWallet | undefined>
-  ) => {
-    setRsvps((prev) => prev.map((r) => previousRowsById.get(r.id) || r));
-    rsvpsRef.current = rsvpsRef.current.map((r) => previousRowsById.get(r.id) || r);
-    setPlayerWalletsMap((prev) => {
-      const next = { ...prev };
-      Object.keys(walletBackup).forEach((key) => {
-        const before = walletBackup[key];
-        if (before) next[key] = before;
-        else delete next[key];
+  // Shows these rows (null: removed) until the returned hold is settled, whatever the live listener
+  // delivers in between. Demo mode has no server to wait for, so there the change simply stays.
+  const holdRsvps = (
+    rows: ReadonlyMap<string, SessionRsvp | null>
+  ): OverlayHold<SessionRsvp> => {
+    const apply = (list: SessionRsvp[]): SessionRsvp[] => {
+      const known = new Set(list.map((r) => r.id));
+      const next = list.flatMap((r) => {
+        const held = rows.get(r.id);
+        return held === undefined ? [r] : held === null ? [] : [held];
+      });
+      rows.forEach((row, id) => {
+        if (row && !known.has(id)) next.push(row);
       });
       return next;
+    };
+    noteOwnRowChanges(rsvpsRef.current, rows);
+    rsvpsRef.current = apply(rsvpsRef.current);
+    if (user) return rsvpOverlay.hold(rows);
+    setRsvps(apply);
+    return { settle: () => undefined };
+  };
+
+  /** Same for one session; null shows it as removed. */
+  const holdSession = (id: string, session: Session | null): OverlayHold<Session> => {
+    noteOwnChange('session', id);
+    if (user) return sessionOverlay.hold(new Map([[id, session]]));
+    setSessions((prev) =>
+      prev.flatMap((s) => (s.id !== id ? [s] : session ? [session] : []))
+    );
+    return { settle: () => undefined };
+  };
+
+  // Shows the outcome of a money action (its rows and the wallets they touch) at once. Settle it with
+  // the finished batch: saved pairs stay as written, the rest go back to what the server has. Settling
+  // without a batch drops the whole change.
+  const applyLocalLedger = (
+    rowsById: ReadonlyMap<string, SessionRsvp>,
+    nextWallets: Record<string, PlayerBenefitWallet>
+  ): LocalLedger => {
+    const changed = walletEntriesFromMap(nextWallets).filter(({ key, wallet }) => {
+      const before = playerWalletsMap[key];
+      return !before || !walletsEqual(before, wallet);
     });
+    const rowHold = holdRsvps(rowsById);
+    let walletHold: OverlayHold<WalletEntry> | undefined;
+    if (changed.length > 0) {
+      if (user) {
+        walletHold = walletOverlay.hold(new Map(changed.map((entry) => [entry.key, entry])));
+      } else {
+        setPlayerWalletsMap((prev) => ({ ...prev, ...walletMapFromEntries(changed) }));
+      }
+    }
+    return {
+      settle: (batch, savedWallets) => {
+        const saved = collectLedgerFinals(batch, savedWallets);
+        rowHold.settle(saved.rows);
+        walletHold?.settle(saved.wallets);
+      },
+    };
   };
 
   // One transaction per RSVP+wallet pair, computed on the SERVER-read documents. Rows are
   // idempotent, so after a partial failure pressing the same action again converges.
   const runSessionLedgerWrites = async (
     tasks: RsvpWalletPairTask[]
-  ): Promise<ActionResult> => {
+  ): Promise<ActionResult & { batch?: PairBatchResult }> => {
     if (!user || tasks.length === 0) return { ok: true };
     const batch = await runRsvpWalletPairs(tasks, user.uid);
-    if (batch.failed.length === 0) return { ok: true };
+    if (batch.failed.length === 0) return { ok: true, batch };
     const first = batch.failed[0].message;
     return {
       ok: false,
+      batch,
       reason:
         batch.failed.length === batch.total
           ? `Nothing was saved. ${first}`
@@ -4845,18 +4924,13 @@ export default function App() {
       );
     }
 
-    setRsvps((prev) => prev.filter((r) => r.id !== rsvpId));
-    rsvpsRef.current = rsvpsRef.current.filter((r) => r.id !== rsvpId);
+    const hold = holdRsvps(new Map([[rsvpId, null]]));
     if (user) {
       try {
         await safeDeleteDoc('rsvps', rsvpId);
+        hold.settle();
       } catch (err) {
-        setRsvps((prev) =>
-          prev.some((r) => r.id === rsvpId) ? prev : [...prev, target]
-        );
-        rsvpsRef.current = rsvpsRef.current.some((r) => r.id === rsvpId)
-          ? rsvpsRef.current
-          : [...rsvpsRef.current, target];
+        hold.settle();
         return failAction(
           `${target.playerName} was not removed. ${friendlyWriteError(err)}`
         );
@@ -4924,12 +4998,8 @@ export default function App() {
         ...ownerOpts,
       });
 
-      const previousRowsById = new Map(sessionRows.map((r) => [r.id, r]));
-      const settledById = new Map(
-        settlement.updatedSessionRsvps.map((r) => [r.id, r])
-      );
-      const { walletBackup } = applyLocalLedger(
-        settledById,
+      const local = applyLocalLedger(
+        new Map(settlement.updatedSessionRsvps.map((r) => [r.id, r])),
         settlement.updatedWalletsMap
       );
 
@@ -4962,15 +5032,14 @@ export default function App() {
           },
         }));
       const written = await runSessionLedgerWrites(tasks);
+      local.settle(written.batch);
       if (!written.ok) {
-        restoreLocalLedger(previousRowsById, walletBackup);
         return failAction(`Attendance change was not fully saved. ${written.reason}`);
       }
       return { ok: true };
     }
 
-    setRsvps((prev) => prev.map(patchTarget));
-    rsvpsRef.current = rsvpsRef.current.map(patchTarget);
+    const hold = holdRsvps(new Map([[rsvpId, patchTarget(targetRsvp)]]));
 
     if (user) {
       try {
@@ -4978,11 +5047,9 @@ export default function App() {
           attendanceOutcome: outcome,
           penaltyPercentApplied: nextPenaltyPct,
         });
+        hold.settle();
       } catch (err) {
-        setRsvps((prev) => prev.map((r) => (r.id === rsvpId ? targetRsvp : r)));
-        rsvpsRef.current = rsvpsRef.current.map((r) =>
-          r.id === rsvpId ? targetRsvp : r
-        );
+        hold.settle();
         return failAction(`Attendance was not saved. ${friendlyWriteError(err)}`);
       }
     }
@@ -5047,6 +5114,7 @@ export default function App() {
 
     if (user) {
       try {
+        noteOwnChange('session', sessionId);
         await safeUpdateDoc('sessions', sessionId, {
           title: session.title,
           venue: session.venue,
@@ -5168,6 +5236,7 @@ export default function App() {
 
     if (user) {
       try {
+        noteOwnChange('session', sessionId);
         await safeUpdateDoc('sessions', sessionId, {
           title: cleanTitle,
           venue: cleanVenue,
@@ -5227,27 +5296,15 @@ export default function App() {
     const restoredById = new Map(
       reopened.restoredSessionRsvps.map((r) => [r.id, r])
     );
-    const previousRowsById = new Map(sessionRows.map((r) => [r.id, r]));
-    const previousSession = session;
-
     const nextBookingStatus: BookingStatus =
       session.bookingStatus === 'completed' ? 'in_play' : session.bookingStatus;
 
-    const { walletBackup } = applyLocalLedger(
-      restoredById,
-      reopened.restoredWalletsMap
-    );
-    setSessions((prev) =>
-      prev.map((s) =>
-        s.id === sessionId
-          ? {
-              ...s,
-              bookingStatus: nextBookingStatus,
-              feeSplitFinalized: false,
-            }
-          : s
-      )
-    );
+    const local = applyLocalLedger(restoredById, reopened.restoredWalletsMap);
+    const sessionHold = holdSession(sessionId, {
+      ...session,
+      bookingStatus: nextBookingStatus,
+      feeSplitFinalized: false,
+    });
 
     if (!user) {
       savePlayerWalletsMap(reopened.restoredWalletsMap);
@@ -5274,10 +5331,13 @@ export default function App() {
     const written = await runSessionLedgerWrites(tasks);
     if (written.ok) {
       try {
+        noteOwnChange('session', sessionId);
         await safeUpdateDoc('sessions', sessionId, {
           bookingStatus: nextBookingStatus,
           feeSplitFinalized: false,
         });
+        local.settle(written.batch);
+        sessionHold.settle();
         // Another host may have finalized this session at the same moment: make the players'
         // rows match whatever the session now says (a no-op when nothing raced).
         const settled = await reconcileSessionLedger({
@@ -5294,10 +5354,8 @@ export default function App() {
         }
         return { ok: true };
       } catch (err) {
-        restoreLocalLedger(previousRowsById, walletBackup);
-        setSessions((prev) =>
-          prev.map((s) => (s.id === sessionId ? previousSession : s))
-        );
+        local.settle(written.batch);
+        sessionHold.settle();
         // The rows were already zeroed and the wallets refunded; make them match the session the
         // server still holds instead of leaving a finalized session with uncharged rows.
         try {
@@ -5314,10 +5372,8 @@ export default function App() {
         return failAction(`Reopen was not saved. ${friendlyWriteError(err)}`);
       }
     }
-    restoreLocalLedger(previousRowsById, walletBackup);
-    setSessions((prev) =>
-      prev.map((s) => (s.id === sessionId ? previousSession : s))
-    );
+    local.settle(written.batch);
+    sessionHold.settle();
     return failAction(`Reopen was not completed. ${written.reason}`);
   };
 
@@ -5381,13 +5437,11 @@ export default function App() {
       }
     }
 
-    const previousSessions = sessions;
-    const previousRsvps = rawRsvps;
     const previousMatches = matches;
 
     const remainingSessions = sessions.filter((s) => s.id !== sessionId);
-    setSessions(remainingSessions);
-    setRsvps((prev) => prev.filter((r) => r.sessionId !== sessionId));
+    const sessionHold = holdSession(sessionId, null);
+    const rowHold = holdRsvps(new Map(sessionRsvps.map((r) => [r.id, null])));
     setMatches((prev) => prev.filter((m) => m.sessionId !== sessionId));
     if (selectedSessionId === sessionId) {
       const nextInClub = remainingSessions.find(
@@ -5475,11 +5529,12 @@ export default function App() {
         ),
         { type: 'delete', collectionName: 'sessions', docId: sessionId },
       ]);
+      rowHold.settle();
+      sessionHold.settle();
       return { ok: true };
     } catch (err) {
-      // Live listeners bring back whatever was already removed; restore the rest.
-      setSessions(previousSessions);
-      setRsvps(previousRsvps);
+      rowHold.settle();
+      sessionHold.settle();
       setMatches(previousMatches);
       const reason = describeFirestoreFailure(err);
       showError(err);
@@ -5594,39 +5649,22 @@ export default function App() {
     });
 
     const touchLedger = finalizeSplit || session.feeSplitFinalized;
-    const previousSession = session;
-    const previousRowsById = new Map(sessionRows.map((r) => [r.id, r]));
-    let walletBackup: Record<string, PlayerBenefitWallet | undefined> = {};
-    if (touchLedger) {
-      walletBackup = applyLocalLedger(
-        new Map(walletSettlement.updatedSessionRsvps.map((r) => [r.id, r])),
-        walletSettlement.updatedWalletsMap
-      ).walletBackup;
-    }
-
-    // Single synchronous batch update to eliminate any UI stutter
-    setSessions((prev) =>
-      prev.map((s) =>
-        s.id === sessionId
-          ? {
-              ...s,
-              bookingStatus: nextBookingStatus,
-              courtFee: cleanCourtFee,
-              shuttlesUsed: cleanShuttlesUsed,
-              shuttleUnitCost: cleanUnitCost,
-              shuttleFee: cleanShuttleFee,
-              courtNumbers: cleanCourts,
-              feeSplitFinalized: finalizeSplit,
-            }
-          : s
-      )
-    );
-    const rollback = () => {
-      if (touchLedger) restoreLocalLedger(previousRowsById, walletBackup);
-      setSessions((prev) =>
-        prev.map((s) => (s.id === sessionId ? previousSession : s))
-      );
-    };
+    const local = touchLedger
+      ? applyLocalLedger(
+          new Map(walletSettlement.updatedSessionRsvps.map((r) => [r.id, r])),
+          walletSettlement.updatedWalletsMap
+        )
+      : undefined;
+    const sessionHold = holdSession(sessionId, {
+      ...session,
+      bookingStatus: nextBookingStatus,
+      courtFee: cleanCourtFee,
+      shuttlesUsed: cleanShuttlesUsed,
+      shuttleUnitCost: cleanUnitCost,
+      shuttleFee: cleanShuttleFee,
+      courtNumbers: cleanCourts,
+      feeSplitFinalized: finalizeSplit,
+    });
 
     if (!user) {
       if (touchLedger) savePlayerWalletsMap(walletSettlement.updatedWalletsMap);
@@ -5636,6 +5674,7 @@ export default function App() {
     // Per RSVP+wallet pair, computed on server-read data, one transaction each. The session
     // document is written last, so a failure midway never leaves a finalized session with
     // half-computed rows; running the same action again converges (rows are idempotent).
+    let batch: PairBatchResult | undefined;
     if (touchLedger) {
       const tasks: RsvpWalletPairTask[] = sessionRows
         .filter((r) => rowNeedsLedgerWork(r))
@@ -5671,12 +5710,15 @@ export default function App() {
           },
         }));
       const written = await runSessionLedgerWrites(tasks);
+      batch = written.batch;
       if (!written.ok) {
-        rollback();
+        local?.settle(batch);
+        sessionHold.settle();
         return failAction(`Fee split was not saved. ${written.reason}`);
       }
     }
     try {
+      noteOwnChange('session', sessionId);
       await safeUpdateDoc('sessions', sessionId, {
         bookingStatus: nextBookingStatus,
         courtFee: cleanCourtFee,
@@ -5686,8 +5728,11 @@ export default function App() {
         courtNumbers: cleanCourts,
         feeSplitFinalized: finalizeSplit,
       });
+      local?.settle(batch);
+      sessionHold.settle();
     } catch (err) {
-      rollback();
+      local?.settle(batch);
+      sessionHold.settle();
       // The rows above were already billed. Without the session flag they would stay charged on
       // an open session (players could not even cancel), so bring them back in line with the
       // server's session; best effort, the retry below re-finalizes anyway.
@@ -5766,13 +5811,8 @@ export default function App() {
       sessions,
     });
 
-    const previousRowsById = new Map(
-      rsvpsRef.current
-        .filter((r) => settled.modifiedRsvps.some((m) => m.id === r.id))
-        .map((r) => [r.id, r])
-    );
     const modifiedById = new Map(settled.modifiedRsvps.map((r) => [r.id, r]));
-    const { walletBackup } = applyLocalLedger(modifiedById, {
+    const local = applyLocalLedger(modifiedById, {
       [walletKey]: settled.remainingWallet,
     });
 
@@ -5784,16 +5824,17 @@ export default function App() {
       return;
     }
 
+    let savedWallet: PlayerBenefitWallet;
     try {
       // 1) Wallet edit on the server value (delta / clamp applied inside the transaction)
-      await updateClubWalletTransactional({
+      savedWallet = await updateClubWalletTransactional({
         clubId: resolvedClubId,
         playerId,
         uid: user.uid,
         update: updates,
       });
     } catch (err) {
-      restoreLocalLedger(previousRowsById, walletBackup);
+      local.settle();
       reportActionError(`Wallet was not updated. ${friendlyWriteError(err)}`);
       return;
     }
@@ -5818,12 +5859,11 @@ export default function App() {
           finalizeSplit: true,
         }),
     }));
-    if (tasks.length === 0) return;
     const batch = await runRsvpWalletPairs(tasks, user.uid, 1);
+    local.settle(batch, { [walletKey]: savedWallet });
     if (batch.failed.length > 0) {
-      // Server wallet is saved; the rows resync from the live listeners and any unsettled
-      // debt is picked up by the next wallet change or Recalculate.
-      restoreLocalLedger(previousRowsById, {});
+      // Server wallet is saved; any unsettled debt is picked up by the next wallet change or
+      // Recalculate.
       reportActionError(
         `Wallet saved, but ${batch.failed.length} of ${batch.total} outstanding fees could not be settled yet (${batch.failed[0].message}). Update the wallet again to retry.`
       );
@@ -5846,11 +5886,7 @@ export default function App() {
     }
     const settledRow = settleRsvpAdjustment(target);
     if (settledRow === target) return { ok: true };
-    const applyRow = (row: SessionRsvp) => {
-      setRsvps((prev) => prev.map((r) => (r.id === rsvpId ? row : r)));
-      rsvpsRef.current = rsvpsRef.current.map((r) => (r.id === rsvpId ? row : r));
-    };
-    applyRow(settledRow);
+    const local = applyLocalLedger(new Map([[rsvpId, settledRow]]), {});
     if (!user) return { ok: true };
     const batch = await runRsvpWalletPairs(
       [
@@ -5871,8 +5907,8 @@ export default function App() {
       ],
       user.uid
     );
+    local.settle(batch);
     if (batch.failed.length > 0) {
-      applyRow(target);
       return failAction(`Adjustment was not saved. ${batch.failed[0].message}`);
     }
     return { ok: true };
@@ -5890,18 +5926,6 @@ export default function App() {
     const cleanMethod = clampString(method, 40, 'Reported Paid');
     // A failed write is already reported and rolled back; the caller must not show "Submitted".
     if (!(await writePaymentStatus([target], 'pending_approval', cleanMethod))) return false;
-    const targetSession = sessions.find((s) => s.id === target.sessionId);
-    emitClubActivityNotificationEvent({
-      type: 'player_paid',
-      clubId: target.clubId,
-      sessionId: target.sessionId,
-      sessionTitle: targetSession?.title || 'Club Session',
-      playerId: activePlayer.id,
-      playerName: activePlayer.name,
-      amount: target.feeShare,
-      paidMethod: cleanMethod,
-      actorPlayerId: activePlayer.id,
-    });
     return true;
   };
 
@@ -5921,20 +5945,6 @@ export default function App() {
     );
     const cleanMethod = clampString(method, 40, 'Reported Paid');
     if (!(await writePaymentStatus(targets, 'pending_approval', cleanMethod))) return false;
-    for (const target of targets) {
-      const targetSession = sessions.find((s) => s.id === target.sessionId);
-      emitClubActivityNotificationEvent({
-        type: 'player_paid',
-        clubId: target.clubId,
-        sessionId: target.sessionId,
-        sessionTitle: targetSession?.title || 'Club Session',
-        playerId: activePlayer.id,
-        playerName: activePlayer.name,
-        amount: target.feeShare,
-        paidMethod: cleanMethod,
-        actorPlayerId: activePlayer.id,
-      });
-    }
     return true;
   };
 
@@ -5947,10 +5957,9 @@ export default function App() {
     paidMethod: string
   ): Promise<boolean> => {
     if (targets.length === 0) return true;
-    const targetIds = new Set(targets.map((t) => t.id));
-    const previousRsvps = rawRsvps;
-    setRsvps((prev) =>
-      prev.map((r) => (targetIds.has(r.id) ? { ...r, paidStatus, paidMethod } : r))
+    // Saved a few rows per batch, so the rows of a later batch must be held meanwhile.
+    const hold = holdRsvps(
+      new Map(targets.map((r) => [r.id, { ...r, paidStatus, paidMethod }]))
     );
     if (!user) return true;
     try {
@@ -5964,9 +5973,10 @@ export default function App() {
           })
         )
       );
+      hold.settle();
       return true;
     } catch (err) {
-      setRsvps(previousRsvps);
+      hold.settle();
       showError(err);
       return false;
     }
@@ -5975,16 +5985,18 @@ export default function App() {
   // The organiser waives fees: anything a wallet already paid goes back first (one RSVP +
   // wallet pair per transaction), then the row owes nothing. A plain 'paid' write would leave
   // the consumed credit stranded on a row that reopen/recalculate treats as final.
-  const waiveRsvps = async (targets: SessionRsvp[], paidMethod: string) => {
-    if (targets.length === 0) return;
-    const targetIds = new Set(targets.map((t) => t.id));
-    const previousRsvps = rawRsvps;
-    setRsvps((prev) =>
-      prev.map((r) =>
-        targetIds.has(r.id) ? { ...r, feeShare: 0, paidStatus: 'paid', paidMethod } : r
-      )
+  const waiveRsvps = async (
+    targets: SessionRsvp[],
+    paidMethod: string
+  ): Promise<boolean> => {
+    if (targets.length === 0) return true;
+    const local = applyLocalLedger(
+      new Map(
+        targets.map((r) => [r.id, { ...r, feeShare: 0, paidStatus: 'paid' as const, paidMethod }])
+      ),
+      {}
     );
-    if (!user) return;
+    if (!user) return true;
     const result = await runRsvpWalletPairs(
       targets.map((r) => ({
         rsvpId: r.id,
@@ -5996,11 +6008,16 @@ export default function App() {
       user.uid,
       1
     );
+    local.settle(result);
     if (result.failed.length > 0) {
-      setRsvps(previousRsvps);
-      showError(result.failed[0].message);
+      showError(describeUnsavedBills(result));
+      return false;
     }
+    return true;
   };
+
+  const localWalletFor = (r: SessionRsvp): PlayerBenefitWallet =>
+    playerWalletsMap[makeClubWalletKey(r.clubId, r.playerId)] || EMPTY_WALLET;
 
   // Confirms full cash receipt on remaining balance for unpaid / pending rows atomically so
   // any earlier confirmed partial payments are preserved and totaled into cashPaidAmount & feeShare.
@@ -6009,21 +6026,22 @@ export default function App() {
     paidMethod: string
   ): Promise<boolean> => {
     if (targets.length === 0) return true;
-    const targetIds = new Set(targets.map((t) => t.id));
-    const previousRsvps = rawRsvps;
-    setRsvps((prev) =>
-      prev.map((r) => {
-        if (!targetIds.has(r.id)) return r;
-        const key = makeClubWalletKey(r.clubId, r.playerId);
-        const wallet = playerWalletsMap[key] || EMPTY_WALLET;
-        return computePartialOrFullCashPayment({
-          serverRsvp: r,
-          serverWallet: wallet,
-          paidMethod,
-        }).rsvp;
-      })
+    const local = applyLocalLedger(
+      new Map(
+        targets.map((r) => [
+          r.id,
+          computePartialOrFullCashPayment({
+            serverRsvp: r,
+            serverWallet: localWalletFor(r),
+            paidMethod,
+          }).rsvp,
+        ])
+      ),
+      {}
     );
     if (!user) return true;
+    // Receiving cash reads the shared wallet but never writes it, so these transactions cannot
+    // conflict with each other and may run side by side.
     const result = await runRsvpWalletPairs(
       targets.map((r) => ({
         rsvpId: r.id,
@@ -6036,12 +6054,11 @@ export default function App() {
             paidMethod,
           }),
       })),
-      user.uid,
-      1
+      user.uid
     );
+    local.settle(result);
     if (result.failed.length > 0) {
-      setRsvps(previousRsvps);
-      showError(result.failed[0].message);
+      showError(describeUnsavedBills(result));
       return false;
     }
     return true;
@@ -6062,19 +6079,19 @@ export default function App() {
       return { ok: false, reason: 'Enter a payment amount greater than zero.' };
     }
     const cleanMethod = clampString(method, 40, 'Partial Paid');
-    const previousRsvps = rawRsvps;
-    setRsvps((prev) =>
-      prev.map((r) => {
-        if (r.id !== rsvpId) return r;
-        const key = makeClubWalletKey(r.clubId, r.playerId);
-        const wallet = playerWalletsMap[key] || EMPTY_WALLET;
-        return computePartialOrFullCashPayment({
-          serverRsvp: r,
-          serverWallet: wallet,
-          amountPaid: cleanAmount,
-          paidMethod: cleanMethod,
-        }).rsvp;
-      })
+    const local = applyLocalLedger(
+      new Map([
+        [
+          rsvpId,
+          computePartialOrFullCashPayment({
+            serverRsvp: target,
+            serverWallet: localWalletFor(target),
+            amountPaid: cleanAmount,
+            paidMethod: cleanMethod,
+          }).rsvp,
+        ],
+      ]),
+      {}
     );
     if (!user) return { ok: true };
     const result = await runRsvpWalletPairs(
@@ -6095,8 +6112,8 @@ export default function App() {
       user.uid,
       1
     );
+    local.settle(result);
     if (result.failed.length > 0) {
-      setRsvps(previousRsvps);
       showError(result.failed[0].message);
       return { ok: false, reason: result.failed[0].message };
     }
@@ -6117,16 +6134,14 @@ export default function App() {
       return { ok: false, reason: 'You do not have permission to edit balances for this club.' };
     }
     const walletKey = makeClubWalletKey(target.clubId, target.playerId);
-    const localWallet = playerWalletsMap[walletKey] || EMPTY_WALLET;
     const localPair = computeEditOweAmount({
       serverRsvp: target,
-      serverWallet: localWallet,
+      serverWallet: localWalletFor(target),
       remainingOwed: updates.remainingOwed,
       cashPaidAmount: updates.cashPaidAmount,
       paidMethod: updates.paidMethod ? clampString(updates.paidMethod, 40, '') : undefined,
     });
-    const prevRowMap = new Map([[target.id, target]]);
-    const { walletBackup } = applyLocalLedger(
+    const local = applyLocalLedger(
       new Map([[target.id, localPair.rsvp]]),
       localPair.walletChanged ? { [walletKey]: localPair.wallet } : {}
     );
@@ -6150,8 +6165,8 @@ export default function App() {
       user.uid,
       1
     );
+    local.settle(result);
     if (result.failed.length > 0) {
-      restoreLocalLedger(prevRowMap, walletBackup);
       showError(result.failed[0].message);
       return { ok: false, reason: result.failed[0].message };
     }
@@ -6159,22 +6174,33 @@ export default function App() {
   };
 
   // Club owner or site admin: accept a payment ('paid') or waive the fee.
-  const handleAcceptOrClearSingleRsvp = async (rsvpId: string, method = 'Approved') => {
+  // Resolves to whether it was saved (a failure has already been reported and rolled back).
+  const handleAcceptOrClearSingleRsvp = async (
+    rsvpId: string,
+    method = 'Approved'
+  ): Promise<boolean> => {
     const target = rsvps.find((r) => r.id === rsvpId);
-    if (!target || !canManageClubById(target.clubId)) return;
+    if (!target || !canManageClubById(target.clubId)) return false;
     const cleanMethod = clampString(method, 40, 'Approved');
-    if (cleanMethod.startsWith('Fee Waived')) {
-      await waiveRsvps([target], cleanMethod);
-    } else {
-      await acceptCashRsvps([target], cleanMethod);
-    }
+    return cleanMethod.startsWith('Fee Waived')
+      ? waiveRsvps([target], cleanMethod)
+      : acceptCashRsvps([target], cleanMethod);
+  };
+
+  // Club owner or site admin: several players' payments for one session at once.
+  const handleAcceptRsvps = (rsvpIds: string[], method: string): Promise<boolean> => {
+    const ids = new Set(rsvpIds);
+    return acceptCashRsvps(
+      rsvps.filter((r) => ids.has(r.id) && canManageClubById(r.clubId)),
+      clampString(method, 40, 'Received')
+    );
   };
 
   // Club owner or site admin: reject a reported payment (back to 'unpaid', marked 'Rejected').
-  const handleRejectPaymentForRsvp = async (rsvpId: string) => {
+  const handleRejectPaymentForRsvp = async (rsvpId: string): Promise<boolean> => {
     const target = rsvps.find((r) => r.id === rsvpId);
-    if (!target || !canManageClubById(target.clubId)) return;
-    await writePaymentStatus([target], 'unpaid', 'Rejected');
+    if (!target || !canManageClubById(target.clubId)) return false;
+    return writePaymentStatus([target], 'unpaid', 'Rejected');
   };
 
   // Club owner or site admin: accept or waive all of a player's unpaid fees in their clubs.
@@ -6182,7 +6208,7 @@ export default function App() {
     playerId: string,
     method = 'Approved',
     clubId?: string
-  ) => {
+  ): Promise<boolean> => {
     const cleanMethod = clampString(method, 40, 'Approved');
     const unpaidForPlayer = rsvps.filter(
       (r) =>
@@ -6192,15 +6218,16 @@ export default function App() {
         (!clubId || r.clubId === clubId) &&
         canManageClubById(r.clubId)
     );
-    if (cleanMethod.startsWith('Fee Waived')) {
-      await waiveRsvps(unpaidForPlayer, cleanMethod);
-    } else {
-      await acceptCashRsvps(unpaidForPlayer, cleanMethod);
-    }
+    return cleanMethod.startsWith('Fee Waived')
+      ? waiveRsvps(unpaidForPlayer, cleanMethod)
+      : acceptCashRsvps(unpaidForPlayer, cleanMethod);
   };
 
   // Club owner or site admin: reject all of a player's reported payments in their clubs.
-  const handleRejectAllForPlayer = async (playerId: string, clubId?: string) => {
+  const handleRejectAllForPlayer = async (
+    playerId: string,
+    clubId?: string
+  ): Promise<boolean> => {
     const pendingForPlayer = rsvps.filter(
       (r) =>
         r.playerId === playerId &&
@@ -6209,7 +6236,7 @@ export default function App() {
         (!clubId || r.clubId === clubId) &&
         canManageClubById(r.clubId)
     );
-    await writePaymentStatus(pendingForPlayer, 'unpaid', 'Rejected');
+    return writePaymentStatus(pendingForPlayer, 'unpaid', 'Rejected');
   };
 
   const handleRecordMatch = async (matchData: {
@@ -6921,15 +6948,21 @@ export default function App() {
               </button>
             )}
             <BrowserNotificationManager
-              dataReady={dataReady}
+              dataReady={dataReady && (clubsLoaded || !user)}
               activePlayer={activePlayer}
+              authUid={user?.uid}
               clubs={clubs}
               sessions={sessions}
               rsvps={rsvps}
               wallets={playerWalletsMap}
-              walletsReady={walletsLoaded}
+              walletsReady={walletsLoaded || !user}
+              joinRequests={clubJoinRequests}
               canManageClubById={canManageClubById}
               onOpenSessionDetail={openSession}
+              onOpenClub={(clubId) => {
+                setActiveClubId(clubId);
+                setActiveTab('clubs');
+              }}
               holdPrompt={shouldShowUnfinalizedModal || Boolean(clubJoinModalClubId)}
             />
             <div className="md:hidden">
@@ -7154,6 +7187,7 @@ export default function App() {
                     }
                     onNotifyPaymentSentForRsvp={handleNotifyPaymentSentForRsvp}
                     onAcceptOrClearSingleRsvp={handleAcceptOrClearSingleRsvp}
+                    onAcceptRsvps={handleAcceptRsvps}
                     onRejectPaymentForRsvp={handleRejectPaymentForRsvp}
                     onRecordPartialPaymentForRsvp={handleRecordPartialPaymentForRsvp}
                     onUpdateRsvpOweAmount={handleUpdateRsvpOweAmount}

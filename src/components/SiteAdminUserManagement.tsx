@@ -59,10 +59,10 @@ interface SiteAdminUserManagementProps {
     playerId: string,
     method: string,
     clubId?: string
-  ) => Promise<void>;
-  onRejectAllForPlayer?: (playerId: string, clubId?: string) => Promise<void>;
-  onAcceptOrClearSingleRsvp?: (rsvpId: string, method: string) => Promise<void>;
-  onRejectPaymentForRsvp?: (rsvpId: string) => Promise<void>;
+  ) => Promise<boolean>;
+  onRejectAllForPlayer?: (playerId: string, clubId?: string) => Promise<boolean>;
+  onAcceptOrClearSingleRsvp?: (rsvpId: string, method: string) => Promise<boolean>;
+  onRejectPaymentForRsvp?: (rsvpId: string) => Promise<boolean>;
   onRecordPartialPaymentForRsvp?: (
     rsvpId: string,
     amountPaid: number,

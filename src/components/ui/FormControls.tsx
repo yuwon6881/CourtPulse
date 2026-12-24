@@ -1807,6 +1807,10 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const titleId = useId();
   const descriptionId = useId();
+  // The page behind shows the result as soon as it is confirmed. The question stays as it was asked
+  // until the save is done, instead of turning into the next one ("Recalculate the split?").
+  const asked = useRef({ title, description, confirmLabel, cancelLabel });
+  if (!submitting) asked.current = { title, description, confirmLabel, cancelLabel };
 
   useEffect(() => {
     if (!open) setSubmitting(false);
@@ -1823,25 +1827,30 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
 
   return (
     <Dialog open={open} onClose={onCancel} labelledBy={titleId} describedBy={descriptionId} zClassName="z-[60]">
-      <DialogHeader title={title} titleId={titleId} onClose={onCancel} closeLabel="Close confirmation dialog" />
+      <DialogHeader
+        title={asked.current.title}
+        titleId={titleId}
+        onClose={onCancel}
+        closeLabel="Close confirmation dialog"
+      />
       <DialogBody>
         <div
           id={descriptionId}
           className="text-sm sm:text-xs text-slate-600 dark:text-slate-300 [&_strong]:text-slate-900 dark:[&_strong]:text-white"
         >
-          {description}
+          {asked.current.description}
         </div>
       </DialogBody>
       <DialogFooter>
         <Button disabled={submitting} onClick={onCancel}>
-          {cancelLabel}
+          {asked.current.cancelLabel}
         </Button>
         <Button
           variant={variant === 'danger' ? 'danger' : variant}
           loading={submitting}
           onClick={handleConfirmClick}
         >
-          {confirmLabel}
+          {asked.current.confirmLabel}
         </Button>
       </DialogFooter>
     </Dialog>

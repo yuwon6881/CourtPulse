@@ -75,14 +75,18 @@ export async function reconcileSessionLedger(params: {
     let sessionSnap;
     let rowsSnap;
     try {
-      sessionSnap = await getDocFromServer(doc(database, 'sessions', sessionId));
-      rowsSnap = await getDocsFromServer(
-        query(
-          collection(database, 'rsvps'),
-          where('clubId', '==', clubId),
-          where('sessionId', '==', sessionId)
-        )
-      );
+      // Together, in either order: every row write of the last action finished before its session
+      // write, so both reads of the reconcile that follows it see the final truth.
+      [sessionSnap, rowsSnap] = await Promise.all([
+        getDocFromServer(doc(database, 'sessions', sessionId)),
+        getDocsFromServer(
+          query(
+            collection(database, 'rsvps'),
+            where('clubId', '==', clubId),
+            where('sessionId', '==', sessionId)
+          )
+        ),
+      ]);
     } catch {
       return { ok: false, reason: 'Could not read the session back to check it.' };
     }

@@ -57,10 +57,13 @@ export async function runWalletPairTransaction(
     : null;
 
   return runTransaction(database, async (tx): Promise<PairOutcome> => {
-    // All reads first (Firestore requirement), then all writes
-    const rsvpSnap = await tx.get(rsvpRef);
-    const walletSnap = await tx.get(walletRef);
-    const sessionSnap = sessionRef ? await tx.get(sessionRef) : null;
+    // All reads first (Firestore requirement), then all writes. They go out together: one round trip
+    // instead of up to three, for every bill in a batch.
+    const [rsvpSnap, walletSnap, sessionSnap] = await Promise.all([
+      tx.get(rsvpRef),
+      tx.get(walletRef),
+      sessionRef ? tx.get(sessionRef) : null,
+    ]);
 
     if (!rsvpSnap.exists()) return { status: 'missing' };
     if (sessionSnap && (!sessionSnap.exists() || sessionSnap.data()?.feeSplitFinalized !== true)) {
@@ -119,6 +122,12 @@ export interface PairBatchResult {
 export type FirestoreFailureReporter = (error: unknown, path: string) => string | undefined;
 
 /**
+ * The SDK sends commits one after another whatever this is; what overlaps is each pair's reads, so
+ * the next commit never has to wait for them.
+ */
+export const PAIR_CONCURRENCY = 8;
+
+/**
  * Runs the pair tasks one transaction each, a few at a time (different players = different
  * documents, so they cannot conflict). Never throws: failures are returned so the caller
  * can roll back and tell the user, and re-running the same tasks converges (idempotent).
@@ -127,7 +136,7 @@ export async function runRsvpWalletPairsOn(
   database: Firestore,
   tasks: RsvpWalletPairTask[],
   uid: string,
-  concurrency = 4,
+  concurrency = PAIR_CONCURRENCY,
   reportFailure?: FirestoreFailureReporter
 ): Promise<PairBatchResult> {
   const result: PairBatchResult = { total: tasks.length, failed: [], outcomes: new Map() };

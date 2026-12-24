@@ -82,13 +82,13 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({
             <NotificationIcon category={toast.category} surface="toast" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold truncate">{describeNotificationTitle(toast.title)}</span>
+            <span className="line-clamp-2 text-sm font-semibold break-words">{describeNotificationTitle(toast.title)}</span>
             <span className={`text-xs text-white/75 break-words ${toast.sessionId ? 'line-clamp-3' : 'block'}`}>
               {describeNotificationBody(toast.body, clubName)}
             </span>
-            {toast.sessionId && (
+            {(toast.sessionId || toast.opensClub) && (
               <span className="block mt-1.5 text-xs font-semibold text-emerald-300">
-                {toast.openPaymentOnClick ? 'Pay your share' : 'View session'}
+                {!toast.sessionId ? 'View club' : toast.openPaymentOnClick ? 'Pay your share' : 'View session'}
               </span>
             )}
           </span>

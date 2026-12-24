@@ -115,7 +115,9 @@ Create a second session S2 for these (same court/shuttle numbers, same members a
 
 ## 11. Notifications: one alert per event, none for your own action
 
-Use browsers with notifications allowed, and keep each tab in the background.
+Use browsers with notifications allowed, and keep each tab in the background. An alert comes 1 to 5 seconds after the
+change (a removal or cancellation up to 10), and only while the app is open. The owner here is the club's own owner; a site
+admin hears nothing about clubs that have one.
 
 | # | Action | Who does it | Who must get an alert (exact title) | Who must **not** |
 | --- | --- | --- | --- | --- |
@@ -131,10 +133,20 @@ Use browsers with notifications allowed, and keep each tab in the background.
 | 11.10 | Finalize | Owner | A, B: `Session Fees Finalized · <title>` | Owner |
 | 11.11 | Recalculate so a paid share changes | Owner | A, B: `Your Share Changed · <title>` | Owner |
 | 11.12 | Waive | Owner | B: `Fee Waived · <title>` | Owner |
+| 11.13 | Reopen, then finalize again | Owner | A, B: nothing on reopen, one `Session Fees Finalized · <title>` with the right amount after | Owner |
+| 11.14 | Add C to S1 | Owner | C: `Added To Session · <title>` | Owner |
+| 11.15 | Remove C from S1 | Owner | C: `Removed From Session · <title>` | Owner |
+| 11.16 | Delete an upcoming session A joined | Owner | A: `Session Cancelled · <title>` | Owner, and nobody gets "Removed" |
+| 11.17 | Add credit, then a free session pass | Owner | B: `Credit Received · <club>`, `Free Session Pass Received · <club>` | Owner |
+| 11.18 | Ask to join a club | D | Owner: `D Asked To Join · <club>` | D |
+| 11.19 | Approve D | Owner | D: `Request Approved · <club>` | Owner |
 
 These are the titles of the system notification. Inside the app the same alert reads in sentence case without the session or club name (`Session fees finalized`).
 
 For each row also check: **exactly one** alert (reload the page and re-open the app: no repeat), and repeat 11.1 / 11.4 three times in a row (join, leave, join, leave): each repeat alerts again.
+
+Also check: tapping a system alert opens the app on that session; closing the bell panel clears the count; **Turn off**
+in the panel stops all alerts and keeps them off after a reload; a new browser with several open bills gets one summary.
 
 ## 12. Results
 

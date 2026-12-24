@@ -9,6 +9,7 @@ import type { PlayerBenefitWallet } from '../types';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { friendlyWriteError, walletDocIdFor, type WalletUpdate } from './walletLedger';
 import {
+  PAIR_CONCURRENCY,
   runRsvpWalletPairsOn,
   updateClubWalletOn,
   type PairBatchResult,
@@ -33,7 +34,7 @@ const reportFirestoreFailure = (error: unknown, path: string): string | undefine
 export function runRsvpWalletPairs(
   tasks: RsvpWalletPairTask[],
   uid: string,
-  concurrency = 4
+  concurrency = PAIR_CONCURRENCY
 ): Promise<PairBatchResult> {
   return runRsvpWalletPairsOn(db, tasks, uid, concurrency, reportFirestoreFailure);
 }

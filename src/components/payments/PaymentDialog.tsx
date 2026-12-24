@@ -31,9 +31,9 @@ interface PaymentDialogProps {
   canManageClub: boolean;
   onNotifyPaymentSentAll: (paymentMethod?: string, clubId?: string) => Promise<boolean>;
   onNotifyPaymentSentSingle?: (rsvpId: string, paymentMethod?: string) => Promise<boolean>;
-  onAcceptOrClearAll: (paymentMethod?: string, clubId?: string) => Promise<void>;
-  onAcceptOrClearSingle: (rsvpId: string, paymentMethod?: string) => Promise<void>;
-  onRejectSingle: (rsvpId: string) => Promise<void>;
+  onAcceptOrClearAll: (paymentMethod?: string, clubId?: string) => Promise<boolean>;
+  onAcceptOrClearSingle: (rsvpId: string, paymentMethod?: string) => Promise<boolean>;
+  onRejectSingle: (rsvpId: string) => Promise<boolean>;
   onRecordPart?: (target: BillTarget) => void;
   onEditAmount?: (target: BillTarget) => void;
   onGoToLedger?: () => void;
@@ -123,7 +123,8 @@ export const PaymentDialog: React.FC<PaymentDialogProps> = ({
       );
 
       if (canManageClub) {
-        await onAcceptOrClearAll('Received', club.id);
+        // A failure has already been reported; the bills that were not saved are still listed.
+        if (!(await onAcceptOrClearAll('Received', club.id))) return;
         setSuccess({ title: `${settled} received`, message: `Marked as paid for ${club.name}.`, minHeight });
       } else {
         if (!(await onNotifyPaymentSentAll('Submitted', club.id))) return;

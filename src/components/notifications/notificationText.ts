@@ -18,7 +18,7 @@ export function describeNotificationBody(body: string, clubName: string | undefi
 
 // Words the stored titles write in title case. Listed one by one so that names keep their capitals.
 const TITLE_WORDS =
-  /(?<=\s)(Sessions?|Fees?|Finalized|Waived|Confirmed|Payment|Received|Full|Updated|Changed|Share|Your|From|Added|Removed|Guests?|Joined|Left|Reported|Partial|Paid|Pressed|Pass|Not)\b/g;
+  /(?<=\s)(Sessions?|Fees?|Finalized|Waived|Confirmed|Payment|Received|Full|Updated|Changed|Share|Your|From|To|Added|Removed|Guests?|Players?|Join|Joined|Left|New|Reported|Partial|Paid|Pressed|Pass|Not|Cancelled|Approved|Asked|Requests?|Bills?|Open)\b/g;
 
 /** A stored title in sentence case, without the session or club name that the text below repeats. */
 export function describeNotificationTitle(title: string): string {

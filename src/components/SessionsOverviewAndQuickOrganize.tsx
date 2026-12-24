@@ -48,7 +48,7 @@ interface SessionsOverviewAndQuickOrganizeProps {
   permissionTier?: PermissionTier;
   onCreateSession: (
     sessionData: Omit<Session, 'id' | 'ownerId'>
-  ) => Promise<Session>;
+  ) => Promise<Session | undefined>;
   onTapRsvp?: (
     sessionId: string,
     player: Player,
@@ -61,7 +61,7 @@ interface SessionsOverviewAndQuickOrganizeProps {
   onCloneNextWeekSession: (
     session: Session,
     overrides?: CloneSessionOverrides
-  ) => Promise<Session | void>;
+  ) => Promise<Session | undefined>;
   onDeleteSession?: (sessionId: string) => Promise<ActionResult | void>;
 }
 
@@ -615,7 +615,7 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
           onPublished={(session) => {
             closeForm();
             setSection('upcoming');
-            if (session) setPublished(session);
+            setPublished(session);
           }}
         />
       )}

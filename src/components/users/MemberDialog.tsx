@@ -9,7 +9,7 @@ import { Avatar } from '../ui/Avatar';
 import { Button, IconButton } from '../ui/Button';
 import { Dialog, DialogBody, DialogFooter } from '../ui/Dialog';
 import { SegmentedControl } from '../ui/FormControls';
-import { EASE_OUT, collapse } from '../ui/motion';
+import { EASE_OUT, SPRING } from '../ui/motion';
 import { MemberConfirm, type PendingConfirm } from './MemberConfirm';
 import { MemberDetails } from './MemberDetails';
 import { MemberPayments } from './MemberPayments';
@@ -32,10 +32,11 @@ interface MemberDialogProps {
   onSave: (person: DirectoryPerson, name: string, ownedClubId: string) => Promise<void>;
   onDelete: (playerId: string) => Promise<void>;
   onRemoveFromClub?: (playerId: string, clubId: string) => Promise<void>;
-  onConfirmAll: (playerId: string, method: string, clubId?: string) => Promise<void>;
-  onRejectAll?: (playerId: string, clubId?: string) => Promise<void>;
-  onConfirmBill?: (rsvpId: string, method: string) => Promise<void>;
-  onRejectBill?: (rsvpId: string) => Promise<void>;
+  /** The payment actions resolve to whether they were saved; a failure has already been reported. */
+  onConfirmAll: (playerId: string, method: string, clubId?: string) => Promise<boolean>;
+  onRejectAll?: (playerId: string, clubId?: string) => Promise<boolean>;
+  onConfirmBill?: (rsvpId: string, method: string) => Promise<boolean>;
+  onRejectBill?: (rsvpId: string) => Promise<boolean>;
   onPartPayment?: (rsvpId: string, amountPaid: number, method?: string) => Promise<ActionResult>;
   onChangeAmount?: (
     rsvpId: string,
@@ -80,6 +81,8 @@ export const MemberDialog: React.FC<MemberDialogProps> = ({
 
   const [chosenTab, setTab] = useState<MemberTab>('payments');
   const [busy, setBusy] = useState<string | null>(null);
+  /** What "Confirm all" is saving. The bills leave the list at once, so the button keeps its own words. */
+  const [confirming, setConfirming] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [name, setName] = useState('');
@@ -125,11 +128,14 @@ export const MemberDialog: React.FC<MemberDialogProps> = ({
   const confirmAll = async () => {
     if (!player || !club) return;
     setBusy('all');
+    setConfirming(`Saving ${debts.length} payments`);
     try {
-      await onConfirmAll(player.id, 'Received', club.id);
-      tell(`${debts.length} bills marked as paid, ${money(openTotal)}`);
+      if (await onConfirmAll(player.id, 'Received', club.id)) {
+        tell(`${debts.length} bills marked as paid, ${money(openTotal)}`);
+      }
     } finally {
       setBusy(null);
+      setConfirming(null);
     }
   };
 
@@ -137,8 +143,9 @@ export const MemberDialog: React.FC<MemberDialogProps> = ({
     if (!onConfirmBill) return;
     setBusy(rsvp.id);
     try {
-      await onConfirmBill(rsvp.id, 'Received');
-      tell(`${money(rsvp.feeShare)} received for ${session.title}`);
+      if (await onConfirmBill(rsvp.id, 'Received')) {
+        tell(`${money(rsvp.feeShare)} received for ${session.title}`);
+      }
     } finally {
       setBusy(null);
     }
@@ -157,13 +164,13 @@ export const MemberDialog: React.FC<MemberDialogProps> = ({
         break;
       case 'rejectAll':
         if (!onRejectAll) return;
-        await onRejectAll(player.id, club?.id);
-        tell('Reported payments are back to unpaid');
+        if (await onRejectAll(player.id, club?.id)) tell('Reported payments are back to unpaid');
         break;
       case 'rejectBill':
         if (!onRejectBill) return;
-        await onRejectBill(step.rsvp.id);
-        tell(`${money(step.rsvp.feeShare)} bill is back to unpaid`);
+        if (await onRejectBill(step.rsvp.id)) {
+          tell(`${money(step.rsvp.feeShare)} bill is back to unpaid`);
+        }
         break;
       case 'resetCredit':
         if (!club || !onUpdateWallet) return;
@@ -246,26 +253,6 @@ export const MemberDialog: React.FC<MemberDialogProps> = ({
                   />
                 </div>
               )}
-            </div>
-
-            <div role="status" className="shrink-0">
-              <AnimatePresence initial={false}>
-                {feedback && (
-                  <motion.p
-                    key="feedback"
-                    variants={collapse}
-                    initial="closed"
-                    animate="open"
-                    exit="closed"
-                    className="overflow-hidden bg-emerald-100/80 dark:bg-emerald-400/12 text-xs font-semibold text-emerald-900 dark:text-emerald-200"
-                  >
-                    <span className="px-5 sm:px-6 py-2.5 flex items-center gap-2">
-                      <Check className="size-4 shrink-0" aria-hidden="true" />
-                      {feedback}
-                    </span>
-                  </motion.p>
-                )}
-              </AnimatePresence>
             </div>
 
             <DialogBody className={ledger ? 'min-h-72 sm:min-h-96 pt-3' : ''}>
@@ -352,6 +339,25 @@ export const MemberDialog: React.FC<MemberDialogProps> = ({
               </motion.div>
             </DialogBody>
 
+            {/* Floats above the actions, so saying what happened never moves the bills. */}
+            <div role="status" className="relative z-10 shrink-0">
+              <AnimatePresence initial={false}>
+                {feedback && (
+                  <motion.p
+                    key={feedback}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, transition: { duration: 0.14 } }}
+                    transition={SPRING.snappy}
+                    className="pointer-events-none absolute inset-x-5 sm:inset-x-6 bottom-3 mx-auto w-fit rounded-xl bg-emerald-800 px-3.5 py-2.5 text-xs font-semibold text-white shadow-lg flex items-center gap-2"
+                  >
+                    <Check className="size-4 shrink-0" aria-hidden="true" />
+                    {feedback}
+                  </motion.p>
+                )}
+              </AnimatePresence>
+            </div>
+
             <DialogFooter>
               {tab === 'details' && isSiteAdmin ? (
                 <>
@@ -360,6 +366,10 @@ export const MemberDialog: React.FC<MemberDialogProps> = ({
                     Save changes
                   </Button>
                 </>
+              ) : tab === 'payments' && confirming ? (
+                <Button variant="primary" loading>
+                  {confirming}
+                </Button>
               ) : tab === 'payments' && debts.length > 1 ? (
                 <>
                   {summary && summary.pendingCount > 1 && onRejectAll && (
@@ -369,7 +379,6 @@ export const MemberDialog: React.FC<MemberDialogProps> = ({
                   )}
                   <Button
                     variant="primary"
-                    loading={busy === 'all'}
                     disabled={Boolean(busy)}
                     onClick={() => void confirmAll()}
                   >

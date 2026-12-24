@@ -80,6 +80,7 @@ import { MatchLogger } from './session/MatchLogger';
 import { PaymentInfoDialog } from './session/PaymentInfoDialog';
 import { describeRosterRow, type RosterRowView } from './session/rosterRow';
 import { RsvpPanel } from './session/RsvpPanel';
+import { useLatestSave } from './session/useLatestSave';
 import {
   DeleteMatchConfirm,
   DeleteSessionConfirm,
@@ -103,6 +104,11 @@ import { SegmentedControl } from './ui/FormControls';
 import { EASE_OUT, hapticTap } from './ui/motion';
 import { Skeleton } from './ui/Skeleton';
 import { Toast } from './ui/Toast';
+
+interface WantedGuests {
+  sessionId: string;
+  guests: number;
+}
 
 interface TapRsvpPortalProps {
   activeClub: Club;
@@ -170,8 +176,10 @@ interface TapRsvpPortalProps {
   onAcceptOrClearSingleRsvp?: (
     rsvpId: string,
     method?: string
-  ) => Promise<void>;
-  onRejectPaymentForRsvp?: (rsvpId: string) => Promise<void>;
+  ) => Promise<boolean>;
+  /** Several players' payments for one session, saved side by side. */
+  onAcceptRsvps?: (rsvpIds: string[], method: string) => Promise<boolean>;
+  onRejectPaymentForRsvp?: (rsvpId: string) => Promise<boolean>;
   onRecordPartialPaymentForRsvp?: (
     rsvpId: string,
     amountPaid: number,
@@ -243,6 +251,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
   onFinalizeSessionShuttleAndSplit,
   onNotifyPaymentSentForRsvp,
   onAcceptOrClearSingleRsvp,
+  onAcceptRsvps,
   onRejectPaymentForRsvp,
   onRecordPartialPaymentForRsvp,
   onUpdateRsvpOweAmount,
@@ -354,7 +363,20 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
   );
   const [showEditSessionModal, setShowEditSessionModal] = useState(false);
   const [showAddPlayerModal, setShowAddPlayerModal] = useState<boolean>(false);
-  const [isSubmittingRsvp, setIsSubmittingRsvp] = useState(false);
+  const [pendingAnswers, setPendingAnswers] = useState(0);
+  const isSubmittingRsvp = pendingAnswers > 0;
+  const answerQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const latestTapRsvp = useRef(onTapRsvp);
+  latestTapRsvp.current = onTapRsvp;
+  const saveGuests = useRef<(wanted: WantedGuests) => Promise<{ ok: boolean }>>(() =>
+    Promise.resolve({ ok: false })
+  );
+  const guestSaver = useLatestSave(
+    (wanted: WantedGuests) => saveGuests.current(wanted),
+    (a, b) => a.sessionId === b.sessionId && a.guests === b.guests
+  );
+  const latestRsvps = useRef(rsvps);
+  latestRsvps.current = rsvps;
   const [rosterConfirm, setRosterConfirm] = useState<RosterConfirm | null>(null);
   const [rosterError, setRosterError] = useState<string | null>(null);
   // Ticks every 30s so the cancellation policy / join window shown is never stale
@@ -886,29 +908,50 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
     penaltyPercent?: number,
     guestCount?: number,
     expectedPolicy?: { status: RsvpStatus; penaltyPercent: number },
-    allowCapacityOverride = false
+    allowCapacityOverride = false,
+    /** Checked when its turn comes; an answer that no longer applies is dropped without a word. */
+    stillApplies: () => boolean = () => true
   ): Promise<TapRsvpResult> => {
-    if (isSubmittingRsvp) {
-      return { ok: false, reason: 'RSVP update in progress. Please wait.' };
-    }
     setTapActionError(null);
-    setIsSubmittingRsvp(true);
+    setPendingAnswers((n) => n + 1);
+    // One at a time: an answer given while another is being saved waits its turn, then starts from
+    // the saved row (hence the pause that lets it render).
+    const run = answerQueue.current.then((): Promise<TapRsvpResult> | TapRsvpResult =>
+      stillApplies()
+        ? latestTapRsvp.current(
+            sessionId,
+            player,
+            status,
+            penaltyPercent,
+            guestCount,
+            expectedPolicy,
+            allowCapacityOverride
+          )
+        : { ok: false, reason: '' }
+    );
+    answerQueue.current = run
+      .catch(() => undefined)
+      .then(() => new Promise((resolve) => setTimeout(resolve, 0)));
     try {
-      const result = await onTapRsvp(
-        sessionId,
-        player,
-        status,
-        penaltyPercent,
-        guestCount,
-        expectedPolicy,
-        allowCapacityOverride
-      );
-      if (!result.ok) setTapActionError(result.reason);
+      const result = await run;
+      if (!result.ok && result.reason) setTapActionError(result.reason);
       return result;
     } finally {
-      setIsSubmittingRsvp(false);
+      setPendingAnswers((n) => n - 1);
     }
   };
+  saveGuests.current = ({ sessionId, guests }) =>
+    activePlayer
+      ? // Saving guests for someone who is no longer going would sign them up again.
+        runTapRsvp(sessionId, activePlayer, 'going', 100, guests, undefined, false, () =>
+          latestRsvps.current.some(
+            (r) => r.sessionId === sessionId && r.playerId === activePlayer.id && r.status === 'going'
+          )
+        )
+      : Promise.resolve({ ok: false });
+  // The count follows the finger; a guest still being saved already takes their spot.
+  const shownGuests =
+    guestSaver.wanted?.sessionId === session.id ? guestSaver.wanted.guests : myGuestCount;
 
   const handleDirectAddPlayer = async (
     player: Player,
@@ -943,16 +986,14 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
   const handleBatchApproveAllPending = async () => {
     if (
       !canApproveClubPayments ||
-      !onAcceptOrClearSingleRsvp ||
+      !onAcceptRsvps ||
       isBatchApproving ||
       collectionSummary.pendingRsvpIds.length === 0
     )
       return;
     setIsBatchApproving(true);
     try {
-      for (const rsvpId of collectionSummary.pendingRsvpIds) {
-        await onAcceptOrClearSingleRsvp(rsvpId, 'Received');
-      }
+      await onAcceptRsvps(collectionSummary.pendingRsvpIds, 'Received');
     } finally {
       setIsBatchApproving(false);
     }
@@ -1518,17 +1559,21 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
         {isUpcoming && activePlayer && (
           <RsvpPanel
             status={currentRsvp?.status}
-            guests={myGuestCount}
-            spotsLeft={spotsOpen}
+            guests={shownGuests}
+            spotsLeft={Math.max(0, spotsOpen + myGuestCount - shownGuests)}
             busy={isSubmittingRsvp}
             canAnswer={canJoinOrEditGuests}
             canRemoveGuest={canRemoveGuest}
             joinWindow={joinWindow}
             policy={policy}
             error={confirmTapOutOpen ? null : tapActionError}
-            onGoing={async (guests) => {
-              const result = await runTapRsvp(session.id, activePlayer, 'going', 100, guests);
-              if (result.ok) hapticTap();
+            onGoing={(guests) => {
+              hapticTap();
+              if (currentRsvp?.status === 'going') {
+                void guestSaver.request({ sessionId: session.id, guests });
+              } else {
+                void runTapRsvp(session.id, activePlayer, 'going', 100, guests);
+              }
             }}
             onLeave={() => {
               setTapActionError(null);
@@ -1647,7 +1692,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                 onPaymentFilter={setRosterPaymentFilter}
                 onAddPlayer={canManageClub && !isCompleted ? () => setShowAddPlayerModal(true) : undefined}
                 onConfirmAll={
-                  canApproveClubPayments && isCompleted && onAcceptOrClearSingleRsvp
+                  canApproveClubPayments && isCompleted && onAcceptRsvps
                     ? () => void handleBatchApproveAllPending()
                     : undefined
                 }
@@ -1846,6 +1891,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
             setTapActionError(null);
           }}
           onConfirm={async () => {
+            guestSaver.cancel();
             // Send what this dialog showed; App compares it with the policy in force right
             // now and refuses (policy_changed) instead of silently applying other terms.
             const shown = {

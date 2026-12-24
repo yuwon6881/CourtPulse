@@ -56,6 +56,10 @@ export const MemberPayments: React.FC<MemberPaymentsProps> = ({
   const nothingOpen = debts.length === 0;
   // The figure that needs doing something about leads: what is unpaid, or else what is waiting to be checked.
   const leadsWithPending = totalUnpaid <= 0 && totalPending > 0;
+  // The figure rolls down to zero as bills are settled. It only starts afresh when it changes meaning.
+  const [figure, setFigure] = useState<'owed' | 'pending'>(leadsWithPending ? 'pending' : 'owed');
+  const meaning = nothingOpen ? figure : leadsWithPending ? 'pending' : 'owed';
+  if (meaning !== figure) setFigure(meaning);
 
   const billRow = ({ rsvp, session }: OutstandingDebtItem) => {
     const isPending = rsvp.paidStatus === 'pending_approval';
@@ -117,7 +121,7 @@ export const MemberPayments: React.FC<MemberPaymentsProps> = ({
                   size="sm"
                   variant={debts.length === 1 ? 'primary' : 'tonal'}
                   icon={<Check />}
-                  loading={busy === rsvp.id || busy === 'all'}
+                  loading={busy === rsvp.id}
                   disabled={Boolean(busy)}
                   onClick={() => onConfirm(rsvp, session)}
                 >
@@ -140,7 +144,7 @@ export const MemberPayments: React.FC<MemberPaymentsProps> = ({
             {leadsWithPending ? 'To confirm' : nothingOpen ? 'Nothing owed' : 'Owes'}
           </p>
           <NumberTicker
-            key={leadsWithPending ? 'pending' : 'owed'}
+            key={meaning}
             value={leadsWithPending ? totalPending : totalUnpaid}
             format={money}
             className={`block mt-1.5 text-4xl leading-none font-score ${
@@ -151,13 +155,13 @@ export const MemberPayments: React.FC<MemberPaymentsProps> = ({
                   : 'text-slate-900 dark:text-white'
             }`}
           />
-          {!nothingOpen && (
-            <p className="text-xs text-slate-600 dark:text-slate-400 mt-1.5">
-              {leadsWithPending
+          <p className="text-xs text-slate-600 dark:text-slate-400 mt-1.5">
+            {nothingOpen
+              ? 'Every bill is settled'
+              : leadsWithPending
                 ? `${plural(pendingCount, 'payment')} reported`
                 : plural(unpaidCount, 'unpaid session')}
-            </p>
-          )}
+          </p>
         </div>
         <dl className="flex gap-6 text-xs">
           {totalPending > 0 && !leadsWithPending && (
@@ -185,14 +189,25 @@ export const MemberPayments: React.FC<MemberPaymentsProps> = ({
         </dl>
       </div>
 
-      {!nothingOpen && (
-        <section aria-label="Open bills">
-          <SectionHeader as="h3" title="Open bills" count={debts.length} />
-          <ul>
-            <AnimatePresence initial={false}>{debts.map(billRow)}</AnimatePresence>
-          </ul>
-        </section>
-      )}
+      {/* Folds away as one piece when the last bill is settled */}
+      <AnimatePresence initial={false}>
+        {!nothingOpen && (
+          <motion.section
+            key="open-bills"
+            aria-label="Open bills"
+            variants={collapse}
+            initial="closed"
+            animate="open"
+            exit="closed"
+            className="overflow-hidden -mx-2 px-2"
+          >
+            <SectionHeader as="h3" title="Open bills" count={debts.length} />
+            <ul>
+              <AnimatePresence initial={false}>{debts.map(billRow)}</AnimatePresence>
+            </ul>
+          </motion.section>
+        )}
+      </AnimatePresence>
 
       {settledBills.length > 0 && onChangeAmount && (
         <section aria-label="Paid">

@@ -90,6 +90,14 @@ When writing a prompt for Gemini, include this block verbatim:
   edits keep whatever the file in front of you uses (`git ls-files --eol <file>` shows both).
 - Club time is the club's IANA `timezone` (default `Asia/Singapore`); never use the device's zone for
   deadlines or labels.
-- Notifications are client-side only (`src/utils/notificationLogic.ts`, `BrowserNotificationManager.tsx`).
-  They are evaluated only once `clubDataLoaded` is true, so an empty initial list is never saved as the
-  baseline, and they never alert a person about their own action.
+- An action shows its result at once through `src/utils/optimisticOverlay.ts` (`holdRsvps`, `holdSession`,
+  `applyLocalLedger` in `App.tsx`). Never write a guessed value straight into the listener state: the next snapshot
+  puts the old value back for a moment. Every hold must be settled with the saved values, or dropped when the save fails.
+- Notifications are client-side only and arrive only while the app is open. `src/utils/notificationLogic.ts` is a pure
+  function that compares what is loaded now with a saved baseline; its header lists the rules it keeps, and
+  `notificationSoundness.test.ts` has one test per flaw found so far. `components/notifications/useNotificationCenter.ts`
+  runs it once data has settled for a moment, in one tab at a time.
+  - It must not run before the clubs, sessions, RSVPs, wallets and player directory have loaded.
+  - They never alert a person about their own action: a handler that changes a session, RSVP or join request notes it in
+    `src/utils/ownChanges.ts` (the hold helpers do this for you).
+  - `public/notifications-sw.js` only shows and opens alerts. Do not add a `fetch` handler: it must never serve old files.

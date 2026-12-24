@@ -2,12 +2,15 @@ import React from 'react';
 import {
   CalendarPlus,
   CalendarSync,
+  CalendarX,
   CircleCheck,
   Receipt,
   Ticket,
   UserCheck,
   UserMinus,
+  UserPlus,
   Users,
+  Wallet,
   type LucideIcon,
 } from 'lucide-react';
 import type { NotificationCategory } from '../../utils/notificationLogic';
@@ -21,11 +24,16 @@ const CATEGORY: Record<NotificationCategory, { icon: LucideIcon; tone: 'brand' |
   owner_player_paid: { icon: CircleCheck, tone: 'info' },
   owner_guest_changed: { icon: Users, tone: 'brand' },
   owner_session_full: { icon: Users, tone: 'warning' },
+  owner_join_request: { icon: UserPlus, tone: 'info' },
   member_payment_update: { icon: CircleCheck, tone: 'info' },
   member_session_update: { icon: CalendarSync, tone: 'warning' },
+  member_session_cancelled: { icon: CalendarX, tone: 'danger' },
+  member_added_to_session: { icon: UserCheck, tone: 'brand' },
   member_share_adjusted: { icon: Receipt, tone: 'warning' },
   member_removed_from_session: { icon: UserMinus, tone: 'danger' },
   member_pass_received: { icon: Ticket, tone: 'brand' },
+  member_credit_received: { icon: Wallet, tone: 'brand' },
+  member_join_approved: { icon: CircleCheck, tone: 'brand' },
 };
 
 const TILE = {

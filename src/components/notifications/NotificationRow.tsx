@@ -35,7 +35,7 @@ export const NotificationRow: React.FC<NotificationRowProps> = ({ item, clubName
       </span>
       <span className="min-w-0 flex-1">
         <span
-          className={`block text-sm truncate ${
+          className={`line-clamp-2 text-sm break-words ${
             item.read
               ? 'font-medium text-slate-700 dark:text-slate-300'
               : 'font-bold text-slate-900 dark:text-white'
