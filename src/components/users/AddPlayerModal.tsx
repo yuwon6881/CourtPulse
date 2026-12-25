@@ -2,6 +2,7 @@ import React, { useId, useState } from 'react';
 import type { Club } from '../../types';
 import { Button } from '../ui/Button';
 import { StyledInput } from '../ui/FormControls';
+import { NumberInput } from '../ui/NumberInput';
 import { Modal } from '../ui/Modal';
 
 interface AddPlayerModalProps {
@@ -70,21 +71,20 @@ export const AddPlayerModal: React.FC<AddPlayerModalProps> = ({ open, onClose, c
         }}
         placeholder="Jordan Lim"
       />
-      <StyledInput
+      <NumberInput
+        integer
         id={`${id}-rating`}
         label="Starting rating"
-        type="number"
-        inputMode="numeric"
         min={800}
         max={3000}
         value={rating}
         error={errors.rating}
         helperText="1200 suits a regular club player. It moves with every match."
-        onChange={(e) => {
-          setRating(parseInt(e.target.value, 10) || 0);
+        onValue={(n) => {
+          setRating(n);
           setErrors((prev) => ({ ...prev, rating: undefined }));
         }}
-        className="font-mono no-spinner"
+        className="no-spinner"
       />
     </Modal>
   );

@@ -104,6 +104,7 @@ import { EmptyState } from './ui/EmptyState';
 import { SegmentedControl } from './ui/FormControls';
 import { EASE_OUT, hapticTap } from './ui/motion';
 import { Skeleton } from './ui/Skeleton';
+import { TabPanel } from './ui/TabPanel';
 import { Toast } from './ui/Toast';
 
 interface WantedGuests {
@@ -1651,16 +1652,9 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
         />
       )}
 
-      <AnimatePresence mode="wait" initial={false}>
+      <TabPanel id={sessionSubTab}>
         {sessionSubTab === 'roster' ? (
-          <motion.div
-            key="roster"
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, transition: { duration: 0.1 } }}
-            transition={{ duration: 0.24, ease: EASE_OUT }}
-            className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_21rem] items-start"
-          >
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_21rem] items-start">
             <div className={`lg:col-start-2 lg:row-start-1 ${costFirst ? '' : 'max-lg:order-last'}`}>{moneyRail}</div>
             <div className="min-w-0 lg:col-start-1 lg:row-start-1">
               <SessionRoster
@@ -1699,14 +1693,9 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                 confirmingAll={isBatchApproving}
               />
             </div>
-          </motion.div>
+          </div>
         ) : (
-          <motion.div
-            key="matches"
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, transition: { duration: 0.1 } }}
-            transition={{ duration: 0.24, ease: EASE_OUT }}
+          <div
             className={`grid gap-6 items-start ${
               standings.length > 0 ? 'lg:grid-cols-[minmax(0,1fr)_21rem]' : ''
             }`}
@@ -1799,9 +1788,9 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                 onSelect={setSelectedMatchPlayerFilterId}
               />
             )}
-          </motion.div>
+          </div>
         )}
-      </AnimatePresence>
+      </TabPanel>
 
       <ShareSessionDialog
         open={showInviteModal}

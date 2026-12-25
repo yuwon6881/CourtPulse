@@ -21,6 +21,7 @@ import { ActionMenu, type ActionMenuItem } from '../ui/ActionMenu';
 import { Avatar } from '../ui/Avatar';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
+import { ChoiceChips } from '../ui/ChoiceChips';
 import { EmptyState } from '../ui/EmptyState';
 import { SegmentedControl, StyledInput } from '../ui/FormControls';
 import { EASE_OUT } from '../ui/motion';
@@ -55,9 +56,11 @@ interface RosterRowProps {
   showAttendance: boolean;
   spotsLeft: number;
   busy: boolean;
+  /** Changes when rows join, leave or move. */
+  orderKey: string;
 }
 
-const RosterRow: React.FC<RosterRowProps> = ({ view, actions, showAttendance, spotsLeft, busy }) => {
+const RosterRow: React.FC<RosterRowProps> = ({ view, actions, showAttendance, spotsLeft, busy, orderKey }) => {
   const { rsvp, guests, isSelf, status, detail, adjustment } = view;
   const noShow = rsvp.attendanceOutcome === 'no_show';
   const unsettled = view.paidStatus !== 'paid';
@@ -153,6 +156,8 @@ const RosterRow: React.FC<RosterRowProps> = ({ view, actions, showAttendance, sp
   return (
     <motion.li
       layout="position"
+      // Rows glide only when the list itself changes, not when something above it grows.
+      layoutDependency={orderKey}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -261,9 +266,9 @@ export const SessionRoster: React.FC<SessionRosterProps> = ({
     {(paymentCounts || rows.length >= 6) && (
       <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
         {paymentCounts && (
-          <SegmentedControl
-            size="sm"
-            className="max-sm:flex max-sm:w-full max-sm:flex-nowrap max-sm:[&>button]:px-2"
+          <ChoiceChips<PaymentFilter>
+            label="Which players"
+            className="max-sm:[&>button]:px-2.5"
             options={[
               { value: 'all', label: 'All' },
               { value: 'unpaid', label: 'Unpaid', count: paymentCounts.unpaid },
@@ -271,7 +276,7 @@ export const SessionRoster: React.FC<SessionRosterProps> = ({
               { value: 'paid', label: 'Settled', count: paymentCounts.paid },
             ]}
             value={paymentFilter}
-            onChange={(value) => onPaymentFilter(value as PaymentFilter)}
+            onChange={onPaymentFilter}
           />
         )}
         {rows.length >= 6 && (
@@ -324,6 +329,7 @@ export const SessionRoster: React.FC<SessionRosterProps> = ({
               showAttendance={showAttendance}
               spotsLeft={spotsLeft}
               busy={isRowBusy(view)}
+              orderKey={visibleRows.map((row) => row.rsvp.id).join()}
             />
           ))}
         </AnimatePresence>

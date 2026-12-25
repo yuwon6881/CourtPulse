@@ -9,8 +9,8 @@ import { Avatar, AvatarStack } from '../ui/Avatar';
 import { Badge } from '../ui/Badge';
 import { BadmintonMatchIcon } from '../ui/BadmintonIcons';
 import { Button } from '../ui/Button';
+import { ChoiceChips } from '../ui/ChoiceChips';
 import { EmptyState } from '../ui/EmptyState';
-import { SegmentedControl } from '../ui/FormControls';
 import { EASE_OUT } from '../ui/motion';
 import { SectionHeader } from '../ui/PageHeader';
 
@@ -135,8 +135,8 @@ export const SessionMatches: React.FC<SessionMatchesProps> = ({
 
     {matches.length > 0 && activePlayer && (
       <div className="flex flex-wrap items-center gap-2.5">
-        <SegmentedControl
-          size="sm"
+        <ChoiceChips
+          label="Whose matches"
           options={[
             { value: 'all', label: 'Everyone' },
             { value: 'mine', label: 'Mine' },
@@ -193,6 +193,7 @@ export const SessionMatches: React.FC<SessionMatchesProps> = ({
               <motion.li
                 key={match.id}
                 layout="position"
+                layoutDependency={visibleMatches.map((m) => m.id).join()}
                 initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}

@@ -12,16 +12,14 @@ import {
 import { describeWalletPaidMethod } from '../../utils/walletPreview';
 import { plural } from '../clubs/clubFormat';
 import { ActionMenu, type ActionMenuItem } from '../ui/ActionMenu';
-import { Badge } from '../ui/Badge';
-import { Button, IconButton } from '../ui/Button';
-import { collapse } from '../ui/motion';
+import { Button } from '../ui/Button';
+import { collapse, SPRING } from '../ui/motion';
 import { NumberTicker } from '../ui/NumberTicker';
 import { SectionHeader } from '../ui/PageHeader';
 import type { ClubMemberSummary } from './useClubLedger';
 
-/** Handlers left out hide their action. */
+/** What sits behind a bill's "more" button. Handlers left out hide their action. */
 export interface BillActions {
-  onConfirm?: (rsvp: SessionRsvp, session: Session) => void;
   onPartPayment?: (rsvp: SessionRsvp, session: Session) => void;
   onChangeAmount?: (rsvp: SessionRsvp, session: Session) => void;
   onReject?: (rsvp: SessionRsvp) => void;
@@ -31,19 +29,68 @@ export interface BillActions {
 interface MemberPaymentsProps extends BillActions {
   club: Club;
   summary: ClubMemberSummary;
-  /** Bill being saved, "all", or null. */
-  busy: string | null;
+  /** Bills picked for the button at the foot of the dialog. */
+  picked: ReadonlySet<string>;
+  /** Left out when bills cannot be picked one by one. */
+  onPick?: (rsvpId: string) => void;
+  /** A payment is being saved. */
+  busy: boolean;
 }
 
 const SETTLED_PREVIEW = 3;
-const ROWS = 'divide-y divide-slate-200/70 dark:divide-white/6';
+/** Stored labels that only repeat what the heading above the bill says. */
+const PLAIN_REPORTS = ['Submitted', 'Reported Paid', 'pending'];
+const DIVIDER = 'border-t border-slate-200/70 dark:border-white/6';
+
+/** The ring in front of a bill: empty while it is open, ticked once it is picked or paid. */
+const Tick: React.FC<{ state: 'open' | 'picked' | 'paid' }> = ({ state }) => (
+  <span
+    aria-hidden="true"
+    className={`size-6 shrink-0 rounded-full inline-flex items-center justify-center transition-colors duration-150 ${
+      state === 'picked'
+        ? 'bg-emerald-600 text-white'
+        : state === 'paid'
+          ? 'bg-emerald-100 dark:bg-emerald-400/14 text-emerald-700 dark:text-emerald-300'
+          : 'border-2 border-slate-300 dark:border-slate-600'
+    }`}
+  >
+    {state === 'paid' && <Check className="size-3.5" strokeWidth={3} />}
+    {state === 'picked' && (
+      <motion.span initial={{ scale: 0.4 }} animate={{ scale: 1 }} transition={SPRING.pop} className="inline-flex">
+        <Check className="size-3.5" strokeWidth={3} />
+      </motion.span>
+    )}
+  </span>
+);
+
+const BillText: React.FC<{ title: string; note: string; amount: string; quiet?: boolean }> = ({
+  title,
+  note,
+  amount,
+  quiet = false,
+}) => (
+  <>
+    <span className="min-w-0 flex-1">
+      <span className="block text-sm font-semibold text-slate-900 dark:text-white line-clamp-2">{title}</span>
+      <span className="block text-xs text-slate-600 dark:text-slate-400">{note}</span>
+    </span>
+    <span
+      className={`shrink-0 font-mono text-slate-900 dark:text-white ${
+        quiet ? 'text-sm font-semibold' : 'text-base font-bold'
+      }`}
+    >
+      {amount}
+    </span>
+  </>
+);
 
 /** What one member owes this club, bill by bill, and what they have already paid. */
 export const MemberPayments: React.FC<MemberPaymentsProps> = ({
   club,
   summary,
+  picked,
+  onPick,
   busy,
-  onConfirm,
   onPartPayment,
   onChangeAmount,
   onReject,
@@ -61,18 +108,35 @@ export const MemberPayments: React.FC<MemberPaymentsProps> = ({
   const meaning = nothingOpen ? figure : leadsWithPending ? 'pending' : 'owed';
   if (meaning !== figure) setFigure(meaning);
 
+  // One open bill needs no picking: the button below is already about it.
+  const canPick = Boolean(onPick) && debts.length > 1;
+
   const billRow = ({ rsvp, session }: OutstandingDebtItem) => {
-    const isPending = rsvp.paidStatus === 'pending_approval';
+    const reported = rsvp.paidStatus === 'pending_approval';
     const alreadyPaid = getRsvpCashPaid(rsvp);
-    const reported = isPending ? parseReportedPartialAmount(rsvp.paidMethod) : null;
-    const notes = [
+    const reportedPart = reported ? parseReportedPartialAmount(rsvp.paidMethod) : null;
+    const on = canPick && picked.has(rsvp.id);
+    const note = [
       getSessionDateDisplay(session.sessionDate).compactLabel,
-      isPending ? describeWalletPaidMethod(rsvp.paidMethod, money) : '',
-      reported !== null ? `says they paid ${money(reported)}` : '',
+      reportedPart !== null
+        ? `says they paid ${money(reportedPart)}`
+        : reported && !PLAIN_REPORTS.includes(rsvp.paidMethod)
+          ? describeWalletPaidMethod(rsvp.paidMethod, money)
+          : '',
       alreadyPaid > 0 ? `${money(alreadyPaid)} already paid` : '',
-    ].filter(Boolean);
+    ]
+      .filter(Boolean)
+      .join(', ');
 
     const items: ActionMenuItem[] = [];
+    if (reported && onReject) {
+      items.push({
+        label: 'Not received',
+        description: 'Puts it back to unpaid',
+        icon: <Undo2 />,
+        onSelect: () => onReject(rsvp),
+      });
+    }
     if (onPartPayment) {
       items.push({
         label: 'Record part payment',
@@ -86,10 +150,8 @@ export const MemberPayments: React.FC<MemberPaymentsProps> = ({
     if (onOpenSession) {
       items.push({ label: 'Open session', icon: <ArrowUpRight />, onSelect: () => onOpenSession(session.id) });
     }
-    if (isPending && onReject) {
-      items.push({ label: 'Not received', icon: <Undo2 />, tone: 'danger', onSelect: () => onReject(rsvp) });
-    }
 
+    const text = <BillText title={session.title} note={note} amount={money(rsvp.feeShare)} />;
     return (
       <motion.li
         key={rsvp.id}
@@ -97,49 +159,61 @@ export const MemberPayments: React.FC<MemberPaymentsProps> = ({
         initial={false}
         animate="open"
         exit="closed"
-        className="group/bill -mx-2 px-2 overflow-hidden"
+        className="group/bill overflow-hidden"
       >
-        <div className="py-3.5 border-t border-slate-200/70 dark:border-white/6 group-first/bill:border-t-0">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-slate-900 dark:text-white">{session.title}</p>
-              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">{notes.join(', ')}</p>
-            </div>
-            <p className="shrink-0 text-base font-bold font-mono text-slate-900 dark:text-white">
-              {money(rsvp.feeShare)}
-            </p>
-          </div>
-          <div className="mt-2.5 flex items-center justify-between gap-2">
-            {isPending ? (
-              <Badge tone="info">To confirm</Badge>
-            ) : (
-              <Badge tone="warning">{alreadyPaid > 0 ? 'Part paid' : 'Unpaid'}</Badge>
-            )}
-            <div className="flex items-center gap-1 -mr-2">
-              {onConfirm && (
-                <Button
-                  size="sm"
-                  variant={debts.length === 1 ? 'primary' : 'tonal'}
-                  icon={<Check />}
-                  loading={busy === rsvp.id}
-                  disabled={Boolean(busy)}
-                  onClick={() => onConfirm(rsvp, session)}
-                >
-                  {isPending ? 'Confirm received' : 'Mark as paid'}
-                </Button>
-              )}
-              <ActionMenu label={`More for ${session.title}`} items={items} disabled={Boolean(busy)} />
-            </div>
-          </div>
+        <div className={`flex items-center gap-1 ${DIVIDER} group-first/bill:border-t-0`}>
+          {canPick ? (
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={on}
+              disabled={busy}
+              onClick={() => onPick?.(rsvp.id)}
+              className="min-w-0 flex-1 min-h-16 py-3 flex items-center gap-3 text-left rounded-lg cursor-pointer select-none disabled:cursor-default focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-emerald-500/35"
+            >
+              <Tick state={on ? 'picked' : 'open'} />
+              {text}
+            </button>
+          ) : (
+            <div className="min-w-0 flex-1 min-h-16 py-3 flex items-center gap-3">{text}</div>
+          )}
+          <ActionMenu label={`More for ${session.title}`} items={items} disabled={busy} className="-mr-2.5" />
         </div>
       </motion.li>
     );
   };
 
+  const group = (key: 'reported' | 'unpaid', title: string, bills: OutstandingDebtItem[], description?: string) => (
+    // Folds away as one piece when its last bill is settled
+    <AnimatePresence initial={false} key={key}>
+      {bills.length > 0 && (
+        <motion.section
+          key={key}
+          aria-label={title}
+          variants={collapse}
+          initial="closed"
+          animate="open"
+          exit="closed"
+          className="overflow-hidden -mx-2 px-2"
+        >
+          <div className="pt-6">
+            <SectionHeader as="h3" title={title} count={bills.length} description={description} />
+            <ul className="mt-1">
+              <AnimatePresence initial={false}>{bills.map(billRow)}</AnimatePresence>
+            </ul>
+          </div>
+        </motion.section>
+      )}
+    </AnimatePresence>
+  );
+
+  const reportedBills = debts.filter((d) => d.rsvp.paidStatus === 'pending_approval');
+  const unpaidBills = debts.filter((d) => d.rsvp.paidStatus !== 'pending_approval');
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-        <div>
+    <div>
+      <div className="flex items-end justify-between gap-6">
+        <div className="min-w-0">
           <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">
             {leadsWithPending ? 'To confirm' : nothingOpen ? 'Nothing owed' : 'Owes'}
           </p>
@@ -163,54 +237,31 @@ export const MemberPayments: React.FC<MemberPaymentsProps> = ({
                 : plural(unpaidCount, 'unpaid session')}
           </p>
         </div>
-        <dl className="flex gap-6 text-xs">
-          {totalPending > 0 && !leadsWithPending && (
-            <div>
-              <dt className="text-slate-600 dark:text-slate-400">To confirm</dt>
-              <dd className="mt-0.5">
-                <NumberTicker
-                  value={totalPending}
-                  format={money}
-                  className="text-base font-bold font-mono text-blue-700 dark:text-blue-300"
-                />
-              </dd>
-            </div>
-          )}
-          <div>
-            <dt className="text-slate-600 dark:text-slate-400">Paid so far</dt>
-            <dd className="mt-0.5">
-              <NumberTicker
-                value={totalReceived}
-                format={money}
-                className="text-base font-bold font-mono text-slate-900 dark:text-white"
-              />
-            </dd>
-          </div>
-        </dl>
+        <div className="shrink-0 text-right">
+          <p className="text-xs text-slate-600 dark:text-slate-400">Paid so far</p>
+          <NumberTicker
+            value={totalReceived}
+            format={money}
+            className="block mt-0.5 text-base font-bold font-mono text-slate-900 dark:text-white"
+          />
+        </div>
       </div>
 
-      {/* Folds away as one piece when the last bill is settled */}
-      <AnimatePresence initial={false}>
-        {!nothingOpen && (
-          <motion.section
-            key="open-bills"
-            aria-label="Open bills"
-            variants={collapse}
-            initial="closed"
-            animate="open"
-            exit="closed"
-            className="overflow-hidden -mx-2 px-2"
-          >
-            <SectionHeader as="h3" title="Open bills" count={debts.length} />
-            <ul>
-              <AnimatePresence initial={false}>{debts.map(billRow)}</AnimatePresence>
-            </ul>
-          </motion.section>
-        )}
-      </AnimatePresence>
+      {group(
+        'reported',
+        'Reported as paid',
+        reportedBills,
+        `${totalPending > 0 ? `${money(totalPending)}. ` : ''}Check it arrived, then confirm.`
+      )}
+      {group(
+        'unpaid',
+        'Unpaid',
+        unpaidBills,
+        canPick && picked.size === 0 ? 'Tick the ones that are paid, or settle them all below.' : undefined
+      )}
 
       {settledBills.length > 0 && onChangeAmount && (
-        <section aria-label="Paid">
+        <section aria-label="Paid" className="pt-6">
           <SectionHeader
             as="h3"
             title="Paid"
@@ -223,41 +274,32 @@ export const MemberPayments: React.FC<MemberPaymentsProps> = ({
               )
             }
           />
-          <ul className={ROWS}>
-            {settled.map(({ rsvp, session }) => {
-              const cash = getRsvpCashPaid(rsvp);
+          <ul className="mt-1">
+            {settled.map(({ rsvp, session }, i) => {
               const covered = isCoveredRsvp(rsvp);
+              const items: ActionMenuItem[] = [
+                { label: 'Change amount', icon: <Pencil />, onSelect: () => onChangeAmount(rsvp, session) },
+              ];
+              if (onOpenSession) {
+                items.push({ label: 'Open session', icon: <ArrowUpRight />, onSelect: () => onOpenSession(session.id) });
+              }
               return (
-                <li key={rsvp.id} className="min-h-15 py-2.5 flex items-center gap-3">
-                  <div className="min-w-0 flex-1">
-                    {onOpenSession ? (
-                      <button
-                        type="button"
-                        onClick={() => onOpenSession(session.id)}
-                        className="max-w-full text-left text-sm font-semibold text-slate-900 dark:text-white truncate cursor-pointer hover:underline underline-offset-2 rounded-sm focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-emerald-500/35"
-                      >
-                        {session.title}
-                      </button>
-                    ) : (
-                      <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">{session.title}</p>
-                    )}
-                    <p className="text-xs text-slate-600 dark:text-slate-400 truncate">
-                      {getSessionDateDisplay(session.sessionDate).compactLabel}
-                      {covered && `, ${describeWalletPaidMethod(rsvp.paidMethod, money) || 'covered'}`}
-                    </p>
+                <li key={rsvp.id} className={`min-h-15 py-2 flex items-center gap-1 ${i > 0 ? DIVIDER : ''}`}>
+                  <div className="min-w-0 flex-1 flex items-center gap-3">
+                    <Tick state="paid" />
+                    <BillText
+                      quiet
+                      title={session.title}
+                      note={[
+                        getSessionDateDisplay(session.sessionDate).compactLabel,
+                        covered ? describeWalletPaidMethod(rsvp.paidMethod, money) || 'covered' : '',
+                      ]
+                        .filter(Boolean)
+                        .join(', ')}
+                      amount={money(covered ? 0 : getRsvpCashPaid(rsvp))}
+                    />
                   </div>
-                  <p className="shrink-0 text-sm font-semibold font-mono text-slate-900 dark:text-white">
-                    {money(covered ? 0 : cash)}
-                  </p>
-                  <IconButton
-                    size="sm"
-                    label={`Change amount for ${session.title}`}
-                    disabled={Boolean(busy)}
-                    onClick={() => onChangeAmount(rsvp, session)}
-                    className="-mr-2"
-                  >
-                    <Pencil />
-                  </IconButton>
+                  <ActionMenu label={`More for ${session.title}`} items={items} disabled={busy} className="-mr-2.5" />
                 </li>
               );
             })}

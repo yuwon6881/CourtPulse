@@ -63,6 +63,8 @@ export const AvatarStack: React.FC<AvatarStackProps> = ({
           <motion.span
             key={p.id}
             layout
+            // Only when the faces change: otherwise they drift off their card whenever the page reflows.
+            layoutDependency={shown.map((x) => x.id).join()}
             initial={{ opacity: 0, scale: 0.4 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.4 }}

@@ -22,9 +22,10 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { holdPageScroll } from '../../utils/holdPageScroll';
+import { SlidingIndicator } from './SlidingIndicator';
 import { Button } from './Button';
 import { Dialog, DialogBody, DialogFooter, DialogHeader } from './Dialog';
-import { SPRING } from './motion';
 
 interface ParsedOption {
   value: string;
@@ -1735,17 +1736,42 @@ export function SegmentedControl<T extends string>({
   fullWidth = false,
   className = '',
 }: SegmentedControlProps<T>) {
-  const indicatorId = useId();
+  const step = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const at = options.findIndex((o) => o.value === value);
+    const to =
+      e.key === 'ArrowRight' || e.key === 'ArrowDown'
+        ? (at + 1) % options.length
+        : e.key === 'ArrowLeft' || e.key === 'ArrowUp'
+          ? (at - 1 + options.length) % options.length
+          : e.key === 'Home'
+            ? 0
+            : e.key === 'End'
+              ? options.length - 1
+              : -1;
+    if (to < 0) return;
+    e.preventDefault();
+    const tab = e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[to];
+    tab?.focus({ preventScroll: true });
+    if (to !== at) {
+      holdPageScroll(e.currentTarget);
+      onChange(options[to].value);
+    }
+  };
 
   return (
     <div
       role="tablist"
-      className={`${
+      onKeyDown={step}
+      className={`relative ${
         // Two choices share the row equally; more than that take the room their label needs
         fullWidth ? (options.length === 2 ? 'grid grid-cols-2 w-full' : 'flex w-full') : 'inline-flex'
       } flex-wrap sm:flex-nowrap items-center gap-0.5 bg-slate-900/6 dark:bg-white/7 p-1 rounded-xl max-w-full ${className}`}
     >
-      {options.map((opt) => {
+      <SlidingIndicator
+        activeKey={value}
+        className="bg-white dark:bg-slate-700 rounded-lg shadow-[0_1px_3px_rgba(12,32,24,0.14)] dark:shadow-none"
+      />
+      {options.map((opt, i) => {
         const active = opt.value === value;
         return (
           <button
@@ -1753,9 +1779,12 @@ export function SegmentedControl<T extends string>({
             type="button"
             role="tab"
             aria-selected={active}
+            tabIndex={active || (i === 0 && !options.some((o) => o.value === value)) ? 0 : -1}
+            data-indicator={active || undefined}
             onClick={(e) => {
               e.stopPropagation();
               if (opt.value !== value) {
+                holdPageScroll(e.currentTarget);
                 onChange(opt.value);
               }
             }}
@@ -1771,14 +1800,6 @@ export function SegmentedControl<T extends string>({
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white'
             }`}
           >
-            {active && (
-              <motion.span
-                layoutId={`segmented-pill-${indicatorId}`}
-                transition={SPRING.snappy}
-                className="absolute inset-0 bg-white dark:bg-slate-700 rounded-lg shadow-[0_1px_3px_rgba(12,32,24,0.14)] dark:shadow-none"
-                aria-hidden="true"
-              />
-            )}
             <span className="relative z-10 pointer-events-none truncate">
               {opt.label}
             </span>

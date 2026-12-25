@@ -14,6 +14,7 @@ import type { ActionResult } from '../../utils/walletLedger';
 import { CourtSuggestion } from '../CourtSuggestion';
 import { Button, IconButton } from '../ui/Button';
 import { StyledInput } from '../ui/FormControls';
+import { NumberInput } from '../ui/NumberInput';
 import { collapse } from '../ui/motion';
 import { NumberTicker } from '../ui/NumberTicker';
 
@@ -123,16 +124,13 @@ export const CostPanel: React.FC<CostPanelProps> = ({
         {editing && (
           <motion.div variants={collapse} initial="closed" animate="open" exit="closed" className="overflow-hidden -mx-1">
             <div className="grid grid-cols-2 gap-3 px-1 pb-1">
-              <StyledInput
+              <NumberInput
                 label="Court fee"
                 prefixText={symbol}
-                type="number"
-                inputMode="decimal"
                 min={0}
                 step={1}
                 value={draft.courtFee}
-                onChange={(e) => onDraft({ courtFee: parseFloat(e.target.value) || 0 })}
-                className="font-mono"
+                onValue={(n) => onDraft({ courtFee: n })}
               />
               <StyledInput
                 label="Courts"
@@ -141,27 +139,22 @@ export const CostPanel: React.FC<CostPanelProps> = ({
                 value={draft.courtNumbers}
                 onChange={(e) => onDraft({ courtNumbers: e.target.value })}
               />
-              <StyledInput
+              <NumberInput
+                integer
                 label="Shuttles used"
-                type="number"
-                inputMode="numeric"
                 min={0}
                 max={200}
                 step={1}
                 value={draft.shuttlesUsed}
-                onChange={(e) => onDraft({ shuttlesUsed: parseInt(e.target.value, 10) || 0 })}
-                className="font-mono"
+                onValue={(n) => onDraft({ shuttlesUsed: n })}
               />
-              <StyledInput
+              <NumberInput
                 label="Price per shuttle"
                 prefixText={symbol}
-                type="number"
-                inputMode="decimal"
                 min={0}
                 step={0.5}
                 value={draft.shuttleUnitCost}
-                onChange={(e) => onDraft({ shuttleUnitCost: parseFloat(e.target.value) || 0 })}
-                className="font-mono"
+                onValue={(n) => onDraft({ shuttleUnitCost: n })}
               />
             </div>
           </motion.div>
@@ -374,16 +367,13 @@ const MoreCourts: React.FC<MoreCourtsProps> = ({ session, club, history, rsvps, 
               value={courts}
               onChange={(e) => setCourts(e.target.value)}
             />
-            <StyledInput
+            <NumberInput
               label="New total fee"
               prefixText={getClubCurrencySymbol(club)}
-              type="number"
-              inputMode="decimal"
               min={0}
               step={1}
               value={fee}
-              onChange={(e) => setFee(parseFloat(e.target.value) || 0)}
-              className="font-mono"
+              onValue={(n) => setFee(n)}
             />
           </div>
           {error && (

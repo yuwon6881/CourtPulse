@@ -10,7 +10,10 @@ import {
 import { clampMoney, type ActionResult } from '../utils/walletLedger';
 import { Modal } from './ui/Modal';
 import { Button } from './ui/Button';
+import { ChoiceChips } from './ui/ChoiceChips';
 import { FormAlertBanner, StyledInput } from './ui/FormControls';
+
+const PAYMENT_METHODS = ['Cash', 'Transfer', 'PayNow'];
 
 /** One figure in the summary at the top or bottom of these dialogs. */
 const Figure: React.FC<{ label: string; value: string; tone?: string }> = ({
@@ -44,7 +47,7 @@ export const PartialPaymentModal: React.FC<PartialPaymentModalProps> = ({
   onConfirm,
 }) => {
   const [amountInput, setAmountInput] = useState('');
-  const [methodInput, setMethodInput] = useState('Partial Paid');
+  const [methodInput, setMethodInput] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -68,7 +71,7 @@ export const PartialPaymentModal: React.FC<PartialPaymentModalProps> = ({
         !['Submitted', 'Reported Paid', 'pending', 'Rejected'].includes(rsvp.paidMethod) &&
         !/^Partial\s*\(/i.test(rsvp.paidMethod)
         ? rsvp.paidMethod
-        : 'Partial Paid'
+        : ''
     );
     setSubmitting(false);
     setError(null);
@@ -188,26 +191,19 @@ export const PartialPaymentModal: React.FC<PartialPaymentModalProps> = ({
           <div className="space-y-2">
             <StyledInput
               id="partial-pay-method"
-              label="How it was paid"
+              label="How it was paid (optional)"
               type="text"
               maxLength={40}
               placeholder="Cash, DuitNow, PayNow"
               value={methodInput}
               onChange={(e) => setMethodInput(e.target.value)}
             />
-            <div className="flex flex-wrap gap-2">
-              {['Cash', 'Transfer', 'PayNow', 'Partial Paid'].map((preset) => (
-                <Button
-                  key={preset}
-                  size="sm"
-                  variant={methodInput === preset ? 'tonal' : 'secondary'}
-                  aria-pressed={methodInput === preset}
-                  onClick={() => setMethodInput(preset)}
-                >
-                  {preset}
-                </Button>
-              ))}
-            </div>
+            <ChoiceChips
+              label="Common ways to pay"
+              options={PAYMENT_METHODS.map((name) => ({ value: name, label: name }))}
+              value={PAYMENT_METHODS.find((name) => name === methodInput) ?? null}
+              onChange={setMethodInput}
+            />
           </div>
 
           <FormAlertBanner variant="error" message={error} />

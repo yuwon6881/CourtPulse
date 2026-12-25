@@ -4,6 +4,7 @@ import type { Club, PlayerBenefitWallet } from '../../types';
 import { formatClubCurrency, getClubCurrencySymbol } from '../../utils/badmintonLogic';
 import { SwitchRow } from '../clubs/SwitchRow';
 import { Button, IconButton } from '../ui/Button';
+import { ChoiceChips } from '../ui/ChoiceChips';
 import { StyledInput } from '../ui/FormControls';
 import { NumberTicker } from '../ui/NumberTicker';
 
@@ -16,6 +17,7 @@ interface MemberWalletProps {
   onResetCredit: () => void;
 }
 
+const CREDIT_PRESETS = [10, 20, 50];
 const FIGURE = 'text-4xl leading-none font-score text-slate-900 dark:text-white';
 const HINT = 'text-xs text-slate-600 dark:text-slate-400 mt-0.5';
 
@@ -27,20 +29,20 @@ export const MemberWallet: React.FC<MemberWalletProps> = ({ club, playerName, wa
   const [amount, setAmount] = useState('20');
   const [amountError, setAmountError] = useState<string | undefined>();
 
-  const addCredit = (value: number) => {
-    setAmountError(undefined);
-    onChange(
-      { creditBalance: Math.round((creditBalance + value) * 100) / 100 },
-      `Added ${money(value)} credit`
-    );
-  };
-  const addCustom = () => {
-    const parsed = Number(amount);
-    if (!Number.isFinite(parsed) || parsed <= 0) {
+  const parsed = Number(amount);
+  const valid = amount.trim() !== '' && Number.isFinite(parsed) && parsed > 0;
+
+  const addCredit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!valid) {
       setAmountError('Enter an amount greater than 0.');
       return;
     }
-    addCredit(parsed);
+    setAmountError(undefined);
+    onChange(
+      { creditBalance: Math.round((creditBalance + parsed) * 100) / 100 },
+      `Added ${money(parsed)} credit`
+    );
   };
   const setPasses = (next: number) => {
     const delta = next - freeSessionPasses;
@@ -62,14 +64,8 @@ export const MemberWallet: React.FC<MemberWalletProps> = ({ club, playerName, wa
             <NumberTicker value={creditBalance} format={money} className={FIGURE} />
           </div>
         </div>
-        <div className="flex flex-wrap items-start gap-2">
-          {[10, 20, 50].map((value) => (
-            <Button key={value} onClick={() => addCredit(value)} className="flex-1 sm:flex-initial font-mono">
-              +{symbol}
-              {value}
-            </Button>
-          ))}
-          <div className="flex items-start gap-2 w-full sm:w-auto sm:flex-1">
+        <form noValidate onSubmit={addCredit} className="space-y-2.5">
+          <div className="flex items-start gap-2">
             <StyledInput
               containerClassName="flex-1 min-w-0"
               type="number"
@@ -83,14 +79,23 @@ export const MemberWallet: React.FC<MemberWalletProps> = ({ club, playerName, wa
                 setAmount(e.target.value);
                 setAmountError(undefined);
               }}
-              aria-label="Another amount"
+              aria-label="Credit to add"
               className="font-mono no-spinner"
             />
-            <Button variant="tonal" onClick={addCustom}>
-              Add credit
+            <Button type="submit" variant="tonal">
+              {valid ? `Add ${money(parsed)}` : 'Add credit'}
             </Button>
           </div>
-        </div>
+          <ChoiceChips
+            label="Common amounts"
+            options={CREDIT_PRESETS.map((n) => ({ value: n, label: `${symbol}${n}` }))}
+            value={valid ? parsed : null}
+            onChange={(n) => {
+              setAmount(String(n));
+              setAmountError(undefined);
+            }}
+          />
+        </form>
         {creditBalance > 0 && (
           <Button size="sm" variant="ghost" onClick={onResetCredit} className="-ml-2.5 -mb-2">
             Set credit to {money(0)}

@@ -6,6 +6,7 @@ import { Button, IconButton } from '../ui/Button';
 import { DateBlock } from '../ui/DateBlock';
 import { SegmentedControl } from '../ui/FormControls';
 import { PageHeader } from '../ui/PageHeader';
+import { TabPanel } from '../ui/TabPanel';
 import { ClubBadges, type ClubRole } from './ClubBadges';
 import { ClubMark } from './ClubMark';
 import { clockLabel, findNextSession, freeCancelText, joiningText, lateCancelText, noShowText } from './clubFormat';
@@ -137,32 +138,34 @@ export const ClubPage: React.FC<ClubPageProps> = ({
         )}
       </PageHeader>
 
-      {showSettings ? (
-        settings
-      ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_1fr] gap-5 lg:gap-6 items-start">
-          <div className="lg:col-start-2 lg:row-start-1">{about}</div>
-          <div className="lg:col-start-1 lg:row-start-1 lg:row-span-2 space-y-5">{members}</div>
-          {leave && (
-            <div className="lg:col-start-2 lg:row-start-2 flex flex-wrap items-center justify-end gap-x-4 gap-y-2 px-1">
-              {leave.dueAmount > 0 && (
-                <p className="text-xs text-slate-600 dark:text-slate-400 min-w-0 flex-1 basis-44">
-                  Settle {formatClubCurrency(leave.dueAmount, club)} before you can leave.
-                </p>
-              )}
-              <Button
-                variant="ghost"
-                icon={<LogOut />}
-                disabled={leave.dueAmount > 0}
-                onClick={leave.onLeave}
-                className="text-rose-700! dark:text-rose-300! max-sm:w-full"
-              >
-                Leave club
-              </Button>
-            </div>
-          )}
-        </div>
-      )}
+      <TabPanel id={showSettings ? 'settings' : 'members'}>
+        {showSettings ? (
+          settings
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_1fr] gap-5 lg:gap-6 items-start">
+            <div className="lg:col-start-2 lg:row-start-1">{about}</div>
+            <div className="lg:col-start-1 lg:row-start-1 lg:row-span-2 space-y-5">{members}</div>
+            {leave && (
+              <div className="lg:col-start-2 lg:row-start-2 flex flex-wrap items-center justify-end gap-x-4 gap-y-2 px-1">
+                {leave.dueAmount > 0 && (
+                  <p className="text-xs text-slate-600 dark:text-slate-400 min-w-0 flex-1 basis-44">
+                    Settle {formatClubCurrency(leave.dueAmount, club)} before you can leave.
+                  </p>
+                )}
+                <Button
+                  variant="ghost"
+                  icon={<LogOut />}
+                  disabled={leave.dueAmount > 0}
+                  onClick={leave.onLeave}
+                  className="text-rose-700! dark:text-rose-300! max-sm:w-full"
+                >
+                  Leave club
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+      </TabPanel>
     </div>
   );
 };

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { AnimatePresence, motion, useDragControls } from 'motion/react';
@@ -99,7 +99,7 @@ const DialogPanel: React.FC<Omit<DialogProps, 'open'>> = ({
     // Dropdowns opened from the dialog live in their own portal and keep their own keys.
     if (e.key !== 'Tab' || !panel || !panel.contains(e.target as Node)) return;
     const items = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
-      (el) => el.offsetParent !== null
+      (el) => el.tabIndex >= 0 && el.offsetParent !== null
     );
     if (items.length === 0) return;
     const first = items[0];
@@ -233,16 +233,27 @@ export const DialogHeader: React.FC<DialogHeaderProps> = ({
   </div>
 );
 
-export const DialogBody: React.FC<{ className?: string; children: React.ReactNode }> = ({
-  className = '',
-  children,
-}) => (
-  <div
-    className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 sm:px-6 pt-1 pb-5 space-y-4 ${className}`}
-  >
-    {children}
-  </div>
-);
+interface DialogBodyProps {
+  className?: string;
+  /** For a dialog with tabs: a new value starts the body from the top again. */
+  scrollKey?: string;
+  children: React.ReactNode;
+}
+
+export const DialogBody: React.FC<DialogBodyProps> = ({ className = '', scrollKey, children }) => {
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    if (bodyRef.current) bodyRef.current.scrollTop = 0;
+  }, [scrollKey]);
+  return (
+    <div
+      ref={bodyRef}
+      className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 sm:px-6 pt-1 pb-5 space-y-4 ${className}`}
+    >
+      {children}
+    </div>
+  );
+};
 
 /** Actions sit on the trailing edge; on phones they share the full width with the primary last. */
 export const DialogFooter: React.FC<{ className?: string; children: React.ReactNode }> = ({

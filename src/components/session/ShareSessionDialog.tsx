@@ -28,8 +28,8 @@ interface ShareSessionProps {
 }
 
 const ShareBody: React.FC<
-  ShareSessionProps & { tab: ShareTab; onTab: (tab: ShareTab) => void; copied: 'link' | 'text' | null; url: string; text: string; onCopyLink: () => void }
-> = ({ canShareSplit, tab, onTab, copied, url, text, onCopyLink }) => (
+  ShareSessionProps & { tab: ShareTab; onTab: (tab: ShareTab) => void; copied: 'link' | 'text' | null; url: string; texts: { tab: ShareTab; text: string }[]; onCopyLink: () => void }
+> = ({ canShareSplit, tab, onTab, copied, url, texts, onCopyLink }) => (
   <>
     {canShareSplit && (
       <SegmentedControl
@@ -58,9 +58,20 @@ const ShareBody: React.FC<
     </div>
     <div className="space-y-1.5">
       <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">Message for your group chat</p>
-      <p className="inset-panel px-4 py-3 text-xs text-slate-800 dark:text-slate-200 whitespace-pre-wrap break-words">
-        {text}
-      </p>
+      {/* Both messages share one spot, so the tabs above stay put when a longer or shorter one shows. */}
+      <div className="inset-panel px-4 py-3 grid">
+        {texts.map(({ tab: of, text }) => (
+          <p
+            key={of}
+            aria-hidden={of !== tab || undefined}
+            className={`[grid-area:1/1] text-xs text-slate-800 dark:text-slate-200 whitespace-pre-wrap break-words transition-opacity duration-200 ${
+              of === tab ? '' : 'opacity-0 pointer-events-none select-none'
+            }`}
+          >
+            {text}
+          </p>
+        ))}
+      </div>
     </div>
   </>
 );
@@ -116,9 +127,9 @@ export const ShareSessionDialog: React.FC<ShareSessionProps & { open: boolean; o
   ]);
 
   const url = shortUrl || buildShareableClubAndSessionUrl(club.id, session, club);
-  const isSplit = canShareSplit && tab === 'settlement';
-  const messageFor = (link: string) =>
-    isSplit
+  const shownTab: ShareTab = canShareSplit ? tab : 'invite';
+  const messageOf = (of: ShareTab, link: string) =>
+    of === 'settlement'
       ? buildSessionSettlementSnippet({
           club,
           session,
@@ -128,6 +139,7 @@ export const ShareSessionDialog: React.FC<ShareSessionProps & { open: boolean; o
           formatCurrency: (n) => formatClubCurrency(n, club),
         })
       : buildGroupChatSnippet(club, session, rsvps, link);
+  const messageFor = (link: string) => messageOf(shownTab, link);
 
   // Pass the pending text straight to the clipboard: awaiting it first would lose the tap that allows copying.
   const withShortUrl = (build: (link: string) => string) =>
@@ -162,14 +174,17 @@ export const ShareSessionDialog: React.FC<ShareSessionProps & { open: boolean; o
     >
       <ShareBody
         {...props}
-        tab={tab}
+        tab={shownTab}
         onTab={(next) => {
           setTab(next);
           setCopied(null);
         }}
         copied={copied}
         url={url}
-        text={messageFor(url)}
+        texts={(canShareSplit ? (['settlement', 'invite'] as const) : (['invite'] as const)).map((of) => ({
+          tab: of,
+          text: messageOf(of, url),
+        }))}
         onCopyLink={() => void copy('link')}
       />
     </Modal>

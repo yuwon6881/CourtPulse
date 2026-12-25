@@ -1,7 +1,9 @@
+import { holdPageScroll } from '../../utils/holdPageScroll';
+
 interface ChoiceChipsProps<T extends string | number> {
   /** Accessible name of the group. */
   label: string;
-  options: { value: T; label: string }[];
+  options: { value: T; label: string; count?: number }[];
   /** The selected value, or null when the current value is none of the presets. */
   value: T | null;
   onChange: (value: T) => void;
@@ -10,7 +12,7 @@ interface ChoiceChipsProps<T extends string | number> {
   className?: string;
 }
 
-/** Quick presets under a field, or a small either/or choice. 40px on phones. */
+/** Quick presets under a field, or a filter that narrows the list below it. 40px on phones. */
 export function ChoiceChips<T extends string | number>({
   label,
   options,
@@ -28,7 +30,10 @@ export function ChoiceChips<T extends string | number>({
             key={option.value}
             type="button"
             aria-pressed={selected}
-            onClick={() => onChange(option.value)}
+            onClick={(e) => {
+              holdPageScroll(e.currentTarget);
+              onChange(option.value);
+            }}
             className={`h-10 sm:h-8 px-3 rounded-lg text-xs font-semibold font-mono whitespace-nowrap cursor-pointer transition-[background-color,color,transform] duration-150 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-emerald-500/35 ${
               fill ? 'flex-1' : ''
             } ${
@@ -38,6 +43,7 @@ export function ChoiceChips<T extends string | number>({
             }`}
           >
             {option.label}
+            {typeof option.count === 'number' && <span className="ml-1.5 text-2xs opacity-75">{option.count}</span>}
           </button>
         );
       })}

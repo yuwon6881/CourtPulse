@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Briefcase } from 'lucide-react';
-import { motion } from 'motion/react';
 import {
   BadmintonMatch,
   Club,
@@ -53,8 +52,8 @@ import { WalletBalance } from './profile/WalletBalance';
 import { WalletPerks } from './profile/WalletPerks';
 import { Button } from './ui/Button';
 import { SegmentedControl } from './ui/FormControls';
-import { EASE_OUT } from './ui/motion';
 import { PageHeader } from './ui/PageHeader';
+import { TabPanel } from './ui/TabPanel';
 
 interface PlayerProfileAndHistoryViewProps {
   activePlayer: Player;
@@ -1025,13 +1024,7 @@ export const PlayerProfileAndHistoryView: React.FC<
         />
       </PageHeader>
 
-      <motion.div
-        key={`${player.id}-${activeSection}`}
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.28, ease: EASE_OUT }}
-        className="space-y-5 sm:space-y-6"
-      >
+      <TabPanel id={`${player.id}-${activeSection}`} className="space-y-5 sm:space-y-6">
         {activeSection === 'overview' && (
           <>
             <ProfileHero
@@ -1278,7 +1271,7 @@ export const PlayerProfileAndHistoryView: React.FC<
             onSubmit={handleSaveOwnProfileInline}
           />
         )}
-      </motion.div>
+      </TabPanel>
 
       <LeaveSessionDialog
         pending={pendingTapOutSession}

@@ -45,10 +45,18 @@ Sentence case everywhere: "Add player", not "Add Player". No all-caps labels, no
 
 `PageHeader`, `SectionHeader`, `Button`, `IconButton`, `Badge`, `Avatar`, `AvatarStack`, `DateBlock`, `SlotMeter`,
 `NumberTicker`, `EmptyState`, `Skeleton`, `Dialog` + `DialogHeader/Body/Footer`, `Modal`, `ConfirmModal`, `Toast`,
-`ActionMenu`, `ChoiceChips`, `SegmentedControl`, `StyledSelect`, `StyledInput`. Reuse these before writing markup.
+`ActionMenu`, `ChoiceChips`, `SegmentedControl`, `TabPanel`, `SlidingIndicator`, `StyledSelect`, `StyledInput`,
+`NumberInput`. Reuse these before writing markup.
 
 - **One `primary` button per view or dialog.** Others are `secondary`, `tonal`, `ghost`; `destructive` for a tinted
   delete, `danger` only to confirm one. Row actions beyond one or two go into a menu or the row's detail.
+- **Tabs and filters look different.** `SegmentedControl` changes what is shown (or picks one of two answers in a
+  form) and its content goes in a `TabPanel`. `ChoiceChips` narrow the list below them. Never stack two segmented
+  controls.
+- A list that is settled bill by bill has one button at the foot, not one in every row: ticked rows are what it
+  settles, and with none ticked it settles them all. Its label says how many and how much.
+- A dialog with tabs has one height for all of them (`className` on `Dialog`, `scrollKey` on `DialogBody`).
+- Numbers held as a number use `NumberInput`, which can be emptied while typing.
 - Every dialog uses `Dialog`/`Modal`: it brings the phone sheet, drag to dismiss, focus and scroll handling. Do not
   hand-write `fixed inset-0`.
 - Touch targets are 44px on phones (the primitives do this). Text inputs stay at 16px on phones or iOS zooms.
@@ -59,6 +67,11 @@ Sentence case everywhere: "Add player", not "Add Player". No all-caps labels, no
 
 - Views: tabs rise, details push in from the right, back reverses it (`shell/ViewTransition`).
 - Lists: `listContainer` + `listItem` on first appearance only. Do not re-animate when a filter changes a list.
+- The pill behind a selected tab is `SlidingIndicator`. Never use `layoutId` for it: that measures the page, so the
+  pill also moves up or down when the content under the tabs changes height or the page scrolls. A `layout` row in a
+  list needs a `layoutDependency` for the same reason.
+- What belongs to one view (like the balance card on Sessions) is rendered inside `ViewTransition`, so it never pushes
+  the next view up or down.
 - Indicators slide with `SPRING.snappy`; disclosure uses `collapse`; a confirmed action may use `SPRING.pop` once.
 - Figures that change in place use `NumberTicker`. Meters fill once.
 - Everything communicates a change of state. No looping decoration, no motion on scroll. Reduced motion is handled

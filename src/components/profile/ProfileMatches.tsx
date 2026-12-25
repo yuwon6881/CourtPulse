@@ -3,8 +3,9 @@ import { Search } from 'lucide-react';
 import type { BadmintonMatch, Session } from '../../types';
 import { BadmintonMatchIcon } from '../ui/BadmintonIcons';
 import { Button } from '../ui/Button';
+import { ChoiceChips } from '../ui/ChoiceChips';
 import { EmptyState } from '../ui/EmptyState';
-import { SegmentedControl, StyledInput, StyledSelect } from '../ui/FormControls';
+import { StyledInput, StyledSelect } from '../ui/FormControls';
 import { MatchScoreline } from './MatchScoreline';
 import { plural, sessionDayLabel } from './profileFormat';
 
@@ -79,7 +80,9 @@ export const ProfileMatches: React.FC<ProfileMatchesProps> = ({
           containerClassName="md:w-72"
         />
         <div className="flex items-center gap-2.5 md:ml-auto">
-          <SegmentedControl
+          <ChoiceChips
+            label="Results to show"
+            fill
             className="flex-1 md:flex-none"
             options={[
               { value: 'all', label: 'All' },

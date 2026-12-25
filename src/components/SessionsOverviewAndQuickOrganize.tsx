@@ -29,10 +29,12 @@ import { SessionFormDialog } from './sessions/SessionFormDialog';
 import { describeUpcomingSession, pickNextGame } from './sessions/upcomingSession';
 import { UpcomingSessionCard } from './sessions/UpcomingSessionCard';
 import { Button, IconButton } from './ui/Button';
+import { ChoiceChips } from './ui/ChoiceChips';
 import { EmptyState } from './ui/EmptyState';
 import { ConfirmModal, FormAlertBanner, SegmentedControl, StyledInput } from './ui/FormControls';
 import { hapticTap, listContainer, SPRING } from './ui/motion';
 import { PageHeader, SectionHeader } from './ui/PageHeader';
+import { TabPanel } from './ui/TabPanel';
 import { Toast } from './ui/Toast';
 
 interface SessionsOverviewAndQuickOrganizeProps {
@@ -69,6 +71,23 @@ type Section = 'upcoming' | 'going' | 'history';
 
 const PAGE_SIZE = 12;
 const SEARCH_FROM = 6;
+
+interface ListView {
+  playerId?: string;
+  section: Section;
+  historyFilter: HistoryFilterMode;
+  visibleUpcoming: number;
+  visiblePast: number;
+}
+
+/** Opening a session replaces this view, so what was on show is kept here for the way back. */
+let lastView: ListView | null = null;
+
+function remembered(playerId?: string): ListView {
+  return lastView && lastView.playerId === playerId
+    ? lastView
+    : { playerId, section: 'upcoming', historyFilter: 'all', visibleUpcoming: PAGE_SIZE, visiblePast: PAGE_SIZE };
+}
 
 export const SessionsOverviewAndQuickOrganize: React.FC<
   SessionsOverviewAndQuickOrganizeProps
@@ -115,13 +134,16 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
         activeClub.id === ownedClub.id)
   );
 
-  const [section, setSection] = useState<Section>('upcoming');
+  const [section, setSection] = useState<Section>(() => remembered(activePlayer?.id).section);
   const [upcomingSearch, setUpcomingSearch] = useState('');
   const [openSpotsOnly, setOpenSpotsOnly] = useState(false);
   const [historySearch, setHistorySearch] = useState('');
-  const [historyFilter, setHistoryFilter] = useState<HistoryFilterMode>('all');
-  const [visibleUpcoming, setVisibleUpcoming] = useState(PAGE_SIZE);
-  const [visiblePast, setVisiblePast] = useState(PAGE_SIZE);
+  const [historyFilter, setHistoryFilter] = useState<HistoryFilterMode>(() => remembered(activePlayer?.id).historyFilter);
+  const [visibleUpcoming, setVisibleUpcoming] = useState(() => remembered(activePlayer?.id).visibleUpcoming);
+  const [visiblePast, setVisiblePast] = useState(() => remembered(activePlayer?.id).visiblePast);
+  useEffect(() => {
+    lastView = { playerId: activePlayer?.id, section, historyFilter, visibleUpcoming, visiblePast };
+  }, [activePlayer?.id, section, historyFilter, visibleUpcoming, visiblePast]);
 
   // `source` is the session being repeated; null schedules a new one.
   const [form, setForm] = useState<{ open: boolean; source: Session | null }>({ open: false, source: null });
@@ -391,216 +413,216 @@ export const SessionsOverviewAndQuickOrganize: React.FC<
         onDismiss={() => setJoinError(null)}
       />
 
-      {section !== 'history' ? (
-        <section aria-label="Upcoming sessions" className="space-y-6">
-          {nextGame && <NextGameHero key={nextGame.session.id} view={nextGame} {...upcomingHandlers(nextGame.session)} />}
+      <TabPanel id={section}>
+        {section !== 'history' ? (
+          <section aria-label="Upcoming sessions" className="space-y-6">
+            {nextGame && <NextGameHero key={nextGame.session.id} view={nextGame} {...upcomingHandlers(nextGame.session)} />}
 
-          {(futureSessions.length >= SEARCH_FROM || filteringUpcoming) && (
-            <div className="flex items-center gap-2">
-              <StyledInput
-                containerClassName="flex-1 min-w-0 sm:max-w-sm"
-                icon={<Search className="size-4" />}
-                placeholder="Search sessions"
-                aria-label="Search upcoming sessions"
-                value={upcomingSearch}
-                onChange={(e) => setUpcomingSearch(e.target.value)}
-                onClear={() => setUpcomingSearch('')}
-              />
-              <Button
-                variant={openSpotsOnly ? 'tonal' : 'secondary'}
-                aria-pressed={openSpotsOnly}
-                icon={openSpotsOnly ? <Check /> : undefined}
-                onClick={() => setOpenSpotsOnly((prev) => !prev)}
+            {(futureSessions.length >= SEARCH_FROM || filteringUpcoming) && (
+              <div className="flex items-center gap-2">
+                <StyledInput
+                  containerClassName="flex-1 min-w-0 sm:max-w-sm"
+                  icon={<Search className="size-4" />}
+                  placeholder="Search sessions"
+                  aria-label="Search upcoming sessions"
+                  value={upcomingSearch}
+                  onChange={(e) => setUpcomingSearch(e.target.value)}
+                  onClear={() => setUpcomingSearch('')}
+                />
+                <Button
+                  variant={openSpotsOnly ? 'tonal' : 'secondary'}
+                  aria-pressed={openSpotsOnly}
+                  icon={openSpotsOnly ? <Check /> : undefined}
+                  onClick={() => setOpenSpotsOnly((prev) => !prev)}
+                >
+                  Open spots
+                </Button>
+              </div>
+            )}
+
+            {upcomingViews.length === 0 ? (
+              <EmptyState
+                icon={<CalendarDays />}
+                title={
+                  filteringUpcoming
+                    ? 'No sessions match'
+                    : section === 'going'
+                    ? "You're not in any session yet"
+                    : 'No sessions coming up'
+                }
+                action={
+                  filteringUpcoming ? (
+                    <Button
+                      onClick={() => {
+                        setUpcomingSearch('');
+                        setOpenSpotsOnly(false);
+                      }}
+                    >
+                      Clear search
+                    </Button>
+                  ) : section === 'going' && futureSessions.length > 0 ? (
+                    <Button variant="tonal" onClick={() => setSection('upcoming')}>
+                      See {futureSessions.length} upcoming
+                    </Button>
+                  ) : pastSessions.length > 0 ? (
+                    <Button onClick={() => setSection('history')}>See completed sessions</Button>
+                  ) : undefined
+                }
               >
-                Open spots
-              </Button>
-            </div>
-          )}
-
-          {upcomingViews.length === 0 ? (
-            <EmptyState
-              icon={<CalendarDays />}
-              title={
-                filteringUpcoming
-                  ? 'No sessions match'
-                  : section === 'going'
-                  ? "You're not in any session yet"
-                  : 'No sessions coming up'
-              }
-              action={
-                filteringUpcoming ? (
-                  <Button
-                    onClick={() => {
-                      setUpcomingSearch('');
-                      setOpenSpotsOnly(false);
-                    }}
+                {filteringUpcoming
+                  ? 'Try another word, or include full sessions.'
+                  : section === 'going' && futureSessions.length > 0
+                  ? 'Join a session and it shows up here with your cancel deadline.'
+                  : canScheduleSession
+                  ? 'Create a session and share the invite link to fill the court.'
+                  : 'New sessions appear here as soon as your host publishes them.'}
+              </EmptyState>
+            ) : (
+              otherUpcoming.length > 0 && (
+                <div className="space-y-3">
+                  {nextGame && (
+                    <SectionHeader
+                      title={section === 'going' ? 'Also going' : 'More sessions'}
+                      count={otherUpcoming.length}
+                    />
+                  )}
+                  <motion.ul
+                    variants={listContainer}
+                    initial="hidden"
+                    animate="shown"
+                    className="grid gap-3 sm:gap-4 lg:grid-cols-2"
                   >
-                    Clear search
-                  </Button>
-                ) : section === 'going' && futureSessions.length > 0 ? (
-                  <Button variant="tonal" onClick={() => setSection('upcoming')}>
-                    See {futureSessions.length} upcoming
-                  </Button>
-                ) : pastSessions.length > 0 ? (
-                  <Button onClick={() => setSection('history')}>See completed sessions</Button>
-                ) : undefined
-              }
-            >
-              {filteringUpcoming
-                ? 'Try another word, or include full sessions.'
-                : section === 'going' && futureSessions.length > 0
-                ? 'Join a session and it shows up here with your cancel deadline.'
-                : canScheduleSession
-                ? 'Create a session and share the invite link to fill the court.'
-                : 'New sessions appear here as soon as your host publishes them.'}
-            </EmptyState>
-          ) : (
-            otherUpcoming.length > 0 && (
-              <div className="space-y-3">
-                {nextGame && (
-                  <SectionHeader
-                    title={section === 'going' ? 'Also going' : 'More sessions'}
-                    count={otherUpcoming.length}
+                    {otherUpcoming.slice(0, visibleUpcoming).map((view) => (
+                      <UpcomingSessionCard key={view.session.id} view={view} {...upcomingHandlers(view.session)} />
+                    ))}
+                  </motion.ul>
+                  {otherUpcoming.length > visibleUpcoming && (
+                    <div className="pt-1 flex justify-center">
+                      <Button onClick={() => setVisibleUpcoming((prev) => prev + PAGE_SIZE)}>
+                        Show {Math.min(PAGE_SIZE, otherUpcoming.length - visibleUpcoming)} more
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )
+            )}
+          </section>
+        ) : (
+          <section aria-label="Completed sessions" className="space-y-5">
+            {pastSessions.length > 0 && (
+              <div className="flex flex-col md:flex-row md:items-center gap-3 md:justify-between">
+                <ChoiceChips
+                  label="Which completed sessions"
+                  options={[
+                    { value: 'all', label: 'All' },
+                    {
+                      value: 'needs_action',
+                      label: canScheduleSession ? 'To do' : 'Unpaid',
+                      count: needsActionCount,
+                    },
+                    { value: 'played', label: 'Played' },
+                    { value: 'finalized', label: 'Finalized' },
+                  ]}
+                  value={historyFilter}
+                  onChange={(v) => setHistoryFilter(v as HistoryFilterMode)}
+                />
+                {(pastSessions.length >= SEARCH_FROM || historySearch) && (
+                  <StyledInput
+                    containerClassName="md:w-64"
+                    icon={<Search className="size-4" />}
+                    placeholder="Search completed sessions"
+                    aria-label="Search completed sessions"
+                    value={historySearch}
+                    onChange={(e) => setHistorySearch(e.target.value)}
+                    onClear={() => setHistorySearch('')}
                   />
                 )}
-                <motion.ul
-                  variants={listContainer}
-                  initial="hidden"
-                  animate="shown"
-                  className="grid gap-3 sm:gap-4 lg:grid-cols-2"
-                >
-                  {otherUpcoming.slice(0, visibleUpcoming).map((view) => (
-                    <UpcomingSessionCard key={view.session.id} view={view} {...upcomingHandlers(view.session)} />
-                  ))}
-                </motion.ul>
-                {otherUpcoming.length > visibleUpcoming && (
-                  <div className="pt-1 flex justify-center">
-                    <Button onClick={() => setVisibleUpcoming((prev) => prev + PAGE_SIZE)}>
-                      Show {Math.min(PAGE_SIZE, otherUpcoming.length - visibleUpcoming)} more
+              </div>
+            )}
+
+            {shownPast.length === 0 ? (
+              <EmptyState
+                icon={<History />}
+                title={
+                  pastSessions.length === 0
+                    ? 'No completed sessions yet'
+                    : historyFilter === 'needs_action' && !historySearch.trim()
+                    ? 'All caught up'
+                    : 'No sessions match'
+                }
+                action={
+                  pastSessions.length > 0 ? (
+                    <Button
+                      onClick={() => {
+                        setHistorySearch('');
+                        setHistoryFilter('all');
+                      }}
+                    >
+                      Show all sessions
+                    </Button>
+                  ) : undefined
+                }
+              >
+                {pastSessions.length === 0
+                  ? 'Once a session ends, its cost, payments and results are kept here.'
+                  : historyFilter === 'needs_action' && !historySearch.trim()
+                  ? canScheduleSession
+                    ? 'Every split is finalized and paid.'
+                    : 'You have nothing left to pay.'
+                  : 'Try another filter or search word.'}
+              </EmptyState>
+            ) : (
+              <>
+                {pastByMonth.map((month) => (
+                  <div key={month.key} className="space-y-3">
+                    <SectionHeader title={month.label} />
+                    <ul className="surface overflow-hidden divide-y divide-slate-200/70 dark:divide-white/6">
+                      {month.sessions.map((session) => {
+                        const club = clubOf(session);
+                        return (
+                          <PastSessionRow
+                            key={session.id}
+                            session={session}
+                            club={club}
+                            rsvps={rsvpsBySessionId.get(session.id) || []}
+                            matches={matchesBySessionId.get(session.id) || []}
+                            activePlayer={activePlayer}
+                            canManage={canManageClub(club)}
+                            showClubName={isAllClubsFilter}
+                            estimatedShuttles={
+                              session.feeSplitFinalized || session.shuttlesUsed > 0
+                                ? 0
+                                : estimateShuttlesFromHistory(sessions, session.clubId, session.id)
+                            }
+                            onOpen={() => onOpenSessionDetail(session.id)}
+                            onPay={() => onOpenSessionDetail(session.id, true)}
+                            onOpenMatches={() => onOpenMatchScorerForSession(session.id)}
+                            onRemove={
+                              canRemovePast
+                                ? () => {
+                                    setDeleteError(null);
+                                    setPendingDelete(session);
+                                  }
+                                : undefined
+                            }
+                          />
+                        );
+                      })}
+                    </ul>
+                  </div>
+                ))}
+                {shownPast.length > visiblePast && (
+                  <div className="flex justify-center">
+                    <Button onClick={() => setVisiblePast((prev) => prev + PAGE_SIZE)}>
+                      Show {Math.min(PAGE_SIZE, shownPast.length - visiblePast)} more
                     </Button>
                   </div>
                 )}
-              </div>
-            )
-          )}
-        </section>
-      ) : (
-        <section aria-label="Completed sessions" className="space-y-5">
-          {pastSessions.length > 0 && (
-            <div className="flex flex-col md:flex-row md:items-center gap-3 md:justify-between">
-              <SegmentedControl
-                size="sm"
-                fullWidth
-                className="md:max-w-lg"
-                options={[
-                  { value: 'all', label: 'All' },
-                  {
-                    value: 'needs_action',
-                    label: canScheduleSession ? 'To do' : 'Unpaid',
-                    count: needsActionCount,
-                  },
-                  { value: 'played', label: 'Played' },
-                  { value: 'finalized', label: 'Finalized' },
-                ]}
-                value={historyFilter}
-                onChange={(v) => setHistoryFilter(v as HistoryFilterMode)}
-              />
-              {(pastSessions.length >= SEARCH_FROM || historySearch) && (
-                <StyledInput
-                  containerClassName="md:w-64"
-                  icon={<Search className="size-4" />}
-                  placeholder="Search completed sessions"
-                  aria-label="Search completed sessions"
-                  value={historySearch}
-                  onChange={(e) => setHistorySearch(e.target.value)}
-                  onClear={() => setHistorySearch('')}
-                />
-              )}
-            </div>
-          )}
-
-          {shownPast.length === 0 ? (
-            <EmptyState
-              icon={<History />}
-              title={
-                pastSessions.length === 0
-                  ? 'No completed sessions yet'
-                  : historyFilter === 'needs_action' && !historySearch.trim()
-                  ? 'All caught up'
-                  : 'No sessions match'
-              }
-              action={
-                pastSessions.length > 0 ? (
-                  <Button
-                    onClick={() => {
-                      setHistorySearch('');
-                      setHistoryFilter('all');
-                    }}
-                  >
-                    Show all sessions
-                  </Button>
-                ) : undefined
-              }
-            >
-              {pastSessions.length === 0
-                ? 'Once a session ends, its cost, payments and results are kept here.'
-                : historyFilter === 'needs_action' && !historySearch.trim()
-                ? canScheduleSession
-                  ? 'Every split is finalized and paid.'
-                  : 'You have nothing left to pay.'
-                : 'Try another filter or search word.'}
-            </EmptyState>
-          ) : (
-            <>
-              {pastByMonth.map((month) => (
-                <div key={month.key} className="space-y-3">
-                  <SectionHeader title={month.label} />
-                  <ul className="surface overflow-hidden divide-y divide-slate-200/70 dark:divide-white/6">
-                    {month.sessions.map((session) => {
-                      const club = clubOf(session);
-                      return (
-                        <PastSessionRow
-                          key={session.id}
-                          session={session}
-                          club={club}
-                          rsvps={rsvpsBySessionId.get(session.id) || []}
-                          matches={matchesBySessionId.get(session.id) || []}
-                          activePlayer={activePlayer}
-                          canManage={canManageClub(club)}
-                          showClubName={isAllClubsFilter}
-                          estimatedShuttles={
-                            session.feeSplitFinalized || session.shuttlesUsed > 0
-                              ? 0
-                              : estimateShuttlesFromHistory(sessions, session.clubId, session.id)
-                          }
-                          onOpen={() => onOpenSessionDetail(session.id)}
-                          onPay={() => onOpenSessionDetail(session.id, true)}
-                          onOpenMatches={() => onOpenMatchScorerForSession(session.id)}
-                          onRemove={
-                            canRemovePast
-                              ? () => {
-                                  setDeleteError(null);
-                                  setPendingDelete(session);
-                                }
-                              : undefined
-                          }
-                        />
-                      );
-                    })}
-                  </ul>
-                </div>
-              ))}
-              {shownPast.length > visiblePast && (
-                <div className="flex justify-center">
-                  <Button onClick={() => setVisiblePast((prev) => prev + PAGE_SIZE)}>
-                    Show {Math.min(PAGE_SIZE, shownPast.length - visiblePast)} more
-                  </Button>
-                </div>
-              )}
-            </>
-          )}
-        </section>
-      )}
+              </>
+            )}
+          </section>
+        )}
+      </TabPanel>
 
       {formClub && (
         <SessionFormDialog

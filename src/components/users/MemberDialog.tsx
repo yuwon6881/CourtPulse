@@ -1,19 +1,22 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Check, X } from 'lucide-react';
-import type { Club, PlayerBenefitWallet, Session, SessionRsvp } from '../../types';
+import type { Club, PlayerBenefitWallet, SessionRsvp } from '../../types';
 import type { ActionResult } from '../../utils/walletLedger';
 import { formatClubCurrency } from '../../utils/badmintonLogic';
+import { plural } from '../clubs/clubFormat';
 import { EditOweAmountModal, PartialPaymentModal } from '../PaymentActionModals';
 import { Avatar } from '../ui/Avatar';
 import { Button, IconButton } from '../ui/Button';
 import { Dialog, DialogBody, DialogFooter } from '../ui/Dialog';
 import { SegmentedControl } from '../ui/FormControls';
-import { EASE_OUT, SPRING } from '../ui/motion';
+import { hapticTap, SPRING } from '../ui/motion';
+import { TabPanel } from '../ui/TabPanel';
 import { MemberConfirm, type PendingConfirm } from './MemberConfirm';
 import { MemberDetails } from './MemberDetails';
 import { MemberPayments } from './MemberPayments';
 import { MemberWallet } from './MemberWallet';
+import { paymentButtonLabel, resolvePaymentTargets } from './paymentSelection';
 import type { DirectoryPerson } from './types';
 import type { ClubMemberSummary } from './useClubLedger';
 
@@ -36,6 +39,8 @@ interface MemberDialogProps {
   onConfirmAll: (playerId: string, method: string, clubId?: string) => Promise<boolean>;
   onRejectAll?: (playerId: string, clubId?: string) => Promise<boolean>;
   onConfirmBill?: (rsvpId: string, method: string) => Promise<boolean>;
+  /** Several bills, but not all of them, in one go. Left out, bills cannot be picked one by one. */
+  onConfirmBills?: (rsvpIds: string[], method: string) => Promise<boolean>;
   onRejectBill?: (rsvpId: string) => Promise<boolean>;
   onPartPayment?: (rsvpId: string, amountPaid: number, method?: string) => Promise<ActionResult>;
   onChangeAmount?: (
@@ -52,6 +57,9 @@ interface BillTarget {
   sessionTitle: string;
 }
 
+/** How long the button says what was received before it offers the next bills. */
+const RECEIVED_MS = 1400;
+
 /** One person: their bills and credit when opened from the ledger, their account details for a site admin. */
 export const MemberDialog: React.FC<MemberDialogProps> = ({
   person,
@@ -67,6 +75,7 @@ export const MemberDialog: React.FC<MemberDialogProps> = ({
   onConfirmAll,
   onRejectAll,
   onConfirmBill,
+  onConfirmBills,
   onRejectBill,
   onPartPayment,
   onChangeAmount,
@@ -80,9 +89,12 @@ export const MemberDialog: React.FC<MemberDialogProps> = ({
   const initialOwnedClubId = person?.ownedClub?.id ?? 'NONE';
 
   const [chosenTab, setTab] = useState<MemberTab>('payments');
-  const [busy, setBusy] = useState<string | null>(null);
-  /** What "Confirm all" is saving. The bills leave the list at once, so the button keeps its own words. */
-  const [confirming, setConfirming] = useState<string | null>(null);
+  /** Bills ticked in the list; with none ticked the button settles all of them. */
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  /** What is being saved. The bills leave the list at once, so the button keeps its own words. */
+  const [confirming, setConfirming] = useState<{ label: string; amount: string } | null>(null);
+  /** Shown on the button for a moment after a save, so a second tap cannot settle the next bills. */
+  const [received, setReceived] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [name, setName] = useState('');
@@ -99,7 +111,8 @@ export const MemberDialog: React.FC<MemberDialogProps> = ({
     setShownFor(openId);
     if (player) {
       setTab('payments');
-      setBusy(null);
+      setPicked(new Set());
+      setReceived(null);
       setFeedback(null);
       setName(player.name);
       setNameError(undefined);
@@ -108,7 +121,14 @@ export const MemberDialog: React.FC<MemberDialogProps> = ({
   }
 
   const feedbackTimer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(feedbackTimer.current), []);
+  const receivedTimer = useRef<number | undefined>(undefined);
+  useEffect(
+    () => () => {
+      window.clearTimeout(feedbackTimer.current);
+      window.clearTimeout(receivedTimer.current);
+    },
+    []
+  );
   const tell = (message: string) => {
     window.clearTimeout(feedbackTimer.current);
     setFeedback(message);
@@ -120,35 +140,47 @@ export const MemberDialog: React.FC<MemberDialogProps> = ({
   const money = (n: number) => formatClubCurrency(n, club);
   const tab: MemberTab = !ledger ? 'details' : chosenTab === 'wallet' && !onUpdateWallet ? 'payments' : chosenTab;
   const debts = summary?.debts ?? [];
-  const openTotal = summary ? Math.round((summary.totalUnpaid + summary.totalPending) * 100) / 100 : 0;
-  const allPending = debts.length > 0 && debts.every((d) => d.rsvp.paidStatus === 'pending_approval');
   const hasProfileChanges =
     isSiteAdmin && Boolean(player) && (name.trim() !== player?.name || ownedClubId !== initialOwnedClubId);
 
-  const confirmAll = async () => {
-    if (!player || !club) return;
-    setBusy('all');
-    setConfirming(`Saving ${debts.length} payments`);
+  const targets = resolvePaymentTargets(debts, picked);
+
+  const pick = (rsvpId: string) => {
+    hapticTap();
+    setReceived(null);
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(rsvpId)) next.add(rsvpId);
+      return next;
+    });
+  };
+
+  const settle = async () => {
+    if (!player || !club || confirming || received) return;
+    const { bills, total, everything } = targets;
+    if (bills.length === 0) return;
+    setConfirming({ label: `Saving ${plural(bills.length, 'payment')}`, amount: money(total) });
     try {
-      if (await onConfirmAll(player.id, 'Received', club.id)) {
-        tell(`${debts.length} bills marked as paid, ${money(openTotal)}`);
-      }
+      const saved =
+        bills.length === 1 && onConfirmBill
+          ? await onConfirmBill(bills[0].rsvp.id, 'Received')
+          : everything || !onConfirmBills
+            ? await onConfirmAll(player.id, 'Received', club.id)
+            : await onConfirmBills(bills.map((d) => d.rsvp.id), 'Received');
+      if (!saved) return;
+      setPicked(new Set());
+      hapticTap([10, 40, 14]);
+      setReceived(`${money(total)} received`);
+      window.clearTimeout(receivedTimer.current);
+      receivedTimer.current = window.setTimeout(() => setReceived(null), RECEIVED_MS);
     } finally {
-      setBusy(null);
       setConfirming(null);
     }
   };
 
-  const confirmBill = async (rsvp: SessionRsvp, session: Session) => {
-    if (!onConfirmBill) return;
-    setBusy(rsvp.id);
-    try {
-      if (await onConfirmBill(rsvp.id, 'Received')) {
-        tell(`${money(rsvp.feeShare)} received for ${session.title}`);
-      }
-    } finally {
-      setBusy(null);
-    }
+  const askReject = () => {
+    const only = targets.bills.length === 1 && onRejectBill ? targets.bills[0] : null;
+    setPending(only ? { kind: 'rejectBill', rsvp: only.rsvp } : { kind: 'rejectAll' });
   };
 
   const runConfirmed = async (step: PendingConfirm) => {
@@ -198,7 +230,14 @@ export const MemberDialog: React.FC<MemberDialogProps> = ({
 
   return (
     <>
-      <Dialog open={Boolean(person)} onClose={onClose} labelledBy={`${id}-title`} size="lg">
+      <Dialog
+        open={Boolean(person)}
+        onClose={onClose}
+        labelledBy={`${id}-title`}
+        size="lg"
+        // One height for every tab, so the tabs stay under the finger that pressed them.
+        className={ledger ? 'h-[88dvh] sm:h-[44rem]' : ''}
+      >
         {person && player && (
           <>
             <div className="shrink-0 pt-1.5 sm:pt-5 pb-4 space-y-4">
@@ -255,19 +294,15 @@ export const MemberDialog: React.FC<MemberDialogProps> = ({
               )}
             </div>
 
-            <DialogBody className={ledger ? 'min-h-72 sm:min-h-96 pt-3' : ''}>
-              <motion.div
-                key={tab}
-                initial={ledger ? { opacity: 0, y: 6 } : false}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.2, ease: EASE_OUT }}
-              >
+            <DialogBody scrollKey={tab} className={ledger ? 'pt-3' : ''}>
+              <TabPanel id={tab}>
                 {tab === 'payments' && club && summary && (
                   <MemberPayments
                     club={club}
                     summary={summary}
-                    busy={busy}
-                    onConfirm={onConfirmBill ? (rsvp, session) => void confirmBill(rsvp, session) : undefined}
+                    picked={picked}
+                    onPick={onConfirmBill && onConfirmBills ? pick : undefined}
+                    busy={confirming !== null}
                     onPartPayment={
                       onPartPayment
                         ? (rsvp, session) => setPartTarget({ rsvp, sessionTitle: session.title })
@@ -336,7 +371,7 @@ export const MemberDialog: React.FC<MemberDialogProps> = ({
                     }
                   />
                 )}
-              </motion.div>
+              </TabPanel>
             </DialogBody>
 
             {/* Floats above the actions, so saying what happened never moves the bills. */}
@@ -367,26 +402,36 @@ export const MemberDialog: React.FC<MemberDialogProps> = ({
                   </Button>
                 </>
               ) : tab === 'payments' && confirming ? (
-                <Button variant="primary" loading>
-                  {confirming}
+                <Button variant="primary" size="lg" fullWidth loading>
+                  {confirming.label}
+                  <span className="font-mono opacity-85">{confirming.amount}</span>
                 </Button>
-              ) : tab === 'payments' && debts.length > 1 ? (
+              ) : tab === 'payments' && received ? (
+                <p
+                  role="status"
+                  className="w-full h-12 sm:h-11 flex items-center justify-center gap-2 rounded-xl bg-emerald-100 dark:bg-emerald-400/14 text-sm font-semibold text-emerald-900 dark:text-emerald-200"
+                >
+                  <motion.span initial={{ scale: 0.4 }} animate={{ scale: 1 }} transition={SPRING.pop} aria-hidden="true">
+                    <Check className="size-[18px]" strokeWidth={2.5} />
+                  </motion.span>
+                  {received}
+                </p>
+              ) : tab === 'payments' && targets.bills.length > 0 ? (
                 <>
-                  {summary && summary.pendingCount > 1 && onRejectAll && (
-                    <Button variant="destructive" disabled={Boolean(busy)} onClick={() => setPending({ kind: 'rejectAll' })}>
-                      None received
+                  {targets.canReject && (onRejectBill || onRejectAll) && (
+                    <Button size="lg" onClick={askReject}>
+                      {targets.bills.length > 1 ? 'None received' : 'Not received'}
                     </Button>
                   )}
-                  <Button
-                    variant="primary"
-                    disabled={Boolean(busy)}
-                    onClick={() => void confirmAll()}
-                  >
-                    {allPending ? 'Confirm all' : 'Mark all as paid'} ({money(openTotal)})
+                  <Button variant="primary" size="lg" className="sm:min-w-60" onClick={() => void settle()}>
+                    {paymentButtonLabel(targets)}
+                    <span className="font-mono opacity-85">{money(targets.total)}</span>
                   </Button>
                 </>
               ) : (
-                <Button onClick={onClose}>Done</Button>
+                <Button size="lg" onClick={onClose}>
+                  Done
+                </Button>
               )}
             </DialogFooter>
           </>

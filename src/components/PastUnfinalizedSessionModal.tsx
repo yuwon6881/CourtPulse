@@ -15,7 +15,8 @@ import { ActionResult } from '../utils/walletLedger';
 import { Button } from './ui/Button';
 import { ChoiceChips } from './ui/ChoiceChips';
 import { DateBlock } from './ui/DateBlock';
-import { FormAlertBanner, StyledInput } from './ui/FormControls';
+import { FormAlertBanner } from './ui/FormControls';
+import { NumberInput } from './ui/NumberInput';
 import { Modal } from './ui/Modal';
 import { NumberTicker } from './ui/NumberTicker';
 
@@ -262,42 +263,34 @@ export const PastUnfinalizedSessionModal: React.FC<
         {readiness.canFinalize ? (
           <>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              <StyledInput
+              <NumberInput
                 label="Court"
                 containerClassName="col-span-2 sm:col-span-1"
                 prefixText={symbol}
-                type="number"
-                inputMode="decimal"
                 min={0}
                 step="0.01"
                 value={courtFee}
                 disabled={submitting}
-                onChange={(e) => setCourtFee(parseFloat(e.target.value) || 0)}
-                className="font-mono"
+                onValue={(n) => setCourtFee(n)}
               />
-              <StyledInput
+              <NumberInput
+                integer
                 label="Shuttles used"
-                type="number"
-                inputMode="numeric"
                 min={0}
                 max={1000}
                 step={1}
                 value={shuttlesUsed}
                 disabled={submitting}
-                onChange={(e) => setShuttlesUsed(Math.max(0, parseInt(e.target.value, 10) || 0))}
-                className="font-mono"
+                onValue={(n) => setShuttlesUsed(Math.max(0, n))}
               />
-              <StyledInput
+              <NumberInput
                 label="Each shuttle"
                 prefixText={symbol}
-                type="number"
-                inputMode="decimal"
                 min={0}
                 step="0.01"
                 value={shuttleUnitCost}
                 disabled={submitting}
-                onChange={(e) => setShuttleUnitCost(parseFloat(e.target.value) || 0)}
-                className="font-mono"
+                onValue={(n) => setShuttleUnitCost(n)}
               />
             </div>
 

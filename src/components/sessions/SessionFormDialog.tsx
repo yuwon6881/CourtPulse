@@ -1,5 +1,6 @@
 import React, { useId, useMemo, useState } from 'react';
 import { History } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import type {
   BookingStatus,
   CloneSessionOverrides,
@@ -28,6 +29,8 @@ import { Button } from '../ui/Button';
 import { ChoiceChips } from '../ui/ChoiceChips';
 import { Dialog, DialogBody, DialogFooter, DialogHeader } from '../ui/Dialog';
 import { SegmentedControl, StyledInput, StyledTimePicker } from '../ui/FormControls';
+import { collapse } from '../ui/motion';
+import { NumberInput } from '../ui/NumberInput';
 
 const DURATIONS = [
   { value: 90, label: '1.5 h' },
@@ -347,62 +350,68 @@ const SessionForm: React.FC<SessionFormProps & { titleId: string }> = ({
             </div>
           </div>
 
-          {!pending && (
-            <div className="space-y-1.5">
-              <span className="block text-xs font-semibold text-slate-800 dark:text-slate-200">
-                Can you add courts later?
-              </span>
-              <ChoiceChips
-                label="Courts you could extend to"
-                options={[0, 2, 3, 4, 5, 6]
-                  .filter((n) => n === 0 || n > bookedCourts)
-                  .map((n) => ({ value: n, label: n === 0 ? 'No' : `Up to ${n}` }))}
-                value={extendTo > bookedCourts ? extendTo : 0}
-                onChange={(target) => {
-                  setExtendTo(target);
-                  if (target > bookedCourts) {
-                    const suggested = suggestExpandedMaxPlayers(bookedCourts, target, draft.maxPlayers);
-                    if (suggested > draft.maxPlayers) update({ maxPlayers: suggested });
-                  }
-                }}
-              />
-              {extendTo > bookedCourts && (
-                <p className="text-2xs text-slate-600 dark:text-slate-400">
-                  Players can keep joining, up to {draft.maxPlayers}, so you can book more courts as it fills.
-                </p>
-              )}
-            </div>
-          )}
+          <AnimatePresence initial={false}>
+            {!pending && (
+              <motion.div
+                key="extend"
+                variants={collapse}
+                initial="closed"
+                animate="open"
+                exit="closed"
+                className="overflow-hidden -mx-1 px-1"
+              >
+                <div className="space-y-1.5">
+                  <span className="block text-xs font-semibold text-slate-800 dark:text-slate-200">
+                    Can you add courts later?
+                  </span>
+                  <ChoiceChips
+                    label="Courts you could extend to"
+                    options={[0, 2, 3, 4, 5, 6]
+                      .filter((n) => n === 0 || n > bookedCourts)
+                      .map((n) => ({ value: n, label: n === 0 ? 'No' : `Up to ${n}` }))}
+                    value={extendTo > bookedCourts ? extendTo : 0}
+                    onChange={(target) => {
+                      setExtendTo(target);
+                      if (target > bookedCourts) {
+                        const suggested = suggestExpandedMaxPlayers(bookedCourts, target, draft.maxPlayers);
+                        if (suggested > draft.maxPlayers) update({ maxPlayers: suggested });
+                      }
+                    }}
+                  />
+                  {extendTo > bookedCourts && (
+                    <p className="text-2xs text-slate-600 dark:text-slate-400">
+                      Players can keep joining, up to {draft.maxPlayers}, so you can book more courts as it fills.
+                    </p>
+                  )}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
         <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:gap-4">
-          <StyledInput
+          <NumberInput
             label="Court fee"
             prefixText={getClubCurrencySymbol(club)}
-            type="number"
-            inputMode="decimal"
             min={0}
             value={draft.courtFee}
             error={errors.courtFee}
             helperText={feeHint}
-            onChange={(e) => {
+            onValue={(n) => {
               setFeeTouched(true);
-              setDraft({ ...draft, courtFee: parseFloat(e.target.value) || 0 });
+              setDraft({ ...draft, courtFee: n });
               clearError('courtFee');
             }}
-            className="font-mono"
           />
           <div className="space-y-1.5">
-            <StyledInput
+            <NumberInput
+              integer
               label="Most players"
-              type="number"
-              inputMode="numeric"
               min={2}
               max={64}
               value={draft.maxPlayers}
               error={errors.maxPlayers}
-              onChange={(e) => update({ maxPlayers: parseInt(e.target.value, 10) || 0 })}
-              className="font-mono"
+              onValue={(n) => update({ maxPlayers: n })}
             />
             <ChoiceChips
               label="Common group sizes"

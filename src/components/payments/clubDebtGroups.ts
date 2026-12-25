@@ -1,5 +1,5 @@
 import type { Club, ClubPaymentDetails, OutstandingDebtItem } from '../../types';
-import { parseClubPaymentDetails } from '../../utils/badmintonLogic';
+import { formatClubCurrency, getClubCurrencyCode, parseClubPaymentDetails } from '../../utils/badmintonLogic';
 
 export interface ClubDebtGroup {
   club: Club;
@@ -83,4 +83,14 @@ export function buildClubDebtGroups(
     if (a.unpaidAmount === 0 && b.unpaidAmount > 0) return 1;
     return b.unpaidAmount - a.unpaidAmount;
   });
+}
+
+/**
+ * Debts at clubs with different currencies cannot be added into one meaningful figure, so the combined
+ * amounts only carry a symbol when every club owed to uses the same currency.
+ */
+export function combinedDebtFormatter(groups: ClubDebtGroup[]): (amount: number) => string {
+  const codes = new Set(groups.map((g) => getClubCurrencyCode(g.club)));
+  const shared = codes.size === 1 ? Array.from(codes)[0] : null;
+  return (amount) => (shared ? formatClubCurrency(amount, shared) : amount.toFixed(2));
 }

@@ -1,7 +1,6 @@
 import React from 'react';
-import { motion } from 'motion/react';
 import { formatClubCurrency } from '../../utils/badmintonLogic';
-import { SPRING } from '../ui/motion';
+import { SlidingIndicator } from '../ui/SlidingIndicator';
 import type { ClubDebtGroup } from './clubDebtGroups';
 
 interface PaymentClubPickerProps {
@@ -23,7 +22,11 @@ export const PaymentClubPicker: React.FC<PaymentClubPickerProps> = ({
     <p className="text-xs text-slate-600 dark:text-slate-400">
       {totalLabel} across {groups.length} clubs. Pay each one separately.
     </p>
-    <div role="radiogroup" aria-label="Club to pay" className="inset-panel p-1">
+    <div role="radiogroup" aria-label="Club to pay" className="relative inset-panel p-1">
+      <SlidingIndicator
+        activeKey={selectedClubId}
+        className="rounded-lg bg-white dark:bg-slate-700 shadow-[0_1px_3px_rgba(12,32,24,0.14)] dark:shadow-none"
+      />
       {groups.map((group) => {
         const selected = group.club.id === selectedClubId;
         return (
@@ -32,17 +35,10 @@ export const PaymentClubPicker: React.FC<PaymentClubPickerProps> = ({
             type="button"
             role="radio"
             aria-checked={selected}
+            data-indicator={selected || undefined}
             onClick={() => onSelect(group.club.id)}
             className="relative w-full min-h-12 px-3 py-2 flex items-center justify-between gap-3 text-left text-sm rounded-lg cursor-pointer"
           >
-            {selected && (
-              <motion.span
-                layoutId="payment-club"
-                transition={SPRING.snappy}
-                aria-hidden="true"
-                className="absolute inset-0 rounded-lg bg-white dark:bg-slate-700 shadow-[0_1px_3px_rgba(12,32,24,0.14)] dark:shadow-none"
-              />
-            )}
             <span
               className={`relative min-w-0 truncate ${
                 selected

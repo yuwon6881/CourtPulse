@@ -20,6 +20,16 @@ const variants: Variants = {
 };
 
 /**
+ * Puts the page where the arriving view needs it. It runs once that view is in the document: before then
+ * the page may still be too short to scroll back to where the list was.
+ */
+const ArriveAt: React.FC<{ top: number }> = ({ top }) => {
+  const target = useRef(top);
+  useLayoutEffect(() => window.scrollTo({ top: target.current, behavior: 'instant' }), []);
+  return null;
+};
+
+/**
  * Swaps views with one consistent rule: tabs rise into place, a detail pushes in from the right,
  * and going back slides the other way and returns to where the list was scrolled.
  */
@@ -27,9 +37,12 @@ export const ViewTransition: React.FC<ViewTransitionProps> = ({ viewKey, depth, 
   const previous = useRef({ viewKey, depth });
   const scrollByView = useRef<Record<string, number>>({});
   const direction = useRef(0);
+  /** False until the first change of view: the page opens wherever the browser put it. */
+  const arrived = useRef(false);
 
   if (previous.current.viewKey !== viewKey) {
     direction.current = Math.sign(depth - previous.current.depth);
+    arrived.current = true;
   }
 
   useLayoutEffect(() => {
@@ -41,16 +54,7 @@ export const ViewTransition: React.FC<ViewTransitionProps> = ({ viewKey, depth, 
   }, [viewKey, depth]);
 
   return (
-    <AnimatePresence
-      mode="wait"
-      custom={direction.current}
-      onExitComplete={() =>
-        window.scrollTo({
-          top: direction.current < 0 ? scrollByView.current[viewKey] ?? 0 : 0,
-          behavior: 'instant',
-        })
-      }
-    >
+    <AnimatePresence mode="wait" custom={direction.current}>
       <motion.div
         key={viewKey}
         custom={direction.current}
@@ -59,6 +63,9 @@ export const ViewTransition: React.FC<ViewTransitionProps> = ({ viewKey, depth, 
         animate="shown"
         exit="leave"
       >
+        {arrived.current && (
+          <ArriveAt top={direction.current < 0 ? scrollByView.current[viewKey] ?? 0 : 0} />
+        )}
         {children}
       </motion.div>
     </AnimatePresence>

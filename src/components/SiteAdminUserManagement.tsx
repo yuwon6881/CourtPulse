@@ -15,6 +15,7 @@ import { Button } from './ui/Button';
 import { EmptyState } from './ui/EmptyState';
 import { SegmentedControl } from './ui/FormControls';
 import { PageHeader } from './ui/PageHeader';
+import { TabPanel } from './ui/TabPanel';
 import { AddPlayerModal } from './users/AddPlayerModal';
 import { DirectoryView } from './users/DirectoryView';
 import { LedgerView } from './users/LedgerView';
@@ -62,6 +63,7 @@ interface SiteAdminUserManagementProps {
   ) => Promise<boolean>;
   onRejectAllForPlayer?: (playerId: string, clubId?: string) => Promise<boolean>;
   onAcceptOrClearSingleRsvp?: (rsvpId: string, method: string) => Promise<boolean>;
+  onAcceptRsvps?: (rsvpIds: string[], method: string) => Promise<boolean>;
   onRejectPaymentForRsvp?: (rsvpId: string) => Promise<boolean>;
   onRecordPartialPaymentForRsvp?: (
     rsvpId: string,
@@ -105,6 +107,7 @@ export const SiteAdminUserManagement: React.FC<SiteAdminUserManagementProps> = (
   onAcceptOrClearAllForPlayer,
   onRejectAllForPlayer,
   onAcceptOrClearSingleRsvp,
+  onAcceptRsvps,
   onRejectPaymentForRsvp,
   onRecordPartialPaymentForRsvp,
   onUpdateRsvpOweAmount,
@@ -219,34 +222,36 @@ export const SiteAdminUserManagement: React.FC<SiteAdminUserManagementProps> = (
         )}
       </PageHeader>
 
-      {workspace === 'platform' ? (
-        <DirectoryView
-          people={people}
-          clubs={clubs}
-          activePlayerId={activePlayer.id}
-          filters={directoryFilters}
-          onFilters={setDirectoryFilters}
-          savedPlayerId={savedPlayerId}
-          sessionCountFor={(clubId) => sessionCountByClubId.get(clubId) ?? 0}
-          onOpenPerson={(player) => setOpenMember({ playerId: player.id, inLedger: false })}
-          ownClubId={myOwnedClub?.id}
-          onOpenLedger={() => setAdminWorkspace('owned_club')}
-        />
-      ) : ledgerClub ? (
-        <LedgerView
-          club={ledgerClub}
-          clubLedger={clubLedger}
-          activePlayerId={activePlayer.id}
-          filters={ledgerFilters}
-          onFilters={setLedgerFilters}
-          savedPlayerId={savedPlayerId}
-          onOpenMember={(player) => setOpenMember({ playerId: player.id, inLedger: true })}
-        />
-      ) : (
-        <EmptyState icon={<Building2 />} title="You don’t run a club">
-          Members and their payments show here once a site admin makes you a club’s owner.
-        </EmptyState>
-      )}
+      <TabPanel id={workspace}>
+        {workspace === 'platform' ? (
+          <DirectoryView
+            people={people}
+            clubs={clubs}
+            activePlayerId={activePlayer.id}
+            filters={directoryFilters}
+            onFilters={setDirectoryFilters}
+            savedPlayerId={savedPlayerId}
+            sessionCountFor={(clubId) => sessionCountByClubId.get(clubId) ?? 0}
+            onOpenPerson={(player) => setOpenMember({ playerId: player.id, inLedger: false })}
+            ownClubId={myOwnedClub?.id}
+            onOpenLedger={() => setAdminWorkspace('owned_club')}
+          />
+        ) : ledgerClub ? (
+          <LedgerView
+            club={ledgerClub}
+            clubLedger={clubLedger}
+            activePlayerId={activePlayer.id}
+            filters={ledgerFilters}
+            onFilters={setLedgerFilters}
+            savedPlayerId={savedPlayerId}
+            onOpenMember={(player) => setOpenMember({ playerId: player.id, inLedger: true })}
+          />
+        ) : (
+          <EmptyState icon={<Building2 />} title="You don’t run a club">
+            Members and their payments show here once a site admin makes you a club’s owner.
+          </EmptyState>
+        )}
+      </TabPanel>
 
       <AddPlayerModal
         open={showAddPlayer}
@@ -271,6 +276,7 @@ export const SiteAdminUserManagement: React.FC<SiteAdminUserManagementProps> = (
         onConfirmAll={onAcceptOrClearAllForPlayer}
         onRejectAll={onRejectAllForPlayer}
         onConfirmBill={onAcceptOrClearSingleRsvp}
+        onConfirmBills={onAcceptRsvps}
         onRejectBill={onRejectPaymentForRsvp}
         onPartPayment={onRecordPartialPaymentForRsvp}
         onChangeAmount={onUpdateRsvpOweAmount}

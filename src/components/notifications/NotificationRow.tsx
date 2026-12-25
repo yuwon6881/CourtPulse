@@ -16,7 +16,6 @@ interface NotificationRowProps {
 
 export const NotificationRow: React.FC<NotificationRowProps> = ({ item, clubName, onAction, onDismiss }) => (
   <motion.li
-    layout="position"
     initial={{ opacity: 0, y: -4 }}
     animate={{ opacity: 1, y: 0 }}
     exit={{ opacity: 0, height: 0, transition: { duration: 0.2, ease: EASE_OUT } }}

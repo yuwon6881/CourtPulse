@@ -1,5 +1,6 @@
 import React, { useId, useState } from 'react';
 import { CheckCircle2, Pencil } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import type { Club, ClubPaymentDetails, Player, Session, SessionRsvp } from '../../types';
 import {
   formatClubCurrency,
@@ -13,6 +14,7 @@ import { PaymentSuccess } from '../payments/PaymentSuccess';
 import { Button } from '../ui/Button';
 import { Dialog, DialogBody, DialogFooter, DialogHeader } from '../ui/Dialog';
 import { SegmentedControl, StyledInput } from '../ui/FormControls';
+import { collapse } from '../ui/motion';
 
 interface PaymentInfoProps {
   session: Session;
@@ -294,25 +296,36 @@ const PaymentInfo: React.FC<PaymentInfoProps & { titleId: string }> = ({
                 setPartialError(null);
               }}
             />
-            {mode === 'partial' && (
-              <StyledInput
-                label="Amount you sent"
-                type="number"
-                inputMode="decimal"
-                step="0.01"
-                min="0.01"
-                max={due}
-                prefixText={symbol}
-                className="font-mono"
-                value={partial}
-                onChange={(e) => {
-                  setPartial(e.target.value);
-                  setPartialError(null);
-                }}
-                error={partialError || undefined}
-                helperText={`Out of ${money(due)}.`}
-              />
-            )}
+            <AnimatePresence initial={false}>
+              {mode === 'partial' && (
+                <motion.div
+                  key="part"
+                  variants={collapse}
+                  initial="closed"
+                  animate="open"
+                  exit="closed"
+                  className="overflow-hidden -mx-1 px-1"
+                >
+                  <StyledInput
+                    label="Amount you sent"
+                    type="number"
+                    inputMode="decimal"
+                    step="0.01"
+                    min="0.01"
+                    max={due}
+                    prefixText={symbol}
+                    className="font-mono"
+                    value={partial}
+                    onChange={(e) => {
+                      setPartial(e.target.value);
+                      setPartialError(null);
+                    }}
+                    error={partialError || undefined}
+                    helperText={`Out of ${money(due)}.`}
+                  />
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         )}
       </DialogBody>

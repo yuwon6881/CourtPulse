@@ -222,6 +222,7 @@ import {
 } from './components/AuthGateAndClubJoinModal';
 import { AdminClubAndPolicySettings } from './components/AdminClubAndPolicySettings';
 import { PaymentRequestBannerAndModal } from './components/PaymentRequestBannerAndModal';
+import { BalanceSummary } from './components/payments/BalanceSummary';
 import { SessionsOverviewAndQuickOrganize } from './components/SessionsOverviewAndQuickOrganize';
 import { TapRsvpPortal } from './components/TapRsvpPortal';
 import { LeaderboardAndTierView } from './components/LeaderboardAndTierView';
@@ -6973,10 +6974,9 @@ export default function App() {
         </div>
       </header>
 
-      {/* What you owe: a summary card on Sessions, and the payment dialog everywhere */}
+      {/* The payment dialog, reachable from everywhere */}
       {activeClub && (
         <PaymentRequestBannerAndModal
-          showSummary={activeTab === 'sessions'}
           activeClub={activeClub}
           clubs={clubs}
           activePlayer={activePlayer}
@@ -6995,7 +6995,6 @@ export default function App() {
           onUpdateRsvpOweAmount={handleUpdateRsvpOweAmount}
           autoPromptOpen={paymentModalOpen}
           onCloseAutoPrompt={() => setPaymentModalOpen(false)}
-          onOpenPrompt={() => setPaymentModalOpen(true)}
           onGoToLedger={
             canManageFunds
               ? (sessionId?: string) => {
@@ -7065,6 +7064,15 @@ export default function App() {
       {/* Main Content Container with Smooth View Transitions */}
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-6">
         <ViewTransition viewKey={activeTab} depth={activeTab === 'rsvp' ? 1 : 0}>
+            {/* What you owe arrives and leaves with Sessions, so it never pushes another view up or down */}
+            {activeTab === 'sessions' && activeClub && activePlayer && (
+              <BalanceSummary
+                activeClub={activeClub}
+                clubs={clubs}
+                outstandingDebts={activePlayerDebts}
+                onOpen={() => setPaymentModalOpen(true)}
+              />
+            )}
             {waitingForClubData && <PageSkeleton />}
             {!waitingForClubData &&
               ((activeTab === 'sessions' && !sessionsViewClub) ||
@@ -7380,6 +7388,7 @@ export default function App() {
                     onRemoveMemberFromClub={handleRemoveMemberFromClub}
                     onAssignClubOwner={handleAssignClubOwner}
                     onAcceptOrClearSingleRsvp={handleAcceptOrClearSingleRsvp}
+                    onAcceptRsvps={handleAcceptRsvps}
                     onRejectPaymentForRsvp={handleRejectPaymentForRsvp}
                     onRecordPartialPaymentForRsvp={handleRecordPartialPaymentForRsvp}
                     onUpdateRsvpOweAmount={handleUpdateRsvpOweAmount}
