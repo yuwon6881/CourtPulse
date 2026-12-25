@@ -214,7 +214,7 @@ export const PastSessionRow: React.FC<PastSessionRowProps> = ({
             share &&
             !(canManage && !finalized) && (
               <div className="min-w-0 sm:text-right">
-                <p className="flex items-center gap-2 sm:justify-end">
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 sm:justify-end">
                   <span className="text-sm font-bold font-mono text-slate-900 dark:text-white">{share.amount}</span>
                   {share.badge && <Badge tone={share.badge.tone}>{share.badge.label}</Badge>}
                 </p>

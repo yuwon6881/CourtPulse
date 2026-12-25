@@ -740,7 +740,7 @@ export const StyledDatePicker: React.FC<StyledDatePickerProps> = ({
     }
     const update = () => {
       if (triggerRef.current) {
-        setPosition(computeDropdownPosition(triggerRef.current, 296, 376, 304));
+        setPosition(computeDropdownPosition(triggerRef.current, 296, 400, 304));
       }
     };
     update();
@@ -1104,7 +1104,7 @@ export const StyledDatePicker: React.FC<StyledDatePickerProps> = ({
                         onClick={() => emitDateChange(cell.iso)}
                         aria-label={cell.iso}
                         aria-pressed={cell.isSelected}
-                        className={`h-8 rounded-lg font-mono tabular-nums text-xs flex items-center justify-center transition-all relative ${
+                        className={`h-9 sm:h-8 rounded-lg font-mono tabular-nums text-xs flex items-center justify-center transition-all relative ${
                           cell.isDisabled
                             ? 'text-slate-300 dark:text-slate-700 opacity-40 cursor-not-allowed'
                             : cell.isSelected
@@ -1605,7 +1605,7 @@ export const StyledInput: React.FC<StyledInputProps> = ({
               onClick={onClear}
               aria-label="Clear input"
               title="Clear"
-              className="absolute right-1.5 w-7 h-7 rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center transition-colors cursor-pointer"
+              className="absolute right-0.5 sm:right-1.5 size-9 sm:size-7 rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center transition-colors cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </motion.button>

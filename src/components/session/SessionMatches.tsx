@@ -36,7 +36,7 @@ const TeamLine: React.FC<TeamLineProps> = ({ people, score, won, onOpenProfile }
             <button
               type="button"
               onClick={() => onOpenProfile(person.id)}
-              className="rounded cursor-pointer hover:underline underline-offset-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40"
+              className="max-w-full text-left break-words rounded cursor-pointer hover:underline underline-offset-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40"
             >
               {person.name}
             </button>
@@ -121,7 +121,7 @@ export const SessionMatches: React.FC<SessionMatchesProps> = ({
               onClick={onCopyResults}
               title="Copy the scores for your group chat"
             >
-              {copied ? 'Copied' : 'Copy results'}
+              <span className="max-[419px]:sr-only">{copied ? 'Copied' : 'Copy results'}</span>
             </Button>
             {onToggleLogger && !loggerOpen && (
               <Button size="sm" variant="primary" icon={<Plus />} onClick={onToggleLogger}>
@@ -203,7 +203,7 @@ export const SessionMatches: React.FC<SessionMatchesProps> = ({
                 <div className="flex-1 min-w-0 space-y-1.5">
                   <p className="flex items-center gap-2 text-2xs text-slate-600 dark:text-slate-400">
                     Game {number}, {match.matchFormat}
-                    {mine && <Badge>You played</Badge>}
+                    {mine && <Badge inLine>You played</Badge>}
                   </p>
                   <TeamLine
                     people={sideOf(match, 'A')}

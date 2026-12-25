@@ -16,14 +16,18 @@ interface BadgeProps {
   icon?: React.ReactNode;
   className?: string;
   title?: string;
+  /** It sits on a line of text, such as beside a name, and must not make that line taller than its neighbours. */
+  inLine?: boolean;
   children: React.ReactNode;
 }
 
 /** A state, never an action. Sentence case, two or three words at most. */
-export const Badge: React.FC<BadgeProps> = ({ tone = 'neutral', icon, className = '', title, children }) => (
+export const Badge: React.FC<BadgeProps> = ({ tone = 'neutral', icon, className = '', title, inLine, children }) => (
   <span
     title={title}
-    className={`inline-flex items-center gap-1 h-6 px-2 rounded-full text-2xs font-semibold whitespace-nowrap [&_svg]:size-3 [&_svg]:shrink-0 ${TONES[tone]} ${className}`}
+    className={`inline-flex items-center gap-1 h-6 px-2 rounded-full text-2xs font-semibold whitespace-nowrap [&_svg]:size-3 [&_svg]:shrink-0 ${
+      inLine ? '-my-1 align-middle shrink-0' : ''
+    } ${TONES[tone]} ${className}`}
   >
     {icon}
     {children}

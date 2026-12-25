@@ -105,10 +105,14 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
         >
           {money(totalUnpaid > 0 ? totalUnpaid : totalPending)}
         </span>
-        <span className="block text-2xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
-          {[unpaidCount > 0 ? `${unpaidCount} unpaid` : '', pendingCount > 0 ? `${pendingCount} to confirm` : '']
-            .filter(Boolean)
-            .join(', ')}
+        {/* On a phone the two counts take a line each, so the name keeps its room */}
+        <span className="block text-2xs text-slate-500 dark:text-slate-400 max-sm:max-w-24 sm:whitespace-nowrap">
+          {unpaidCount > 0 && (
+            <span className="whitespace-nowrap">
+              {unpaidCount} unpaid{pendingCount > 0 ? ', ' : ''}
+            </span>
+          )}{' '}
+          {pendingCount > 0 && <span className="whitespace-nowrap">{pendingCount} to confirm</span>}
         </span>
       </span>
     );
@@ -227,7 +231,8 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                     onClick={() => onOpenMember(item.player)}
                     className="h-16 cursor-pointer transition-colors hover:bg-slate-900/2.5 dark:hover:bg-white/3"
                   >
-                    <td className="pl-5 pr-3">
+                    {/* The name gives way first, so the amounts and the button are always on screen */}
+                    <td className="pl-5 pr-3 w-full max-w-0">
                       <PersonCell
                         player={item.player}
                         isSelf={item.player.id === activePlayerId}
@@ -243,7 +248,9 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                     </td>
                     <td className="px-3 text-xs">
                       {perks(item) ? (
-                        <span className="font-semibold text-emerald-700 dark:text-emerald-400">{perks(item)}</span>
+                        <span className="block lg:min-w-44 font-semibold text-emerald-700 dark:text-emerald-400">
+                          {perks(item)}
+                        </span>
                       ) : (
                         <span className="sr-only">None</span>
                       )}

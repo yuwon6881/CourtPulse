@@ -23,8 +23,8 @@ export const PersonCell: React.FC<PersonCellProps> = ({ player, isSelf, isOwner,
           {player.name}
           {isSelf && <span className="font-normal text-slate-500 dark:text-slate-400"> (you)</span>}
         </span>
-        {isOwner && <Badge tone="brand">Owner</Badge>}
-        {saved && <Badge tone="info">Saved</Badge>}
+        {isOwner && <Badge inLine tone="brand">Owner</Badge>}
+        {saved && <Badge inLine tone="info">Saved</Badge>}
       </span>
       <span className="block text-2xs text-slate-500 dark:text-slate-400 truncate">{detail ?? player.playerTag}</span>
     </span>

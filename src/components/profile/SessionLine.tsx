@@ -26,9 +26,9 @@ export const SessionLine: React.FC<SessionLineProps> = ({ session, onOpen, child
             <button
               type="button"
               onClick={() => onOpen(session.id)}
-              className="max-w-full text-left text-sm font-semibold text-slate-900 dark:text-white hover:text-emerald-700 dark:hover:text-emerald-400 transition-colors line-clamp-2 cursor-pointer rounded"
+              className="relative block max-w-full text-left text-sm font-semibold text-slate-900 dark:text-white hover:text-emerald-700 dark:hover:text-emerald-400 transition-colors cursor-pointer rounded before:absolute before:inset-x-0 before:-inset-y-2.5"
             >
-              {session.title}
+              <span className="line-clamp-2 break-words">{session.title}</span>
             </button>
           ) : (
             <p className="text-sm font-semibold text-slate-900 dark:text-white line-clamp-2">{session.title}</p>

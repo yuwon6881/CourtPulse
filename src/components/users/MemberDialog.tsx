@@ -260,7 +260,7 @@ export const MemberDialog: React.FC<MemberDialogProps> = ({
                 <div className="min-w-0 flex-1">
                   <h2
                     id={`${id}-title`}
-                    className="text-lg leading-tight font-bold font-display text-slate-900 dark:text-white line-clamp-2"
+                    className="text-lg leading-tight font-bold font-display text-slate-900 dark:text-white line-clamp-2 break-words"
                   >
                     {player.name}
                   </h2>

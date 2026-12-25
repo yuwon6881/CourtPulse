@@ -62,11 +62,8 @@ const BillRow: React.FC<BillRowProps> = ({ view, actions, menu, busy, reserveMen
         className={ticks && (pick || settled) ? 'hidden! @[34rem]:inline-flex!' : ''}
       />
       <span className="min-w-0 flex-1">
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          <span className="min-w-0 break-words text-sm font-semibold text-slate-900 dark:text-white">
-            {rsvp.playerName}
-          </span>
-          {view.isSelf && <Badge>You</Badge>}
+        <span className="block text-sm font-semibold text-slate-900 dark:text-white break-words">
+          {rsvp.playerName} {view.isSelf && <Badge inLine>You</Badge>}
         </span>
         {notes.map((note) => (
           <span key={note} className="mt-0.5 block text-xs text-slate-600 dark:text-slate-400 text-pretty">
@@ -90,7 +87,7 @@ const BillRow: React.FC<BillRowProps> = ({ view, actions, menu, busy, reserveMen
       </span>
     </>
   );
-  const row = 'min-w-0 flex-1 min-h-16 py-3 flex items-center gap-3 text-left';
+  const row = 'min-w-0 flex-1 min-h-16 py-3 flex items-center gap-2.5 sm:gap-3 text-left';
 
   return (
     <motion.li

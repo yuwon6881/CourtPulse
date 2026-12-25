@@ -175,9 +175,12 @@ export const CostPanel: React.FC<CostPanelProps> = ({
         {settledView ? (
           <Row label={`Shuttles, ${draft.shuttlesUsed} at ${money(draft.shuttleUnitCost)}`}>{money(shuttleFee)}</Row>
         ) : (
-          <div className="flex items-center justify-between gap-3 min-h-11 sm:min-h-9">
+          <div className="flex items-center justify-between gap-3 min-h-11">
             <dt className="flex items-center gap-1 text-xs text-slate-600 dark:text-slate-400 min-w-0">
-              <span className="mr-1">Shuttles</span>
+              <span className="mr-1">
+                Shuttles
+                <span className="block text-2xs font-mono whitespace-nowrap">at {money(draft.shuttleUnitCost)}</span>
+              </span>
               <IconButton
                 label="One shuttle fewer"
                 size="sm"
@@ -198,7 +201,6 @@ export const CostPanel: React.FC<CostPanelProps> = ({
               >
                 <Plus />
               </IconButton>
-              <span className="font-mono whitespace-nowrap">at {money(draft.shuttleUnitCost)}</span>
             </dt>
             <dd className="font-mono text-sm font-semibold text-slate-900 dark:text-white">{money(shuttleFee)}</dd>
           </div>

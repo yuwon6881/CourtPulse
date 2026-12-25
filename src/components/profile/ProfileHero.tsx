@@ -89,7 +89,13 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
         <div className="flex items-center gap-4 sm:gap-5 min-w-0">
           <Avatar name={player.name} seed={player.id} size="xl" className="ring-3 ring-white/85 lg:size-24!" />
           <div className="min-w-0">
-            <h2 className="font-display font-bold text-2xl leading-tight break-words">{player.name}</h2>
+            <h2
+              className={`font-display font-bold leading-tight break-words ${
+                player.name.length > 18 ? 'text-xl sm:text-2xl' : 'text-2xl'
+              }`}
+            >
+              {player.name}
+            </h2>
             {showStanding && played && (
               <p className="text-sm font-semibold mt-1">
                 {ordinal(player.rank)} of {totalPlayers}

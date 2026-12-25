@@ -184,6 +184,11 @@
 }
 
 @layer components {
+  /* A single-column grid never grows wider than its box, whatever long name is inside. */
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   /* The one raised surface. Hairline comes from the shadow, so nested content never doubles borders. */
   .surface {
     background-color: #fff;

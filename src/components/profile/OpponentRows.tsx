@@ -51,7 +51,7 @@ export const OpponentRows: React.FC<OpponentRowsProps> = ({
                 <span className="flex-1 min-w-0">
                   <span className="flex items-center gap-1.5">
                     <span className="text-sm font-semibold text-slate-900 dark:text-white truncate">{p.name}</span>
-                    {p.note && <Badge tone={p.note.tone}>{p.note.text}</Badge>}
+                    {p.note && <Badge inLine tone={p.note.tone}>{p.note.text}</Badge>}
                   </span>
                   <span className="block text-xs text-slate-600 dark:text-slate-400 truncate">{p.detail}</span>
                 </span>

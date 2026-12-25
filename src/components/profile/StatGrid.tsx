@@ -15,11 +15,17 @@ const VALUE_TONE = {
   waiting: 'text-blue-700 dark:text-blue-400',
 };
 
+/** A long amount steps down in size, so it is always readable in full. */
+function valueSize(value: React.ReactNode): string {
+  const length = typeof value === 'string' ? value.length : 0;
+  return length > 9 ? 'text-xl' : length > 7 ? 'text-2xl' : 'text-3xl';
+}
+
 export const Stat: React.FC<StatProps> = ({ label, value, detail, tone = 'default' }) => (
   <div className="min-w-0">
     <dt className="text-xs text-slate-600 dark:text-slate-400 truncate">{label}</dt>
     <dd className="m-0">
-      <span className={`block font-score text-3xl mt-0.5 truncate ${VALUE_TONE[tone]}`}>{value}</span>
+      <span className={`block font-score ${valueSize(value)} leading-9.5! mt-0.5 whitespace-nowrap ${VALUE_TONE[tone]}`}>{value}</span>
       {detail && (
         <span className="block text-2xs text-slate-500 dark:text-slate-400 mt-0.5 font-mono">{detail}</span>
       )}

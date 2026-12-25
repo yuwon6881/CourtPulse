@@ -59,7 +59,7 @@ export const NextGameHero: React.FC<NextGameHeroProps> = ({
           <p className="mt-4 text-sm font-semibold text-white/90">
             {date.weekdayLong}, {date.dayInt} {date.monthShort}
           </p>
-          <p className="font-score text-[3.25rem] sm:text-[4.25rem] leading-[0.95] mt-1">
+          <p className="font-score text-[clamp(2.5rem,13vw,3.25rem)] sm:text-[4.25rem] leading-[0.95] mt-1 whitespace-nowrap">
             {session.startTime}
             <span className="text-white/60">–{session.endTime}</span>
             <span className="ml-2 align-baseline font-sans text-xs font-semibold text-white/75">{view.zoneLabel}</span>
@@ -67,7 +67,7 @@ export const NextGameHero: React.FC<NextGameHeroProps> = ({
           <h2 className="mt-4 text-lg font-bold font-display break-words">{session.title}</h2>
           <p className="mt-1 text-xs text-white/85 flex items-start gap-1.5">
             <MapPin className="size-4 shrink-0 mt-px" aria-hidden="true" />
-            <span className="min-w-0 break-words">
+            <span className="min-w-0 break-words text-pretty">
               {view.place}
               {view.extendTo > 0 ? ` (up to ${view.extendTo} courts)` : ''}
               {showClubName ? `, ${view.club.name}` : ''}

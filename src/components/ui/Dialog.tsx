@@ -215,7 +215,7 @@ export const DialogHeader: React.FC<DialogHeaderProps> = ({
         </span>
       )}
       <div className="min-w-0 pt-1 sm:pt-0">
-        <h2 id={titleId} className="text-lg font-bold text-slate-900 dark:text-white font-display">
+        <h2 id={titleId} className="text-lg font-bold text-slate-900 dark:text-white font-display break-words">
           {title}
         </h2>
         {description && (

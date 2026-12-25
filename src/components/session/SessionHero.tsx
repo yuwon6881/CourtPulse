@@ -91,7 +91,7 @@ export const SessionHero: React.FC<SessionHeroProps> = ({
             {date.weekdayLong}, {date.dayInt} {date.monthShort}
           </p>
           <p
-            className="font-score text-[3.25rem] sm:text-[4.25rem] leading-[0.95] mt-1"
+            className="font-score text-[clamp(2.5rem,13vw,3.25rem)] sm:text-[4.25rem] leading-[0.95] mt-1 whitespace-nowrap"
             title={`Times are in the club's time zone, ${zoneName}`}
           >
             {session.startTime}
@@ -103,7 +103,7 @@ export const SessionHero: React.FC<SessionHeroProps> = ({
           </h1>
           <p className="mt-1.5 text-xs text-white/85 flex items-start gap-1.5">
             <MapPin className="size-4 shrink-0 mt-px" aria-hidden="true" />
-            <span className="min-w-0 break-words">
+            <span className="min-w-0 break-words text-pretty">
               {place}
               {extendTo > 0 ? ` (up to ${extendTo} courts)` : ''}
             </span>

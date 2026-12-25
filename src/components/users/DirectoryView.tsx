@@ -200,7 +200,7 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
                     onClick={() => onOpenPerson(item.player)}
                     className="group h-16 cursor-pointer transition-colors hover:bg-slate-900/2.5 dark:hover:bg-white/3"
                   >
-                    <td className="pl-5 pr-3">
+                    <td className="pl-5 pr-3 w-1/2 max-w-0">
                       <button
                         type="button"
                         className="flex max-w-full rounded-lg cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-emerald-500/35"

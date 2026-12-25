@@ -31,7 +31,14 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
           </IconButton>
         )}
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white font-display">{title}</h1>
+          {/* A long name, or the narrowest phones, step the title down rather than stack it up */}
+          <h1
+            className={`font-bold text-slate-900 dark:text-white font-display break-words ${
+              typeof title === 'string' && title.length > 22 ? 'text-xl sm:text-2xl' : 'max-[359px]:text-xl text-2xl'
+            }`}
+          >
+            {title}
+          </h1>
           {subtitle && (
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">{subtitle}</p>
           )}
@@ -61,7 +68,7 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
   as: Heading = 'h2',
   className = '',
 }) => (
-  <div className={`flex items-end justify-between gap-3 ${className}`}>
+  <div className={`flex ${description ? 'items-end' : 'items-center'} justify-between gap-3 ${className}`}>
     <div className="min-w-0">
       <Heading className="text-base font-bold text-slate-900 dark:text-white font-display">
         {title}

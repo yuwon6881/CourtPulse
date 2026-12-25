@@ -34,8 +34,8 @@ export function ChoiceChips<T extends string | number>({
               holdPageScroll(e.currentTarget);
               onChange(option.value);
             }}
-            className={`h-10 sm:h-8 px-3 rounded-lg text-xs font-semibold font-mono whitespace-nowrap cursor-pointer transition-[background-color,color,transform] duration-150 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-emerald-500/35 ${
-              fill ? 'flex-1' : ''
+            className={`h-10 sm:h-8 rounded-lg text-xs font-semibold font-mono whitespace-nowrap cursor-pointer transition-[background-color,color,transform] duration-150 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-emerald-500/35 ${
+              fill ? 'flex-1 px-1.5' : 'px-3'
             } ${
               selected
                 ? 'bg-emerald-100 dark:bg-emerald-400/18 text-emerald-900 dark:text-emerald-200'

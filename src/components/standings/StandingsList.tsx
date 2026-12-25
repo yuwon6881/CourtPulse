@@ -53,7 +53,7 @@ export const StandingsList: React.FC<StandingsRowsProps> = ({ rows, viewerId, or
             <span className="flex-1 min-w-0">
               <span className="flex items-center gap-1.5">
                 <span className="text-sm font-semibold text-slate-900 dark:text-white truncate">{p.name}</span>
-                {isSelf && <Badge tone="brand">You</Badge>}
+                {isSelf && <Badge inLine tone="brand">You</Badge>}
               </span>
               <span className="flex items-center gap-2 mt-0.5 text-xs text-slate-600 dark:text-slate-400">
                 {played ? (
@@ -153,7 +153,7 @@ export const StandingsTable: React.FC<StandingsRowsProps & { caption: string }> 
                   <span className="min-w-0">
                     <span className="flex items-center gap-1.5">
                       <span className="text-sm font-semibold text-slate-900 dark:text-white truncate">{p.name}</span>
-                      {isSelf && <Badge tone="brand">You</Badge>}
+                      {isSelf && <Badge inLine tone="brand">You</Badge>}
                     </span>
                     <span className="block text-2xs text-slate-500 dark:text-slate-400 truncate">{p.playerTag}</span>
                   </span>

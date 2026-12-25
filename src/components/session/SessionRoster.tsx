@@ -135,13 +135,13 @@ interface RosterRowProps {
 const RosterRow: React.FC<RosterRowProps> = ({ view, actions, showAttendance, busy, orderKey, menu, reserveMenu }) => {
   const { rsvp, isSelf, status, detail } = view;
   const noShow = rsvp.attendanceOutcome === 'no_show';
+  const notes = [view.outcome, view.about].filter(Boolean).join(', ');
 
   const action =
     actions.onMarkAttendance && showAttendance ? (
       <SegmentedControl
         size="sm"
         fullWidth
-        className="@[34rem]:w-44"
         options={[
           { value: 'present', label: 'Present' },
           { value: 'no_show', label: 'No-show' },
@@ -160,30 +160,30 @@ const RosterRow: React.FC<RosterRowProps> = ({ view, actions, showAttendance, bu
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.22, ease: EASE_OUT }}
-      className="flex flex-wrap @[34rem]:flex-nowrap items-center gap-x-3 gap-y-2.5 py-3 pl-4 pr-2 sm:pl-5 sm:pr-3 min-h-16"
+      className={`grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-2.5 sm:gap-x-3 gap-y-2.5 py-3 pl-4 pr-2 sm:pl-5 sm:pr-3 min-h-16 ${
+        action ? '@[34rem]:grid-cols-[auto_minmax(0,1fr)_11rem_auto_auto]' : ''
+      }`}
     >
       <Avatar name={rsvp.playerName} seed={rsvp.playerId} className={noShow ? 'opacity-50' : ''} />
-      <div className="min-w-0 flex-1">
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span
-            className={`text-sm font-semibold break-words min-w-0 ${
-              noShow ? 'text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-white'
-            }`}
-          >
-            {rsvp.playerName}
-          </span>
-          {isSelf && <Badge>You</Badge>}
-          {view.outcome && <Badge tone="warning">{view.outcome}</Badge>}
+      <div className="min-w-0">
+        <p
+          className={`text-sm font-semibold break-words ${
+            noShow ? 'text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-white'
+          }`}
+        >
+          {rsvp.playerName} {isSelf && <Badge inLine>You</Badge>}
         </p>
-        {view.about && <p className="mt-0.5 text-2xs text-slate-600 dark:text-slate-400">{view.about}</p>}
+        {notes && <p className="mt-0.5 text-2xs text-slate-600 dark:text-slate-400">{notes}</p>}
         {detail && <p className={`mt-0.5 text-2xs font-medium ${TONE_TEXT[detail.tone]}`}>{detail.label}</p>}
       </div>
 
       {action && (
-        <div className="order-last basis-full pl-13 pr-2 [&>*]:w-full @[34rem]:order-none @[34rem]:basis-auto @[34rem]:px-0 @[34rem]:[&>*]:w-auto shrink-0">{action}</div>
+        <div className="min-w-0 col-start-2 -col-end-1 row-start-2 pr-2 @[34rem]:col-auto @[34rem]:row-auto @[34rem]:pr-0">
+          {action}
+        </div>
       )}
 
-      <div className="text-right shrink-0 @[34rem]:min-w-24">
+      <div className="text-right @[34rem]:min-w-24">
         <p className="text-base font-semibold font-mono text-slate-900 dark:text-white">{view.shareLabel}</p>
         {status && (
           <p className={`text-2xs font-semibold whitespace-nowrap ${TONE_TEXT[status.tone]}`}>{status.label}</p>
@@ -245,7 +245,7 @@ export const SessionRoster: React.FC<SessionRosterProps> = ({
 
   return (
     <section aria-label="Players" className="space-y-3">
-      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+      <div className={`flex flex-wrap ${hint ? 'items-end' : 'items-center'} justify-between gap-x-4 gap-y-3`}>
         <SectionHeader title="Players" count={rows.length} description={hint} className="min-w-0 flex-1 basis-40" />
         {onAddPlayer && (
           <Button size="sm" icon={<UserPlus />} className="sm:order-last" onClick={onAddPlayer}>
