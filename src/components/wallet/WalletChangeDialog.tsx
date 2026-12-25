@@ -163,7 +163,7 @@ export function useWalletChange(input: WalletChangeInput | null): {
               <Tick state={on ? 'picked' : 'open'} />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold text-slate-900 dark:text-white line-clamp-2">
+              <span className="block text-sm font-semibold text-slate-900 dark:text-white line-clamp-2 break-words">
                 {session.title}
               </span>
               <span className="block text-xs text-slate-600 dark:text-slate-400">

@@ -175,34 +175,40 @@ export const CostPanel: React.FC<CostPanelProps> = ({
         {settledView ? (
           <Row label={`Shuttles, ${draft.shuttlesUsed} at ${money(draft.shuttleUnitCost)}`}>{money(shuttleFee)}</Row>
         ) : (
-          <div className="flex items-center justify-between gap-3 min-h-11">
-            <dt className="flex items-center gap-1 text-xs text-slate-600 dark:text-slate-400 min-w-0">
-              <span className="mr-1">
-                Shuttles
-                <span className="block text-2xs font-mono whitespace-nowrap">at {money(draft.shuttleUnitCost)}</span>
+          // The amount keeps the top line to itself, so the stepper can never run into it
+          <div className="pb-1.5">
+            <div className="flex items-center justify-between gap-3 min-h-9">
+              <dt className="text-xs text-slate-600 dark:text-slate-400">Shuttles</dt>
+              <dd className="font-mono text-sm font-semibold text-slate-900 dark:text-white">{money(shuttleFee)}</dd>
+            </div>
+            <dd className="flex items-center justify-between gap-3">
+              <span className="text-2xs text-slate-600 dark:text-slate-400">{money(draft.shuttleUnitCost)} each</span>
+              <span className="shrink-0 w-28 sm:w-24 flex items-center justify-between rounded-xl bg-slate-100 dark:bg-white/6">
+                <IconButton
+                  label="One shuttle fewer"
+                  size="sm"
+                  disabled={draft.shuttlesUsed <= 0}
+                  onClick={() => onDraft({ shuttlesUsed: Math.max(0, draft.shuttlesUsed - 1) })}
+                  className="max-sm:size-10!"
+                >
+                  <Minus />
+                </IconButton>
+                <span
+                  className="min-w-6 text-center font-mono text-sm font-semibold text-slate-900 dark:text-white"
+                  aria-live="polite"
+                >
+                  {draft.shuttlesUsed}
+                </span>
+                <IconButton
+                  label="One shuttle more"
+                  size="sm"
+                  onClick={() => onDraft({ shuttlesUsed: draft.shuttlesUsed + 1 })}
+                  className="max-sm:size-10!"
+                >
+                  <Plus />
+                </IconButton>
               </span>
-              <IconButton
-                label="One shuttle fewer"
-                size="sm"
-                disabled={draft.shuttlesUsed <= 0}
-                onClick={() => onDraft({ shuttlesUsed: Math.max(0, draft.shuttlesUsed - 1) })}
-                className="max-sm:size-10!"
-              >
-                <Minus />
-              </IconButton>
-              <span className="min-w-5 text-center font-mono text-sm font-semibold text-slate-900 dark:text-white" aria-live="polite">
-                {draft.shuttlesUsed}
-              </span>
-              <IconButton
-                label="One shuttle more"
-                size="sm"
-                onClick={() => onDraft({ shuttlesUsed: draft.shuttlesUsed + 1 })}
-                className="max-sm:size-10!"
-              >
-                <Plus />
-              </IconButton>
-            </dt>
-            <dd className="font-mono text-sm font-semibold text-slate-900 dark:text-white">{money(shuttleFee)}</dd>
+            </dd>
           </div>
         )}
         {shuttlesAreEstimate && (

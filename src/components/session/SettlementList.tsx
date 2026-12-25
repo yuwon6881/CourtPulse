@@ -87,7 +87,7 @@ const BillRow: React.FC<BillRowProps> = ({ view, actions, menu, busy, reserveMen
       </span>
     </>
   );
-  const row = 'min-w-0 flex-1 min-h-16 py-3 flex items-center gap-2.5 sm:gap-3 text-left';
+  const row = 'min-w-0 flex-1 min-h-16 py-3 flex items-center gap-2 min-[20rem]:gap-2.5 sm:gap-3 text-left';
 
   return (
     <motion.li
@@ -97,7 +97,7 @@ const BillRow: React.FC<BillRowProps> = ({ view, actions, menu, busy, reserveMen
       exit="closed"
       className="group/row overflow-hidden"
     >
-      <div className="flex items-center gap-1 sm:gap-2 pl-4 pr-2 sm:pl-5 sm:pr-3 border-t border-slate-200/70 dark:border-white/6 group-first/row:border-t-0">
+      <div className="flex items-center gap-1 sm:gap-2 pl-3 min-[20rem]:pl-4 pr-2 sm:pl-5 sm:pr-3 border-t border-slate-200/70 dark:border-white/6 group-first/row:border-t-0">
         {pick ? (
           <button
             type="button"
@@ -302,7 +302,14 @@ export const SettlementList: React.FC<SettlementListProps> = ({
                   {received}
                 </p>
               ) : (
-                <Button variant="primary" size="lg" fullWidth loading={saving !== null} onClick={() => void settle()}>
+                <Button
+                  variant="primary"
+                  size="lg"
+                  fullWidth
+                  className="max-[20rem]:px-1!"
+                  loading={saving !== null}
+                  onClick={() => void settle()}
+                >
                   {saving?.label ?? paymentButtonLabel(targets)}
                   <span className="font-mono opacity-85">{saving?.amount ?? money(targets.total)}</span>
                 </Button>

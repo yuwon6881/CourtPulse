@@ -190,7 +190,7 @@ export const BrowserNotificationManager: React.FC<BrowserNotificationManagerProp
 
   return (
     <>
-      <div className="relative">
+      <div className="relative flex">
         <button
           ref={bellRef}
           type="button"
@@ -203,7 +203,7 @@ export const BrowserNotificationManager: React.FC<BrowserNotificationManagerProp
             alerts.dismissAllToasts();
             setPanelOpen(true);
           }}
-          className={`relative size-11 md:size-10 rounded-full inline-flex items-center justify-center transition-[background-color,transform] cursor-pointer active:scale-94 ${
+          className={`relative size-11 md:size-10 rounded-full flex items-center justify-center transition-[background-color,transform] cursor-pointer active:scale-94 ${
             panelOpen
               ? 'bg-slate-900/8 dark:bg-white/12 text-slate-900 dark:text-white'
               : 'text-slate-700 dark:text-slate-200 hover:bg-slate-900/6 dark:hover:bg-white/8'

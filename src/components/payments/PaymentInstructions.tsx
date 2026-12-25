@@ -6,7 +6,7 @@ import { CopyAmount, CopyRow } from './CopyRow';
 
 export const UnavailableClub: React.FC<{ group: ClubDebtGroup }> = ({ group }) => (
   <div>
-    <p className="font-score text-[3.5rem] leading-none text-slate-900 dark:text-white">
+    <p className="font-score text-[clamp(2.25rem,14vw,3.5rem)] leading-none text-slate-900 dark:text-white">
       {formatClubCurrency(group.totalAmount, group.club)}
     </p>
     <p className="mt-3 text-sm text-slate-600 dark:text-slate-400 text-pretty">

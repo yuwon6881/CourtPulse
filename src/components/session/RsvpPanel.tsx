@@ -75,7 +75,7 @@ export const RsvpPanel: React.FC<RsvpPanelProps> = ({
                 {showPolicy && <span className="block text-2xs text-white/85">{policy.policySummary}</span>}
               </span>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {guests === 0 ? (
                 <Button
                   variant="onCourtQuiet"

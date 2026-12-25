@@ -77,7 +77,7 @@ export const NextGameHero: React.FC<NextGameHeroProps> = ({
 
         <div className="flex flex-col justify-end gap-4">
           <div>
-            <div className="flex items-end justify-between gap-3">
+            <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2.5">
               <p className="leading-none">
                 <span className="font-score text-3xl">
                   <NumberTicker value={view.headcount} className="font-score" />

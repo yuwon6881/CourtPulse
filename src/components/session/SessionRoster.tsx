@@ -160,11 +160,11 @@ const RosterRow: React.FC<RosterRowProps> = ({ view, actions, showAttendance, bu
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.22, ease: EASE_OUT }}
-      className={`grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-2.5 sm:gap-x-3 gap-y-2.5 py-3 pl-4 pr-2 sm:pl-5 sm:pr-3 min-h-16 ${
+      className={`grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-2 min-[22.5rem]:gap-x-2.5 sm:gap-x-3 gap-y-2.5 py-3 pl-3 min-[22.5rem]:pl-4 pr-2 sm:pl-5 sm:pr-3 min-h-16 ${
         action ? '@[34rem]:grid-cols-[auto_minmax(0,1fr)_11rem_auto_auto]' : ''
       }`}
     >
-      <Avatar name={rsvp.playerName} seed={rsvp.playerId} className={noShow ? 'opacity-50' : ''} />
+      <Avatar name={rsvp.playerName} seed={rsvp.playerId} className={`max-[20rem]:size-8! ${noShow ? 'opacity-50' : ''}`} />
       <div className="min-w-0">
         <p
           className={`text-sm font-semibold break-words ${
@@ -184,7 +184,13 @@ const RosterRow: React.FC<RosterRowProps> = ({ view, actions, showAttendance, bu
       )}
 
       <div className="text-right @[34rem]:min-w-24">
-        <p className="text-base font-semibold font-mono text-slate-900 dark:text-white">{view.shareLabel}</p>
+        <p
+          className={`font-semibold font-mono text-slate-900 dark:text-white ${
+            view.shareLabel.length > 8 ? 'text-sm @[34rem]:text-base' : 'text-base'
+          }`}
+        >
+          {view.shareLabel}
+        </p>
         {status && (
           <p className={`text-2xs font-semibold whitespace-nowrap ${TONE_TEXT[status.tone]}`}>{status.label}</p>
         )}

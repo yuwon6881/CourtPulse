@@ -84,10 +84,10 @@ export const UpcomingSessionCard: React.FC<UpcomingSessionCardProps> = ({
 
       <div className="mt-auto space-y-3">
         <SlotMeter filled={view.headcount} total={session.maxPlayers} />
-        <div className="flex items-center justify-between gap-3 min-h-10 sm:min-h-8">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <AvatarStack people={view.people} max={4} />
-            <p className="min-w-0 text-xs text-slate-600 dark:text-slate-400">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 min-h-10 sm:min-h-8">
+          <div className="flex items-center gap-2.5">
+            <AvatarStack people={view.people} max={3} />
+            <p className="text-xs text-slate-600 dark:text-slate-400">
               <span className="font-semibold font-mono text-slate-900 dark:text-white">
                 {view.headcount} of {session.maxPlayers}
               </span>{' '}

@@ -121,7 +121,7 @@ export const SessionMatches: React.FC<SessionMatchesProps> = ({
               onClick={onCopyResults}
               title="Copy the scores for your group chat"
             >
-              <span className="max-[419px]:sr-only">{copied ? 'Copied' : 'Copy results'}</span>
+              <span className="max-[26.25rem]:sr-only">{copied ? 'Copied' : 'Copy results'}</span>
             </Button>
             {onToggleLogger && !loggerOpen && (
               <Button size="sm" variant="primary" icon={<Plus />} onClick={onToggleLogger}>

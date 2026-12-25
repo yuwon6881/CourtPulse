@@ -256,7 +256,7 @@ export const MemberDialog: React.FC<MemberDialogProps> = ({
           <>
             <div className="shrink-0 pt-1.5 sm:pt-5 pb-4 space-y-4">
               <div className="pl-5 pr-3 sm:pl-6 sm:pr-4 flex items-center gap-3">
-                <Avatar name={player.name} seed={player.id} size="lg" />
+                <Avatar name={player.name} seed={player.id} size="lg" className="max-[20rem]:hidden!" />
                 <div className="min-w-0 flex-1">
                   <h2
                     id={`${id}-title`}

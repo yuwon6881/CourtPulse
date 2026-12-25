@@ -96,7 +96,7 @@ export const CopyAmount: React.FC<CopyAmountProps> = ({ display, value }) => {
       aria-label={`Copy amount: ${display}`}
       className="w-full flex items-center justify-between gap-4 text-left cursor-pointer rounded-xl active:opacity-80 transition-opacity"
     >
-      <span className="font-score text-[3.5rem] leading-none text-slate-900 dark:text-white min-w-0 break-all">
+      <span className="font-score text-[clamp(2.25rem,14vw,3.5rem)] leading-none text-slate-900 dark:text-white min-w-0 break-all">
         {display}
       </span>
       <span className="pr-4">

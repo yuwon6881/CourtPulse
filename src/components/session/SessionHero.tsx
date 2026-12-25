@@ -117,7 +117,7 @@ export const SessionHero: React.FC<SessionHeroProps> = ({
           </div>
           <div className="space-y-5">
             <div>
-              <div className="flex items-end justify-between gap-3">
+              <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2.5">
                 <p className="leading-none">
                   <span className="font-score text-3xl">
                     <NumberTicker value={settled ? settled.paid : headcount} className="font-score" />

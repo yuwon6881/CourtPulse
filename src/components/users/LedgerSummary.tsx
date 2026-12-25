@@ -30,7 +30,9 @@ const Figure: React.FC<{ dot: string; label: string; amount: number; note: strin
       <NumberTicker
         value={amount}
         format={money}
-        className="block text-lg font-bold font-mono text-slate-900 dark:text-white"
+        className={`block font-bold font-mono text-slate-900 dark:text-white ${
+          money(amount).length > 10 ? 'text-sm' : money(amount).length > 9 ? 'text-base' : 'text-lg'
+        }`}
       />
       <span className="block text-2xs text-slate-500 dark:text-slate-400">{note}</span>
     </dd>
@@ -63,7 +65,7 @@ export const LedgerSummary: React.FC<LedgerSummaryProps> = ({
           <NumberTicker
             value={owed}
             format={money}
-            className={`block text-5xl leading-none mt-1.5 font-score ${
+            className={`block leading-none mt-1.5 font-score ${money(owed).length > 9 ? 'text-4xl' : 'text-5xl'} ${
               clear ? 'text-slate-900 dark:text-white' : 'text-amber-700 dark:text-amber-300'
             }`}
           />
@@ -71,7 +73,7 @@ export const LedgerSummary: React.FC<LedgerSummaryProps> = ({
             {clear ? 'Nobody owes the club anything' : `by ${plural(owedBy, 'player')}`}
           </p>
         </div>
-        <dl className="grid grid-cols-2 gap-x-8 max-sm:w-full">
+        <dl className="grid grid-cols-2 gap-x-4 sm:gap-x-8 max-sm:w-full">
           <Figure
             dot="bg-blue-500 dark:bg-blue-400"
             label="To confirm"

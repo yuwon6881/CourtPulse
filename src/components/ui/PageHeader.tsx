@@ -34,7 +34,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
           {/* A long name, or the narrowest phones, step the title down rather than stack it up */}
           <h1
             className={`font-bold text-slate-900 dark:text-white font-display break-words ${
-              typeof title === 'string' && title.length > 22 ? 'text-xl sm:text-2xl' : 'max-[359px]:text-xl text-2xl'
+              typeof title === 'string' && title.length > 22 ? 'text-xl sm:text-2xl' : 'max-[22.5rem]:text-xl text-2xl'
             }`}
           >
             {title}
@@ -78,6 +78,6 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
       </Heading>
       {description && <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{description}</p>}
     </div>
-    {action && <div className="shrink-0">{action}</div>}
+    {action && <div className="shrink-0 flex items-center">{action}</div>}
   </div>
 );

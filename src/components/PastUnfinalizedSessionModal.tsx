@@ -294,8 +294,8 @@ export const PastUnfinalizedSessionModal: React.FC<
               />
             </div>
 
-            <div className="inset-panel px-4 py-3.5 flex items-end justify-between gap-4">
-              <div className="min-w-0">
+            <div className="inset-panel px-4 py-3.5 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+              <div>
                 <p className="text-xs text-slate-600 dark:text-slate-400">Total</p>
                 <NumberTicker
                   value={poolTotal}
@@ -303,7 +303,7 @@ export const PastUnfinalizedSessionModal: React.FC<
                   className="font-score text-4xl leading-none text-slate-900 dark:text-white"
                 />
               </div>
-              <p className="text-xs text-right text-slate-600 dark:text-slate-400">
+              <p className="ml-auto text-xs text-right text-slate-600 dark:text-slate-400">
                 {chargedShares.length} {chargedShares.length === 1 ? 'player is' : 'players are'} billed
                 {chargedShares.length > 0 && (
                   <>

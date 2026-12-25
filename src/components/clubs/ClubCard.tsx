@@ -67,8 +67,8 @@ export const ClubCard: React.FC<ClubCardProps> = ({
         </div>
       </div>
 
-      <div className="mt-auto flex items-center justify-between gap-3 min-w-0">
-        <div className="flex items-center gap-2.5 min-w-0">
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2 min-w-0">
+        <div className="flex flex-1 items-center gap-2.5 min-w-36">
           <AvatarStack people={members} max={action ? 3 : 5} />
           <div className="min-w-0 text-2xs text-slate-600 dark:text-slate-400">
             <p className="font-semibold text-slate-800 dark:text-slate-200">{plural(members.length, 'member')}</p>
@@ -79,7 +79,7 @@ export const ClubCard: React.FC<ClubCardProps> = ({
             </p>
           </div>
         </div>
-        {action && <div className="relative shrink-0">{action}</div>}
+        {action && <div className="relative shrink-0 flex items-center">{action}</div>}
       </div>
     </motion.article>
   );

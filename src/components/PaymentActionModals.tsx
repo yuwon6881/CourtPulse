@@ -23,7 +23,9 @@ const Figure: React.FC<{ label: string; value: string; tone?: string }> = ({
 }) => (
   <div className="min-w-0">
     <dt className="text-xs text-slate-500 dark:text-slate-400">{label}</dt>
-    <dd className={`font-score text-2xl break-all ${tone}`}>{value}</dd>
+    <dd className={`font-score ${value.length > 9 ? 'text-lg' : value.length > 7 ? 'text-xl' : 'text-2xl'} leading-8! whitespace-nowrap ${tone}`}>
+      {value}
+    </dd>
   </div>
 );
 

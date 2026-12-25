@@ -210,8 +210,8 @@ export const MemberPayments: React.FC<MemberPaymentsProps> = ({
 
   return (
     <div>
-      <div className="flex items-end justify-between gap-6">
-        <div className="min-w-0">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div>
           <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">
             {leadsWithPending ? 'To confirm' : nothingOpen ? 'Nothing owed' : 'Owes'}
           </p>

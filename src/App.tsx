@@ -6926,7 +6926,7 @@ export default function App() {
       <header className="sticky top-0 z-30 bg-[color-mix(in_oklab,var(--app-ground)_86%,transparent)] backdrop-blur-xl pt-[env(safe-area-inset-top)]">
         <div className="max-w-6xl mx-auto h-15 md:h-16 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0 flex-1">
-            <CourtPulseMark className="max-[359px]:hidden md:hidden size-8 shrink-0" />
+            <CourtPulseMark className="max-[22.5rem]:hidden md:hidden size-8 shrink-0" />
             {showTopClubSelectorOnTab ? (
               <div className="min-w-0 max-w-72 flex-1">
                 <StyledSelect
@@ -6985,7 +6985,7 @@ export default function App() {
                     : 'bg-blue-100/80 dark:bg-blue-400/14 text-blue-900 dark:text-blue-200 hover:bg-blue-200/70 dark:hover:bg-blue-400/22'
                 }`}
               >
-                <span className="max-[419px]:sr-only">{myUnpaidTotal > 0 ? 'Owe' : 'Pending'}</span>
+                <span className="max-[26.25rem]:sr-only">{myUnpaidTotal > 0 ? 'Owe' : 'Pending'}</span>
                 <NumberTicker
                   value={myUnpaidTotal > 0 ? myUnpaidTotal : myPendingTotal}
                   format={formatDebtAmount}

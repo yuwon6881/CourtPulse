@@ -55,7 +55,7 @@ export const StandingsList: React.FC<StandingsRowsProps> = ({ rows, viewerId, or
                 <span className="text-sm font-semibold text-slate-900 dark:text-white truncate">{p.name}</span>
                 {isSelf && <Badge inLine tone="brand">You</Badge>}
               </span>
-              <span className="flex items-center gap-2 mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-0.5 text-xs text-slate-600 dark:text-slate-400">
                 {played ? (
                   <>
                     <span className="font-mono whitespace-nowrap">
