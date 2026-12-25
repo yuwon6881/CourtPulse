@@ -418,8 +418,9 @@ export const EquipmentLockerView: React.FC<EquipmentLockerViewProps> = ({
                 <h2 className="text-base font-bold text-slate-900 dark:text-white">Care schedule</h2>
                 {canEdit ? (
                   <SegmentedControl
+                    size="sm"
                     fullWidth
-                    className="mt-3"
+                    className="mt-3 [&>button]:px-2"
                     options={PROFILE_OPTIONS}
                     value={activeProfilePreset}
                     onChange={handleSelectProfilePreset}

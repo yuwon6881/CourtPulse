@@ -40,14 +40,27 @@ export const SlidingIndicator: React.FC<SlidingIndicatorProps> = ({ activeKey, c
         return;
       }
       const at = offsetWithin(target, track);
+      const w = target.offsetWidth;
+      const h = target.offsetHeight;
+      const slides = placedFor.current !== null && placedFor.current !== key && !reduceMotion;
+      const moving = placedFor.current === key && (x.isAnimating() || width.isAnimating());
+      if (
+        placedFor.current === key &&
+        opacity.get() === 1 &&
+        !moving &&
+        x.get() === at.left &&
+        y.get() === at.top &&
+        width.get() === w &&
+        height.get() === h
+      ) {
+        return;
+      }
       const to = [
         [x, at.left],
         [y, at.top],
-        [width, target.offsetWidth],
-        [height, target.offsetHeight],
+        [width, w],
+        [height, h],
       ] as const;
-      const slides = placedFor.current !== null && placedFor.current !== key && !reduceMotion;
-      const moving = placedFor.current === key && (x.isAnimating() || width.isAnimating());
       placedFor.current = key;
       opacity.jump(1);
       to.forEach(([value, next]) => {
@@ -61,16 +74,21 @@ export const SlidingIndicator: React.FC<SlidingIndicatorProps> = ({ activeKey, c
   useLayoutEffect(() => {
     place(activeKey);
     const track = pillRef.current?.parentElement;
-    if (!track || typeof ResizeObserver === 'undefined') return;
-    // Labels, counts and fonts can change the widths without a new selection.
-    let first = true;
-    const observer = new ResizeObserver(() => {
-      if (first) first = false;
-      else place(activeKey);
-    });
-    observer.observe(track);
-    track.querySelectorAll('[data-indicator]').forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
+    if (!track) return;
+    // Labels, counts, fonts and sibling items can change positions without a new selection.
+    const resizeObserver =
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => place(activeKey));
+    if (resizeObserver) {
+      resizeObserver.observe(track);
+      track.querySelectorAll('[data-indicator]').forEach((el) => resizeObserver.observe(el));
+    }
+    const mutationObserver =
+      typeof MutationObserver === 'undefined' ? null : new MutationObserver(() => place(activeKey));
+    mutationObserver?.observe(track, { childList: true });
+    return () => {
+      resizeObserver?.disconnect();
+      mutationObserver?.disconnect();
+    };
   }, [activeKey, place]);
 
   return (

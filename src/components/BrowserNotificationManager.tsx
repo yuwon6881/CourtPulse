@@ -52,7 +52,9 @@ export const BrowserNotificationManager: React.FC<BrowserNotificationManagerProp
     if (isOn && unreadCount > 0) markAllRead();
   }, [isOn, unreadCount, markAllRead]);
 
-  useEffect(() => setPanelOpen(false), [activePlayer.id]);
+  useEffect(() => {
+    setPanelOpen(false);
+  }, [activePlayer.id]);
 
   useEffect(() => {
     if (!panelOpen) return;

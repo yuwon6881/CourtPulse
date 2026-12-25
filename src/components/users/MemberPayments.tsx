@@ -159,7 +159,7 @@ export const MemberPayments: React.FC<MemberPaymentsProps> = ({
         initial={false}
         animate="open"
         exit="closed"
-        className="group/bill overflow-hidden"
+        className="group/bill -mx-3 px-3 overflow-hidden"
       >
         <div className={`flex items-center gap-1 ${DIVIDER} group-first/bill:border-t-0`}>
           {canPick ? (
@@ -177,7 +177,7 @@ export const MemberPayments: React.FC<MemberPaymentsProps> = ({
           ) : (
             <div className="min-w-0 flex-1 min-h-16 py-3 flex items-center gap-3">{text}</div>
           )}
-          <ActionMenu label={`More for ${session.title}`} items={items} disabled={busy} className="-mr-2.5" />
+          <ActionMenu label={`More for ${session.title}`} items={items} disabled={busy} className="-mr-2" />
         </div>
       </motion.li>
     );
@@ -194,7 +194,7 @@ export const MemberPayments: React.FC<MemberPaymentsProps> = ({
           initial="closed"
           animate="open"
           exit="closed"
-          className="overflow-hidden -mx-2 px-2"
+          className="overflow-hidden -mx-3 px-3"
         >
           <div className="pt-6">
             <SectionHeader as="h3" title={title} count={bills.length} description={description} />
@@ -299,7 +299,7 @@ export const MemberPayments: React.FC<MemberPaymentsProps> = ({
                       amount={money(covered ? 0 : getRsvpCashPaid(rsvp))}
                     />
                   </div>
-                  <ActionMenu label={`More for ${session.title}`} items={items} disabled={busy} className="-mr-2.5" />
+                  <ActionMenu label={`More for ${session.title}`} items={items} disabled={busy} className="-mr-2" />
                 </li>
               );
             })}

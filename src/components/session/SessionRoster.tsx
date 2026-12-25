@@ -143,7 +143,7 @@ const RosterRow: React.FC<RosterRowProps> = ({ view, actions, showAttendance, sp
       <SegmentedControl
         size="sm"
         fullWidth
-        className="sm:w-fit"
+        className="@[34rem]:w-fit"
         options={[
           { value: 'present', label: 'Present' },
           { value: 'no_show', label: 'No-show' },
@@ -162,7 +162,7 @@ const RosterRow: React.FC<RosterRowProps> = ({ view, actions, showAttendance, sp
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.22, ease: EASE_OUT }}
-      className="flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-2.5 py-3 pl-4 pr-2 sm:pl-5 sm:pr-3 min-h-16"
+      className="flex flex-wrap @[34rem]:flex-nowrap items-center gap-x-3 gap-y-2.5 py-3 pl-4 pr-2 sm:pl-5 sm:pr-3 min-h-16"
     >
       <Avatar name={rsvp.playerName} seed={rsvp.playerId} className={noShow ? 'opacity-50' : ''} />
       <div className="min-w-0 flex-1">
@@ -182,10 +182,10 @@ const RosterRow: React.FC<RosterRowProps> = ({ view, actions, showAttendance, sp
       </div>
 
       {action && (
-        <div className="order-last basis-full pl-13 pr-2 max-sm:[&>*]:w-full sm:order-none sm:basis-auto sm:px-0 shrink-0">{action}</div>
+        <div className="order-last basis-full pl-13 pr-2 [&>*]:w-full @[34rem]:order-none @[34rem]:basis-auto @[34rem]:px-0 @[34rem]:[&>*]:w-auto shrink-0">{action}</div>
       )}
 
-      <div className="text-right shrink-0 sm:min-w-24">
+      <div className="text-right shrink-0 @[34rem]:min-w-24">
         <p className="text-sm font-semibold font-mono text-slate-900 dark:text-white">{view.shareLabel}</p>
         {status && (
           <p className={`text-2xs font-semibold whitespace-nowrap ${TONE_TEXT[status.tone]}`}>{status.label}</p>
@@ -319,7 +319,7 @@ export const SessionRoster: React.FC<SessionRosterProps> = ({
         />
       </div>
     ) : (
-      <ul className="surface overflow-hidden divide-y divide-slate-200/70 dark:divide-white/6">
+      <ul className="@container surface overflow-hidden divide-y divide-slate-200/70 dark:divide-white/6">
         <AnimatePresence initial={false} mode="popLayout">
           {visibleRows.map((view) => (
             <RosterRow

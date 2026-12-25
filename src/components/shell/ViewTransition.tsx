@@ -25,7 +25,9 @@ const variants: Variants = {
  */
 const ArriveAt: React.FC<{ top: number }> = ({ top }) => {
   const target = useRef(top);
-  useLayoutEffect(() => window.scrollTo({ top: target.current, behavior: 'instant' }), []);
+  useLayoutEffect(() => {
+    window.scrollTo({ top: target.current, behavior: 'instant' });
+  }, []);
   return null;
 };
 
