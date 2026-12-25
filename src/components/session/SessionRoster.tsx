@@ -1,12 +1,9 @@
 import React from 'react';
 import {
-  Banknote,
-  Check,
   Coins,
   Gift,
   Pencil,
   Search,
-  ShieldCheck,
   UserCheck,
   UserMinus,
   UserPlus,
@@ -21,12 +18,12 @@ import { ActionMenu, type ActionMenuItem } from '../ui/ActionMenu';
 import { Avatar } from '../ui/Avatar';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
-import { ChoiceChips } from '../ui/ChoiceChips';
 import { EmptyState } from '../ui/EmptyState';
 import { SegmentedControl, StyledInput } from '../ui/FormControls';
 import { EASE_OUT } from '../ui/motion';
 import { SectionHeader } from '../ui/PageHeader';
 import type { RosterRowView, RowTone } from './rosterRow';
+import { MenuSlot, SettlementList } from './SettlementList';
 
 const TONE_TEXT: Record<RowTone, string> = {
   neutral: 'text-slate-600 dark:text-slate-400',
@@ -41,7 +38,8 @@ export interface RosterActions {
   onMarkAttendance?: (rsvp: SessionRsvp, outcome: AttendanceOutcome) => void;
   onSetGuests?: (rsvp: SessionRsvp, guests: number) => void;
   onRemove?: (rsvp: SessionRsvp) => void;
-  onReceived?: (rsvp: SessionRsvp) => void;
+  /** The row can be marked as paid: it gets a tick, and the button under the open bills settles it. */
+  canReceive?: boolean;
   onNotReceived?: (rsvp: SessionRsvp) => void;
   onPartPayment?: (rsvp: SessionRsvp) => void;
   onWaive?: (rsvp: SessionRsvp) => void;
@@ -49,23 +47,16 @@ export interface RosterActions {
   onSettleAdjustment?: (rsvp: SessionRsvp) => void;
 }
 
-interface RosterRowProps {
-  view: RosterRowView;
-  actions: RosterActions;
-  /** Once play has started attendance is a visible switch; before that it is tucked into the menu. */
-  showAttendance: boolean;
-  spotsLeft: number;
-  busy: boolean;
-  /** Changes when rows join, leave or move. */
-  orderKey: string;
-}
-
-const RosterRow: React.FC<RosterRowProps> = ({ view, actions, showAttendance, spotsLeft, busy, orderKey }) => {
-  const { rsvp, guests, isSelf, status, detail, adjustment } = view;
+/** Everything behind a row's "more" button. */
+function rosterMenu(
+  view: RosterRowView,
+  actions: RosterActions,
+  { showAttendance, spotsLeft, busy }: { showAttendance: boolean; spotsLeft: number; busy: boolean }
+): ActionMenuItem[] {
+  const { rsvp, guests } = view;
   const noShow = rsvp.attendanceOutcome === 'no_show';
   const unsettled = view.paidStatus !== 'paid';
   const reported = view.paidStatus === 'pending_approval';
-
   const menu: ActionMenuItem[] = [];
   if (actions.onSetGuests) {
     const { onSetGuests } = actions;
@@ -124,26 +115,33 @@ const RosterRow: React.FC<RosterRowProps> = ({ view, actions, showAttendance, sp
       onSelect: () => onRemove(rsvp),
     });
   }
+  return menu;
+}
+
+interface RosterRowProps {
+  view: RosterRowView;
+  actions: RosterActions;
+  /** Once play has started attendance is a visible switch; before that it is tucked into the menu. */
+  showAttendance: boolean;
+  busy: boolean;
+  /** Changes when rows join, leave or move. */
+  orderKey: string;
+  menu: ActionMenuItem[];
+  /** Another row has a menu, so this one leaves its room. */
+  reserveMenu: boolean;
+}
+
+/** One player while the split is open: their estimate and, once play has begun, whether they turned up. */
+const RosterRow: React.FC<RosterRowProps> = ({ view, actions, showAttendance, busy, orderKey, menu, reserveMenu }) => {
+  const { rsvp, isSelf, status, detail } = view;
+  const noShow = rsvp.attendanceOutcome === 'no_show';
 
   const action =
-    adjustment?.kind && actions.onSettleAdjustment ? (
-      <Button size="sm" icon={<Check />} loading={busy} onClick={() => actions.onSettleAdjustment?.(rsvp)}>
-        {adjustment.kind === 'due' ? 'Extra collected' : 'Refunded'}
-      </Button>
-    ) : unsettled && actions.onReceived ? (
-      <Button
-        size="sm"
-        variant={reported ? 'tonal' : 'secondary'}
-        icon={<Check />}
-        onClick={() => actions.onReceived?.(rsvp)}
-      >
-        {reported ? 'Confirm' : 'Mark received'}
-      </Button>
-    ) : actions.onMarkAttendance && showAttendance ? (
+    actions.onMarkAttendance && showAttendance ? (
       <SegmentedControl
         size="sm"
         fullWidth
-        className="@[34rem]:w-fit"
+        className="@[34rem]:w-44"
         options={[
           { value: 'present', label: 'Present' },
           { value: 'no_show', label: 'No-show' },
@@ -186,25 +184,19 @@ const RosterRow: React.FC<RosterRowProps> = ({ view, actions, showAttendance, sp
       )}
 
       <div className="text-right shrink-0 @[34rem]:min-w-24">
-        <p className="text-sm font-semibold font-mono text-slate-900 dark:text-white">{view.shareLabel}</p>
+        <p className="text-base font-semibold font-mono text-slate-900 dark:text-white">{view.shareLabel}</p>
         {status && (
           <p className={`text-2xs font-semibold whitespace-nowrap ${TONE_TEXT[status.tone]}`}>{status.label}</p>
         )}
       </div>
-      {menu.length > 0 ? (
-        <ActionMenu label={`More actions for ${rsvp.playerName}`} items={menu} className="max-sm:-ml-2" />
-      ) : (
-        <span aria-hidden="true" className="w-1 sm:w-2 shrink-0" />
-      )}
+      <MenuSlot name={rsvp.playerName} items={menu} reserve={reserveMenu} busy={busy} />
     </motion.li>
   );
 };
 
-export type PaymentFilter = 'all' | 'pending_approval' | 'unpaid' | 'paid';
-
 interface SessionRosterProps {
   rows: RosterRowView[];
-  /** Rows left after search and payment filter. */
+  /** Rows left after the search. */
   visibleRows: RosterRowView[];
   actionsFor: (view: RosterRowView) => RosterActions;
   isRowBusy: (view: RosterRowView) => boolean;
@@ -215,14 +207,14 @@ interface SessionRosterProps {
   notComing: string[];
   search: string;
   onSearch: (value: string) => void;
-  paymentFilter: PaymentFilter;
-  /** Counts for the payment filter; null hides it. */
-  paymentCounts: { pending: number; unpaid: number; paid: number } | null;
-  onPaymentFilter: (value: PaymentFilter) => void;
+  /** The split is final. */
+  isFinal: boolean;
+  /** The viewer collects the money: a final split is sorted by what is left to do. */
+  sorted: boolean;
+  money: (amount: number) => string;
   onAddPlayer?: () => void;
-  onConfirmAll?: () => void;
-  confirmAllCount: number;
-  confirmingAll: boolean;
+  /** Marks these bills as paid; resolves to whether it was saved. A failure has already been reported. */
+  onReceive?: (rsvps: SessionRsvp[]) => Promise<boolean>;
 }
 
 /** Everyone in the session, what each pays, and the host's actions on each of them. */
@@ -237,47 +229,28 @@ export const SessionRoster: React.FC<SessionRosterProps> = ({
   notComing,
   search,
   onSearch,
-  paymentFilter,
-  paymentCounts,
-  onPaymentFilter,
+  isFinal,
+  sorted,
+  money,
   onAddPlayer,
-  onConfirmAll,
-  confirmAllCount,
-  confirmingAll,
-}) => (
-  <section aria-label="Players" className="space-y-3">
-    <SectionHeader
-      title="Players"
-      count={rows.length}
-      description={hint}
-      action={
-        onConfirmAll && confirmAllCount > 0 ? (
-          <Button size="sm" variant="tonal" icon={<ShieldCheck />} loading={confirmingAll} onClick={onConfirmAll}>
-            Confirm all {confirmAllCount} reported
-          </Button>
-        ) : onAddPlayer ? (
-          <Button size="sm" icon={<UserPlus />} onClick={onAddPlayer}>
+  onReceive,
+}) => {
+  const listed = visibleRows.map((view) => {
+    const actions = actionsFor(view);
+    const busy = isRowBusy(view);
+    return { view, actions, busy, menu: rosterMenu(view, actions, { showAttendance, spotsLeft, busy }) };
+  });
+  const reserveMenu = listed.some((row) => row.menu.length > 0);
+  const orderKey = visibleRows.map((row) => row.rsvp.id).join();
+
+  return (
+    <section aria-label="Players" className="space-y-3">
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+        <SectionHeader title="Players" count={rows.length} description={hint} className="min-w-0 flex-1 basis-40" />
+        {onAddPlayer && (
+          <Button size="sm" icon={<UserPlus />} className="sm:order-last" onClick={onAddPlayer}>
             Add player
           </Button>
-        ) : undefined
-      }
-    />
-
-    {(paymentCounts || rows.length >= 6) && (
-      <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
-        {paymentCounts && (
-          <ChoiceChips<PaymentFilter>
-            label="Which players"
-            className="max-sm:[&>button]:px-2.5"
-            options={[
-              { value: 'all', label: 'All' },
-              { value: 'unpaid', label: 'Unpaid', count: paymentCounts.unpaid },
-              { value: 'pending_approval', label: 'Reported', count: paymentCounts.pending },
-              { value: 'paid', label: 'Settled', count: paymentCounts.paid },
-            ]}
-            value={paymentFilter}
-            onChange={onPaymentFilter}
-          />
         )}
         {rows.length >= 6 && (
           <StyledInput
@@ -291,55 +264,56 @@ export const SessionRoster: React.FC<SessionRosterProps> = ({
           />
         )}
       </div>
-    )}
 
-    {rows.length === 0 ? (
-      <div className="surface">
-        <EmptyState size="inline" icon={<Users />} title="Nobody is in yet">
-          The first player to join shows up here.
-        </EmptyState>
-      </div>
-    ) : visibleRows.length === 0 ? (
-      <div className="surface">
-        <EmptyState
-          size="inline"
-          icon={paymentFilter === 'all' ? <Search /> : <Banknote />}
-          title={search.trim() ? `Nobody matches "${search.trim()}"` : 'Nobody in this group'}
-          action={
-            <Button
-              size="sm"
-              onClick={() => {
-                onPaymentFilter('all');
-                onSearch('');
-              }}
-            >
-              Show everyone
-            </Button>
-          }
+      {rows.length === 0 ? (
+        <div className="surface">
+          <EmptyState size="inline" icon={<Users />} title="Nobody is in yet">
+            The first player to join shows up here.
+          </EmptyState>
+        </div>
+      ) : visibleRows.length === 0 ? (
+        <div className="surface">
+          <EmptyState
+            size="inline"
+            icon={<Search />}
+            title={`Nobody matches "${search.trim()}"`}
+            action={
+              <Button size="sm" onClick={() => onSearch('')}>
+                Show everyone
+              </Button>
+            }
+          />
+        </div>
+      ) : isFinal ? (
+        <SettlementList
+          rows={listed}
+          sorted={sorted}
+          partial={visibleRows.length < rows.length}
+          reserveMenu={reserveMenu}
+          money={money}
+          onReceive={onReceive}
         />
-      </div>
-    ) : (
-      <ul className="@container surface overflow-hidden divide-y divide-slate-200/70 dark:divide-white/6">
-        <AnimatePresence initial={false} mode="popLayout">
-          {visibleRows.map((view) => (
-            <RosterRow
-              key={view.rsvp.id}
-              view={view}
-              actions={actionsFor(view)}
-              showAttendance={showAttendance}
-              spotsLeft={spotsLeft}
-              busy={isRowBusy(view)}
-              orderKey={visibleRows.map((row) => row.rsvp.id).join()}
-            />
-          ))}
-        </AnimatePresence>
-      </ul>
-    )}
+      ) : (
+        <ul className="@container surface overflow-hidden divide-y divide-slate-200/70 dark:divide-white/6">
+          <AnimatePresence initial={false} mode="popLayout">
+            {listed.map((row) => (
+              <RosterRow
+                key={row.view.rsvp.id}
+                {...row}
+                showAttendance={showAttendance}
+                orderKey={orderKey}
+                reserveMenu={reserveMenu}
+              />
+            ))}
+          </AnimatePresence>
+        </ul>
+      )}
 
-    {notComing.length > 0 && (
-      <p className="px-1 text-xs text-slate-600 dark:text-slate-400">
-        Not coming, no charge: {notComing.join(', ')}
-      </p>
-    )}
-  </section>
-);
+      {notComing.length > 0 && (
+        <p className="px-1 text-xs text-slate-600 dark:text-slate-400">
+          Not coming, no charge: {notComing.join(', ')}
+        </p>
+      )}
+    </section>
+  );
+};

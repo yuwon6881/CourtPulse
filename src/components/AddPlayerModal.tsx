@@ -182,7 +182,7 @@ export const AddPlayerModal: React.FC<AddPlayerModalProps> = ({
         />
 
         {found.length === 0 ? (
-          <EmptyState icon={<Search />} title={search ? 'Nobody found' : 'No members yet'}>
+          <EmptyState size="inline" icon={<Search />} title={search ? 'Nobody found' : 'No members yet'}>
             {search ? `No club member matches “${search.trim()}”.` : 'Invite people to the club first.'}
           </EmptyState>
         ) : (
@@ -261,9 +261,9 @@ export const AddPlayerModal: React.FC<AddPlayerModalProps> = ({
               initial="closed"
               animate="open"
               exit="closed"
-              className="overflow-hidden"
+              className="overflow-hidden -mt-4"
             >
-              <div className="space-y-3">
+              <div className="space-y-3 pt-4">
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-slate-900 dark:text-white">Guests</p>

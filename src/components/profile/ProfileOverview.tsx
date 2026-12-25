@@ -11,7 +11,8 @@ import { SessionLine } from './SessionLine';
 interface RecentMatchesProps {
   matches: BadmintonMatch[];
   playerId: string;
-  playerName: string;
+  /** "you" or the player's name, with the verb that fits. */
+  whoPlays: string;
   sessionById: Map<string, Session>;
   onSeeAll: () => void;
 }
@@ -21,7 +22,7 @@ const PREVIEW_COUNT = 4;
 export const RecentMatches: React.FC<RecentMatchesProps> = ({
   matches,
   playerId,
-  playerName,
+  whoPlays,
   sessionById,
   onSeeAll,
 }) => (
@@ -38,7 +39,7 @@ export const RecentMatches: React.FC<RecentMatchesProps> = ({
     />
     {matches.length === 0 ? (
       <p className="text-xs text-slate-600 dark:text-slate-400 mt-1.5">
-        Results appear here once {playerName} plays a scored match.
+        Results appear here once {whoPlays} a scored match.
       </p>
     ) : (
       <ul className="-mb-2 mt-1 divide-y divide-slate-200/70 dark:divide-white/6">

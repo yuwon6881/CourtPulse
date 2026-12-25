@@ -8,6 +8,7 @@ import type {
   Player,
   PlayerBenefitWallet,
   Session,
+  SessionRsvp,
 } from '../types';
 import {
   buildShareableClubAndSessionUrl,
@@ -29,10 +30,12 @@ import { ClubSettingsPanel } from './clubs/ClubSettingsPanel';
 import { CreateClubModal, type NewClubData } from './clubs/CreateClubModal';
 import { JoinRequests } from './clubs/JoinRequests';
 import { MemberWalletModal } from './clubs/MemberWalletModal';
+import { listWalletBills } from '../utils/walletChange';
 import type { ClubSettingsUpdates } from './clubs/useClubSettingsForm';
 import { ViewTransition } from './shell/ViewTransition';
 import { FormAlertBanner } from './ui/FormControls';
 import { Toast } from './ui/Toast';
+import { useWalletChange, type ChangeWallet } from './wallet/WalletChangeDialog';
 
 interface AdminClubAndPolicySettingsProps {
   clubs: Club[];
@@ -41,6 +44,7 @@ interface AdminClubAndPolicySettingsProps {
   activeClub: Club;
   players: Player[];
   sessions: Session[];
+  rsvps: SessionRsvp[];
   activePlayer: Player;
   activePlayerDebts?: OutstandingDebtItem[];
   walletsMap?: Record<string, PlayerBenefitWallet>;
@@ -62,11 +66,7 @@ interface AdminClubAndPolicySettingsProps {
   onUpdateClubSettings?: (clubId: string, updates: ClubSettingsUpdates) => Promise<boolean | void>;
   onTriggerClubJoinPromptPreview?: (clubId: string) => void;
   onOpenUsersDirectory?: () => void;
-  onUpdatePlayerWallet?: (
-    playerId: string,
-    updates: Partial<PlayerBenefitWallet>,
-    clubId?: string
-  ) => Promise<void>;
+  onChangeWallet?: ChangeWallet;
 }
 
 /** Clubs: the ones I am in, the ones I could join, and each club's own page. */
@@ -76,6 +76,7 @@ export const AdminClubAndPolicySettings: React.FC<AdminClubAndPolicySettingsProp
   unjoinedClubs,
   players,
   sessions,
+  rsvps,
   activePlayer,
   activePlayerDebts = [],
   walletsMap,
@@ -94,7 +95,7 @@ export const AdminClubAndPolicySettings: React.FC<AdminClubAndPolicySettingsProp
   onCreateNewClub,
   onUpdateClubSettings,
   onTriggerClubJoinPromptPreview,
-  onUpdatePlayerWallet,
+  onChangeWallet,
 }) => {
   const isSiteAdmin = permissionTier === 'admin';
   const isClubOwnerTier = permissionTier === 'club_owner';
@@ -178,6 +179,24 @@ export const AdminClubAndPolicySettings: React.FC<AdminClubAndPolicySettingsProp
     walletPlayer && openClub
       ? { player: walletPlayer, club: openClub, wallet: getPlayerClubWallet(walletPlayer, openClub.id, walletsMap) }
       : null;
+  const walletChange = useWalletChange(
+    walletTarget && onChangeWallet
+      ? {
+          ...walletTarget,
+          bills: listWalletBills({
+            playerId: walletTarget.player.id,
+            clubId: walletTarget.club.id,
+            sessions,
+            rsvps,
+          }),
+          onChange: onChangeWallet,
+          onDone: (message) => {
+            setWalletPlayerId(null);
+            showToast(message);
+          },
+        }
+      : null
+  );
 
   const runConfirmed = async (step: PendingClubStep) => {
     setPending(null);
@@ -255,7 +274,7 @@ export const AdminClubAndPolicySettings: React.FC<AdminClubAndPolicySettingsProp
               members={members}
               activePlayerId={activePlayer.id}
               walletsMap={walletsMap}
-              onEditWallet={ownsIt && onUpdatePlayerWallet ? (player) => setWalletPlayerId(player.id) : undefined}
+              onEditWallet={ownsIt && onChangeWallet ? (player) => setWalletPlayerId(player.id) : undefined}
               onRemoveMember={
                 manages && onRemoveMemberFromClub
                   ? (player) => {
@@ -339,10 +358,9 @@ export const AdminClubAndPolicySettings: React.FC<AdminClubAndPolicySettingsProp
       <MemberWalletModal
         target={walletTarget}
         onClose={() => setWalletPlayerId(null)}
-        onSave={async (playerId, updates, clubId) => {
-          await onUpdatePlayerWallet?.(playerId, updates, clubId);
-        }}
+        onRequest={walletChange.request}
       />
+      {walletChange.dialog}
 
       <ChangeOwnerModal
         club={changingOwner ? openClub : null}

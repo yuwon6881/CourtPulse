@@ -71,7 +71,7 @@ export const JoinRequests: React.FC<JoinRequestsProps> = ({
                     </p>
                   </div>
                   <div className="flex items-center gap-2 max-sm:w-full max-sm:[&>button]:flex-1 max-sm:[&>button]:h-11">
-                    <Button size="sm" onClick={() => onReject(request.id)}>
+                    <Button size="sm" disabled={approvingId === request.id} onClick={() => onReject(request.id)}>
                       Decline
                     </Button>
                     <Button

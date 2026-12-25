@@ -1,5 +1,6 @@
 import React, { useLayoutEffect, useRef } from 'react';
 import { AnimatePresence, motion, type Variants } from 'motion/react';
+import { scrollPageTo } from '../../utils/scrollPage';
 import { EASE_OUT } from '../ui/motion';
 
 interface ViewTransitionProps {
@@ -26,7 +27,7 @@ const variants: Variants = {
 const ArriveAt: React.FC<{ top: number }> = ({ top }) => {
   const target = useRef(top);
   useLayoutEffect(() => {
-    window.scrollTo({ top: target.current, behavior: 'instant' });
+    scrollPageTo(target.current);
   }, []);
   return null;
 };

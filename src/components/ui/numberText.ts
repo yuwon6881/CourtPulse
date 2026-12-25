@@ -10,3 +10,9 @@ export function numberFromText(text: string, integer: boolean): number {
 export function shownNumberText(typed: string | null, value: number, integer: boolean): string {
   return typed !== null && numberFromText(typed, integer) === value ? typed : String(value);
 }
+
+/** For an optional field with a usual value: only an empty field falls back to it, a typed 0 stays 0. */
+export function numberOr(text: string, fallback: number): number {
+  const n = Number(text);
+  return text.trim() === '' || Number.isNaN(n) ? fallback : n;
+}

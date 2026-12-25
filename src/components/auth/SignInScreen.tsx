@@ -265,9 +265,10 @@ export const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
                   initial="closed"
                   animate="open"
                   exit="closed"
-                  className="overflow-hidden -mx-1 px-1 pb-0.5"
+                  className="overflow-hidden -mx-1 px-1 mb-0"
                 >
                   <StyledInput
+                    containerClassName="pb-4"
                     id="auth-name-input"
                     label="Your name"
                     type="text"

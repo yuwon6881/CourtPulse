@@ -66,6 +66,10 @@ When writing a prompt for Gemini, include this block verbatim:
 
 - Order applied at finalize: VIP waiver (covers guests too) -> one Free Session Pass -> credit. A pass covers only
   the player's own seat; the guests' share (even per-head split) stays payable and credit may meet it.
+- That order applies to a new bill only. Once a bill is out, a pass, credit or a waiver reaches it only when the
+  organiser ticks it (`src/utils/walletChange.ts`, asked by `useWalletChange` wherever a wallet can be edited). Topping
+  up, recalculating or editing attendance never spends a kept pass or credit on an unpaid bill, and turning VIP off
+  bills nothing again. Each ticked bill is saved only if it still comes out the way the organiser was shown.
 - Nothing is billed before the host finalizes. Cash/PayNow a player paid or reported is never wiped by a
   recalculation, attendance edit or reopen (see `getRsvpAdjustment`).
 - Ledger writes are one Firestore transaction per RSVP+wallet pair (`src/utils/walletTransactionsCore.ts`), computed

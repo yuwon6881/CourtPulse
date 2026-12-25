@@ -161,7 +161,6 @@ import {
   saveClubPaymentDetails,
   savePlayerWalletsMap,
   saveRsvpGuestsMap,
-  settlePlayerExistingUnpaidRsvpsWithWallet,
   evaluateFinalizeReadiness,
   validateBadmintonMatchScores,
 } from './utils/badmintonLogic';
@@ -186,11 +185,19 @@ import {
   EMPTY_WALLET,
   rsvpFromDocData,
   friendlyWriteError,
+  normalizeWallet,
   rowNeedsLedgerWork,
   rsvpLedgerChanged,
   walletsEqual,
-  WalletUpdate,
 } from './utils/walletLedger';
+import {
+  computeWalletBillUse,
+  computeWalletTakeBack,
+  listWalletBills,
+  planWalletChange,
+  type WalletChange,
+  type WalletChangeResult,
+} from './utils/walletChange';
 import {
   runRsvpWalletPairs,
   updateClubWalletTransactional,
@@ -233,6 +240,7 @@ import { SettingsView } from './components/SettingsView';
 import { EquipmentLockerView } from './components/EquipmentLockerView';
 import { BrowserNotificationManager } from './components/BrowserNotificationManager';
 import { PastUnfinalizedSessionModal } from './components/PastUnfinalizedSessionModal';
+import { isWaitingForClubData } from './utils/clubDataWait';
 import {
   canDeleteSessionWithPermission,
   getOwnerPastUnfinalizedSessions,
@@ -790,6 +798,11 @@ export default function App() {
   // must not start earlier: an empty list would be saved as the baseline and every existing RSVP
   // would then look newly joined.
   const [clubDataLoaded, setClubDataLoaded] = useState(false);
+  // Stays true while the lists are fetched again after joining or leaving a club.
+  const [clubDataSeen, setClubDataSeen] = useState(false);
+  useEffect(() => {
+    if (clubDataLoaded) setClubDataSeen(true);
+  }, [clubDataLoaded]);
   // True once the server has answered for this account's clubs. Alerts wait for it too: a session of a
   // club that is not there yet would be skipped now and look brand new later.
   const [clubsLoaded, setClubsLoaded] = useState(false);
@@ -1119,6 +1132,7 @@ export default function App() {
     setIsAdminDoc(false);
     setPlayersLoaded(false);
     setClubDataLoaded(false);
+    setClubDataSeen(false);
     setClubsLoaded(false);
     setWalletsLoaded(false);
     setDataError(null);
@@ -2494,6 +2508,8 @@ export default function App() {
 
   const effectiveClubId = (() => {
     if (isAllClubsAllowedOnTab && activeClubId === 'all') return 'all';
+    // With no club at all, activeClub is only a placeholder
+    if (clubs.length === 0) return 'none';
     if (activeTab === 'sessions') {
       if (activeClub && sessionTabClubs.some((c) => c.id === activeClub.id)) {
         return activeClub.id;
@@ -5777,99 +5793,120 @@ export default function App() {
     return { ok: true };
   };
 
-  // Club Owner ONLY: Top up member credit balance, grant free session passes, or toggle complete fee waiver for a specific club
-  const handleUpdatePlayerWallet = async (
+  // Club manager: change a member's credit, free passes or VIP waiver in one club, and pay the bills
+  // the manager ticked for it. No other bill is touched. A failure has already been reported.
+  const handleChangePlayerWallet = async (
     playerId: string,
-    updates: WalletUpdate,
-    targetClubId?: string
-  ): Promise<void> => {
-    const resolvedClubId =
-      targetClubId ||
-      (effectiveClubId !== 'all'
-        ? effectiveClubId
-        : myOwnedClub?.id || activeClub?.id || 'club_bintang_prime');
-
+    change: WalletChange,
+    clubId: string
+  ): Promise<WalletChangeResult> => {
     // The rules let any club manager (owner OR admin) write wallets, so the gate matches them
-    if (!canManageClubById(resolvedClubId)) {
+    if (!canManageClubById(clubId)) {
       reportActionError('Only the club owner or an admin can change a member wallet.');
-      return;
+      return { ok: false, walletSaved: false };
     }
-
-    const walletKey = makeClubWalletKey(resolvedClubId, playerId);
-    const existing = playerWalletsMap[walletKey] || {
-      creditBalance: 0,
-      freeSessionPasses: 0,
-      waiveAllFees: false,
-    };
-    // Optimistic value only: the real edit is applied to the SERVER wallet in a transaction
-    const updatedWallet = applyWalletUpdate(existing, updates);
-
-    // Automatically settle or reverse any finalized RSVPs for this member in THIS club using their updated waiver, passes, or credit
-    const settled = settlePlayerExistingUnpaidRsvpsWithWallet({
-      playerId,
-      clubId: resolvedClubId,
-      wallet: updatedWallet,
-      rsvps: rsvpsRef.current,
-      sessions,
+    const walletKey = makeClubWalletKey(clubId, playerId);
+    const existing = normalizeWallet(playerWalletsMap[walletKey]);
+    const plan = planWalletChange({
+      wallet: existing,
+      update: change.update,
+      bills: listWalletBills({ playerId, clubId, sessions, rsvps: rsvpsRef.current }),
+      picks: change.uses.map((u) => u.rsvpId),
     });
-
-    const modifiedById = new Map(settled.modifiedRsvps.map((r) => [r.id, r]));
-    const local = applyLocalLedger(modifiedById, {
-      [walletKey]: settled.remainingWallet,
-    });
-
+    // Shown at once; the real edit is applied to the SERVER wallet and rows below
+    const local = applyLocalLedger(plan.rows, { [walletKey]: plan.walletAfter });
     if (!user) {
-      savePlayerWalletsMap({
-        ...playerWalletsMap,
-        [walletKey]: settled.remainingWallet,
-      });
-      return;
+      savePlayerWalletsMap({ ...playerWalletsMap, [walletKey]: plan.walletAfter });
+      return { ok: true };
     }
 
-    let savedWallet: PlayerBenefitWallet;
-    try {
-      // 1) Wallet edit on the server value (delta / clamp applied inside the transaction)
-      savedWallet = await updateClubWalletTransactional({
-        clubId: resolvedClubId,
-        playerId,
-        uid: user.uid,
-        update: updates,
-      });
-    } catch (err) {
-      local.settle();
-      reportActionError(`Wallet was not updated. ${friendlyWriteError(err)}`);
-      return;
+    let savedWallet: PlayerBenefitWallet | undefined;
+    if (!walletsEqual(existing, applyWalletUpdate(existing, change.update))) {
+      try {
+        savedWallet = await updateClubWalletTransactional({
+          clubId,
+          playerId,
+          uid: user.uid,
+          update: change.update,
+        });
+      } catch (err) {
+        local.settle();
+        reportActionError(`Wallet was not updated. ${friendlyWriteError(err)}`);
+        return { ok: false, walletSaved: false };
+      }
     }
 
-    // 2) Re-settle this member's finalized debts one RSVP+wallet pair at a time, oldest first,
-    // on server data. They share the wallet document, so they run strictly in sequence.
-    const sessionById = new Map(sessions.map((s) => [s.id, s]));
-    const candidates = [...settled.modifiedRsvps].sort((a, b) =>
-      (sessionById.get(a.sessionId)?.sessionDate || '').localeCompare(
-        sessionById.get(b.sessionId)?.sessionDate || ''
-      )
-    );
-    const tasks: RsvpWalletPairTask[] = candidates.map((r) => ({
-      rsvpId: r.id,
-      clubId: r.clubId,
-      playerId: r.playerId,
-      requireFinalizedSessionId: r.sessionId,
-      compute: (serverRsvp, serverWallet) =>
-        computeRsvpWalletPair({
-          serverRsvp,
-          serverWallet,
-          finalizeSplit: true,
-        }),
-    }));
+    // The bills share the wallet document, so they run one after another. Each is only paid if it still
+    // comes out the way the manager was shown.
+    const rowById = new Map(rsvpsRef.current.map((r) => [r.id, r]));
+    const tasks: RsvpWalletPairTask[] = change.uses.flatMap(({ rsvpId, expected }) => {
+      const row = rowById.get(rsvpId);
+      if (!row || row.playerId !== playerId || row.clubId !== clubId) return [];
+      return [
+        {
+          rsvpId,
+          clubId,
+          playerId,
+          requireFinalizedSessionId: row.sessionId,
+          compute: (serverRsvp, serverWallet) =>
+            computeWalletBillUse({ serverRsvp, serverWallet, choice: change.choice, expected }),
+        },
+      ];
+    });
     const batch = await runRsvpWalletPairs(tasks, user.uid, 1);
-    local.settle(batch, { [walletKey]: savedWallet });
-    if (batch.failed.length > 0) {
-      // Server wallet is saved; any unsettled debt is picked up by the next wallet change or
-      // Recalculate.
+    local.settle(batch, savedWallet ? { [walletKey]: savedWallet } : undefined);
+    // A bill whose session was reopened or deleted meanwhile is skipped, not refused
+    const unpaid = change.uses.filter((u) => batch.outcomes.get(u.rsvpId)?.status !== 'updated').length;
+    if (unpaid > 0) {
+      const why = batch.failed[0]?.message ?? 'the session was reopened or removed just now';
       reportActionError(
-        `Wallet saved, but ${batch.failed.length} of ${batch.total} outstanding fees could not be settled yet (${batch.failed[0].message}). Update the wallet again to retry.`
+        `${savedWallet ? 'The wallet is saved, but ' : ''}${
+          change.uses.length === 1 ? 'the bill is' : `${unpaid} of ${change.uses.length} bills are`
+        } still unpaid: ${why}.`
       );
+      return { ok: false, walletSaved: true };
     }
+    return { ok: true };
+  };
+
+  // Club manager: takes a pass, credit or VIP waiver back off a bill. It goes back to the wallet and
+  // the member owes what they have not paid in money.
+  const handleTakeBackWalletUse = async (rsvpId: string): Promise<boolean> => {
+    const target = rsvpsRef.current.find((r) => r.id === rsvpId);
+    if (!target || !canManageClubById(target.clubId)) return false;
+    const walletKey = makeClubWalletKey(target.clubId, target.playerId);
+    const compute = (serverRsvp: SessionRsvp, serverWallet: PlayerBenefitWallet) =>
+      computeWalletTakeBack({ serverRsvp, serverWallet });
+    let local: LocalLedger;
+    try {
+      const pair = compute(target, normalizeWallet(playerWalletsMap[walletKey]));
+      local = applyLocalLedger(new Map([[rsvpId, pair.rsvp]]), { [walletKey]: pair.wallet });
+      if (!user) {
+        savePlayerWalletsMap({ ...playerWalletsMap, [walletKey]: pair.wallet });
+        return true;
+      }
+    } catch {
+      return false;
+    }
+    const batch = await runRsvpWalletPairs(
+      [
+        {
+          rsvpId,
+          clubId: target.clubId,
+          playerId: target.playerId,
+          requireFinalizedSessionId: target.sessionId,
+          compute,
+        },
+      ],
+      user.uid
+    );
+    local.settle(batch);
+    if (batch.outcomes.get(rsvpId)?.status !== 'updated') {
+      const why = batch.failed[0]?.message ?? 'the session was reopened or removed just now';
+      reportActionError(`Nothing was taken back: ${why}.`);
+      return false;
+    }
+    return true;
   };
 
   // Club manager: an adjustment (extra cash collected, or a refund handed back) after a share
@@ -6867,8 +6904,15 @@ export default function App() {
       !clubJoinModalClubId &&
       ownerPastUnfinalized.length > 0
   );
-  const waitingForClubData =
-    Boolean(user) && !clubDataLoaded && activeTab !== 'gear' && activeTab !== 'settings';
+  const waitingForClubData = isWaitingForClubData({
+    signedIn: Boolean(user),
+    dataLoaded: clubDataLoaded,
+    seenBefore: clubDataSeen,
+    sessionCount: sessions.length,
+    // A site admin's first clubs may still have to be created, so their list is not waited for
+    clubsLoaded: clubsLoaded || isAdminAccount,
+    clubCount: clubs.length,
+  });
 
   return (
     <div className="min-h-dvh flex flex-col text-slate-900 dark:text-slate-100 md:pl-20 lg:pl-60 pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-12">
@@ -6913,7 +6957,7 @@ export default function App() {
               </div>
             ) : (
               <span className="px-2 md:px-0 text-sm font-semibold text-slate-900 dark:text-white truncate">
-                {memberClubs.length === 0 && effectiveTier !== 'admin'
+                {clubs.length === 0 || (memberClubs.length === 0 && effectiveTier !== 'admin')
                   ? 'CourtPulse'
                   : activeClub?.name || 'CourtPulse'}
               </span>
@@ -7065,7 +7109,7 @@ export default function App() {
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-6">
         <ViewTransition viewKey={activeTab} depth={activeTab === 'rsvp' ? 1 : 0}>
             {/* What you owe arrives and leaves with Sessions, so it never pushes another view up or down */}
-            {activeTab === 'sessions' && activeClub && activePlayer && (
+            {activeTab === 'sessions' && !waitingForClubData && activeClub && activePlayer && (
               <BalanceSummary
                 activeClub={activeClub}
                 clubs={clubs}
@@ -7073,7 +7117,8 @@ export default function App() {
                 onOpen={() => setPaymentModalOpen(true)}
               />
             )}
-            {waitingForClubData && <PageSkeleton />}
+            {/* A session page brings its own loading shapes; gear and settings need no club data */}
+            {waitingForClubData && !['rsvp', 'gear', 'settings'].includes(activeTab) && <PageSkeleton />}
             {!waitingForClubData &&
               ((activeTab === 'sessions' && !sessionsViewClub) ||
                 ((activeTab === 'rsvp' || activeTab === 'leaderboard') &&
@@ -7101,7 +7146,7 @@ export default function App() {
                 </EmptyState>
               )}
 
-            {activeTab === 'sessions' && sessionsViewClub && (
+            {activeTab === 'sessions' && !waitingForClubData && sessionsViewClub && (
               <SessionsOverviewAndQuickOrganize
                 activeClub={sessionsViewClub}
                 clubs={sessionTabClubs}
@@ -7154,7 +7199,7 @@ export default function App() {
 
             {activeTab === 'rsvp' &&
               activeClub &&
-              (effectiveClubId !== 'none' || (Boolean(user) && !clubDataLoaded)) &&
+              (effectiveClubId !== 'none' || waitingForClubData) &&
               (() => {
                 const selectedSess =
                   clubSessions.find((s) => s.id === selectedSessionId) ||
@@ -7228,6 +7273,7 @@ export default function App() {
               })()}
 
             {activeTab === 'leaderboard' &&
+              !waitingForClubData &&
               effectiveClubId !== 'none' &&
               showStandingsNav && (
               <LeaderboardAndTierView
@@ -7239,7 +7285,7 @@ export default function App() {
               />
             )}
 
-            {activeTab === 'profile' && activeClub && activePlayer && (
+            {activeTab === 'profile' && !waitingForClubData && activeClub && activePlayer && (
               <PlayerProfileAndHistoryView
                 activePlayer={activePlayer}
                 inspectedPlayerId={inspectedPlayerId}
@@ -7265,8 +7311,10 @@ export default function App() {
                 onNotifyPaymentSentAllForPlayer={
                   handleNotifyPaymentSentAllForPlayer
                 }
-                onUpdatePlayerWallet={handleUpdatePlayerWallet}
+                onChangeWallet={handleChangePlayerWallet}
+                onTakeBackWalletUse={handleTakeBackWalletUse}
                 onOpenGearLocker={handleOpenGearLocker}
+                onBrowseClubs={() => handleSelectNavItem('clubs')}
                 onOpenSessionDetail={(sessionId, openPayInfo) => {
                   const targetSess = sessions.find((s) => s.id === sessionId);
                   if (targetSess) {
@@ -7293,7 +7341,7 @@ export default function App() {
               />
             )}
 
-            {activeTab === 'clubs' && activeClub && (
+            {activeTab === 'clubs' && !waitingForClubData && activeClub && (
               <AdminClubAndPolicySettings
                 clubs={clubs}
                 userJoinedClubs={userJoinedClubs}
@@ -7301,6 +7349,7 @@ export default function App() {
                 activeClub={activeClub}
                 players={players}
                 sessions={sessions}
+                rsvps={rsvps}
                 activePlayer={activePlayer}
                 activePlayerDebts={activePlayerDebts}
                 walletsMap={playerWalletsMap}
@@ -7331,11 +7380,12 @@ export default function App() {
                 onOpenUsersDirectory={
                   canManageFunds ? () => setActiveTab('users') : undefined
                 }
-                onUpdatePlayerWallet={handleUpdatePlayerWallet}
+                onChangeWallet={handleChangePlayerWallet}
               />
             )}
 
             {activeTab === 'users' &&
+              !waitingForClubData &&
               canManageFunds &&
               (activeClub || myOwnedClub || clubs[0]) &&
               (() => {
@@ -7405,7 +7455,8 @@ export default function App() {
                       setSelectedSessionId(sessionId);
                       setActiveTab('rsvp');
                     }}
-                    onUpdatePlayerWallet={handleUpdatePlayerWallet}
+                    onChangeWallet={handleChangePlayerWallet}
+                onTakeBackWalletUse={handleTakeBackWalletUse}
                   />
                   </>
                 );

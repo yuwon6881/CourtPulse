@@ -74,7 +74,13 @@ export const WalletBalance: React.FC<WalletBalanceProps> = ({
             }`}
           />
           <p className="text-xs text-slate-600 dark:text-slate-400 mt-2">
-            {owes ? `For ${plural(unpaid.count, 'session')}` : 'Every session here is settled.'}
+            {owes
+              ? `For ${plural(unpaid.count, 'session')}`
+              : pending.count > 0
+              ? 'Nothing more to pay right now.'
+              : paid.count > 0
+              ? 'Every session here is settled.'
+              : 'No bills here yet.'}
           </p>
           {otherClubsUnpaid && (
             <Badge tone="warning" className="mt-2">
@@ -108,7 +114,11 @@ export const WalletBalance: React.FC<WalletBalanceProps> = ({
         />
         <Stat
           label="Showed up"
-          value={`${attendance.reliabilityRate}%`}
+          value={
+            attendance.attended + attendance.noShows + attendance.lateOuts > 0
+              ? `${attendance.reliabilityRate}%`
+              : '–'
+          }
           detail={
             attendance.noShows > 0
               ? plural(attendance.noShows, 'no-show')

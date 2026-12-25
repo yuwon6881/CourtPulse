@@ -95,7 +95,7 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
                 {ordinal(player.rank)} of {totalPlayers}
               </p>
             )}
-            <p className="text-xs text-white/80 mt-0.5 break-words">{clubNames.join(', ')}</p>
+            <p className="text-xs text-white/80 mt-0.5 break-words">{clubNames.length > 0 ? clubNames.join(', ') : 'Not in a club yet'}</p>
             <p className="text-2xs text-white/70 mt-0.5">{player.playerTag}</p>
             {perks.length > 0 && (
               <p className="flex flex-wrap gap-1.5 mt-2.5">

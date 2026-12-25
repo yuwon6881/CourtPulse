@@ -15,6 +15,7 @@ export type MatchOutcomeFilter = 'all' | 'won' | 'lost';
 interface ProfileMatchesProps {
   playerId: string;
   playerName: string;
+  isSelf: boolean;
   /** Every match of this player, before filtering. */
   totalCount: number;
   /** Filtered, newest first. */
@@ -47,6 +48,7 @@ function groupBySession(matches: BadmintonMatch[], sessionById: Map<string, Sess
 export const ProfileMatches: React.FC<ProfileMatchesProps> = ({
   playerId,
   playerName,
+  isSelf,
   totalCount,
   matches,
   sessionById,
@@ -62,7 +64,7 @@ export const ProfileMatches: React.FC<ProfileMatchesProps> = ({
   if (totalCount === 0) {
     return (
       <EmptyState icon={<BadmintonMatchIcon />} title="No matches yet">
-        Every scored singles and doubles match {playerName} plays will be listed here.
+        Every scored singles and doubles match {isSelf ? 'you play' : `${playerName} plays`} will be listed here.
       </EmptyState>
     );
   }
@@ -121,7 +123,7 @@ export const ProfileMatches: React.FC<ProfileMatchesProps> = ({
             </Button>
           }
         >
-          {playerName} has {plural(totalCount, 'match', 'matches')} in total.
+          {isSelf ? 'You have' : `${playerName} has`} {plural(totalCount, 'match', 'matches')} in total.
         </EmptyState>
       ) : (
         groups.map(({ key, session, matches: played }) => (

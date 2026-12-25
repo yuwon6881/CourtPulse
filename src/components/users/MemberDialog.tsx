@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Check, X } from 'lucide-react';
-import type { Club, PlayerBenefitWallet, SessionRsvp } from '../../types';
+import type { Club, OutstandingDebtItem, SessionRsvp } from '../../types';
 import type { ActionResult } from '../../utils/walletLedger';
 import { formatClubCurrency } from '../../utils/badmintonLogic';
 import { plural } from '../clubs/clubFormat';
@@ -12,6 +12,8 @@ import { Dialog, DialogBody, DialogFooter } from '../ui/Dialog';
 import { SegmentedControl } from '../ui/FormControls';
 import { hapticTap, SPRING } from '../ui/motion';
 import { TabPanel } from '../ui/TabPanel';
+import { TakeBackDialog } from '../wallet/TakeBackDialog';
+import { useWalletChange, type ChangeWallet } from '../wallet/WalletChangeDialog';
 import { MemberConfirm, type PendingConfirm } from './MemberConfirm';
 import { MemberDetails } from './MemberDetails';
 import { MemberPayments } from './MemberPayments';
@@ -49,7 +51,9 @@ interface MemberDialogProps {
   ) => Promise<ActionResult>;
   onOpenProfile?: (playerId: string) => void;
   onOpenSession?: (sessionId: string) => void;
-  onUpdateWallet?: (playerId: string, updates: Partial<PlayerBenefitWallet>, clubId?: string) => void;
+  onChangeWallet?: ChangeWallet;
+  /** Takes a pass, credit or a waiver back off one bill. */
+  onTakeBackWalletUse?: (rsvpId: string) => Promise<boolean>;
 }
 
 interface BillTarget {
@@ -81,7 +85,8 @@ export const MemberDialog: React.FC<MemberDialogProps> = ({
   onChangeAmount,
   onOpenProfile,
   onOpenSession,
-  onUpdateWallet,
+  onChangeWallet,
+  onTakeBackWalletUse,
 }) => {
   const id = useId();
   const formId = `${id}-details`;
@@ -103,6 +108,7 @@ export const MemberDialog: React.FC<MemberDialogProps> = ({
   const [pending, setPending] = useState<PendingConfirm | null>(null);
   const [partTarget, setPartTarget] = useState<BillTarget | null>(null);
   const [amountTarget, setAmountTarget] = useState<BillTarget | null>(null);
+  const [takeBack, setTakeBack] = useState<OutstandingDebtItem | null>(null);
 
   // Start clean each time someone is opened.
   const openId = player?.id ?? null;
@@ -138,12 +144,25 @@ export const MemberDialog: React.FC<MemberDialogProps> = ({
   const club = ledger?.club;
   const summary = ledger?.summary;
   const money = (n: number) => formatClubCurrency(n, club);
-  const tab: MemberTab = !ledger ? 'details' : chosenTab === 'wallet' && !onUpdateWallet ? 'payments' : chosenTab;
+  const tab: MemberTab = !ledger ? 'details' : chosenTab === 'wallet' && !onChangeWallet ? 'payments' : chosenTab;
   const debts = summary?.debts ?? [];
   const hasProfileChanges =
     isSiteAdmin && Boolean(player) && (name.trim() !== player?.name || ownedClubId !== initialOwnedClubId);
 
   const targets = resolvePaymentTargets(debts, picked);
+  const walletChange = useWalletChange(
+    player && club && summary && onChangeWallet
+      ? {
+          club,
+          player,
+          wallet: summary.clubWallet,
+          // The ledger lists the newest first
+          bills: [...debts].reverse(),
+          onChange: onChangeWallet,
+          onDone: tell,
+        }
+      : null
+  );
 
   const pick = (rsvpId: string) => {
     hapticTap();
@@ -203,11 +222,6 @@ export const MemberDialog: React.FC<MemberDialogProps> = ({
         if (await onRejectBill(step.rsvp.id)) {
           tell(`${money(step.rsvp.feeShare)} bill is back to unpaid`);
         }
-        break;
-      case 'resetCredit':
-        if (!club || !onUpdateWallet) return;
-        onUpdateWallet(player.id, { creditBalance: 0 }, club.id);
-        tell(`Credit set to ${money(0)}`);
         break;
     }
   };
@@ -284,7 +298,7 @@ export const MemberDialog: React.FC<MemberDialogProps> = ({
                     fullWidth
                     options={[
                       { value: 'payments', label: 'Payments', count: debts.length || undefined },
-                      ...(onUpdateWallet ? [{ value: 'wallet' as const, label: 'Credit' }] : []),
+                      ...(onChangeWallet ? [{ value: 'wallet' as const, label: 'Credit' }] : []),
                       { value: 'details', label: 'Details' },
                     ]}
                     value={tab}
@@ -314,6 +328,9 @@ export const MemberDialog: React.FC<MemberDialogProps> = ({
                         : undefined
                     }
                     onReject={onRejectBill ? (rsvp) => setPending({ kind: 'rejectBill', rsvp }) : undefined}
+                    onTakeBack={
+                      onTakeBackWalletUse ? (rsvp, session) => setTakeBack({ rsvp, session }) : undefined
+                    }
                     onOpenSession={
                       onOpenSession
                         ? (sessionId) => {
@@ -324,16 +341,13 @@ export const MemberDialog: React.FC<MemberDialogProps> = ({
                     }
                   />
                 )}
-                {tab === 'wallet' && club && summary && onUpdateWallet && (
+                {tab === 'wallet' && club && summary && onChangeWallet && (
                   <MemberWallet
                     club={club}
-                    playerName={player.name}
                     wallet={summary.clubWallet}
-                    onChange={(updates, done) => {
-                      onUpdateWallet(player.id, updates, club.id);
-                      tell(done);
-                    }}
-                    onResetCredit={() => setPending({ kind: 'resetCredit' })}
+                    unpaidCount={summary.unpaidCount}
+                    onRequest={walletChange.request}
+                    onClearCredit={walletChange.clearCredit}
                   />
                 )}
                 {tab === 'details' && (
@@ -442,11 +456,21 @@ export const MemberDialog: React.FC<MemberDialogProps> = ({
         pending={pending}
         player={player}
         ledgerClub={club}
-        creditBalance={summary?.clubWallet.creditBalance ?? 0}
         money={money}
         onCancel={() => setPending(null)}
         onConfirm={runConfirmed}
       />
+
+      {walletChange.dialog}
+      {club && onTakeBackWalletUse && (
+        <TakeBackDialog
+          club={club}
+          bill={takeBack}
+          onCancel={() => setTakeBack(null)}
+          onConfirm={onTakeBackWalletUse}
+          onDone={tell}
+        />
+      )}
 
       {club && onPartPayment && (
         <PartialPaymentModal

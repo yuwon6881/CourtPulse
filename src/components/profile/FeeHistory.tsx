@@ -1,10 +1,12 @@
 import React from 'react';
-import type { Club, Session, SessionRsvp } from '../../types';
+import type { Club, OutstandingDebtItem, Session, SessionRsvp } from '../../types';
 import { formatClubCurrency, getRsvpGuestCount } from '../../utils/badmintonLogic';
+import { hasWalletUse } from '../../utils/walletChange';
 import { describeWalletPaidMethod } from '../../utils/walletPreview';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { SectionHeader } from '../ui/PageHeader';
+import { takeBackLabel } from '../wallet/walletWords';
 import { SessionLine } from './SessionLine';
 
 interface FeeHistoryProps {
@@ -17,6 +19,8 @@ interface FeeHistoryProps {
   isSelf: boolean;
   moneyForClub: (clubId: string | undefined, amount: number) => string;
   onReportPaid: (rsvpId: string) => void;
+  /** Takes a pass, credit or a waiver back off a session, for whoever runs the club. */
+  onTakeBack?: (bill: OutstandingDebtItem) => void;
   onOpenSession?: (sessionId: string) => void;
 }
 
@@ -30,6 +34,7 @@ export const FeeHistory: React.FC<FeeHistoryProps> = ({
   isSelf,
   moneyForClub,
   onReportPaid,
+  onTakeBack,
   onOpenSession,
 }) => (
   <section className="surface p-4 sm:p-6">
@@ -86,10 +91,18 @@ export const FeeHistory: React.FC<FeeHistoryProps> = ({
                 )
               }
               actions={
-                canReport && (
+                canReport ? (
                   <Button size="sm" variant="tonal" onClick={() => onReportPaid(rsvp.id)}>
                     I’ve paid this
                   </Button>
+                ) : (
+                  onTakeBack &&
+                  session.feeSplitFinalized &&
+                  hasWalletUse(rsvp) && (
+                    <Button size="sm" variant="ghost" onClick={() => onTakeBack({ rsvp, session })}>
+                      {takeBackLabel(rsvp)}
+                    </Button>
+                  )
                 )
               }
             >

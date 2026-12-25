@@ -1044,6 +1044,9 @@ export function evaluateClubAndSessionNotifications(
   // at finalize or handed back on reopen, so what my own rows use is netted out first.
   // =============================================================================================
   const wallets = input.walletsReady ? input.wallets : undefined;
+  /** A gift used on a finished session straight away: without this, "you now have 0" puzzles. */
+  const alsoUsed = (what: string, bills: number): string =>
+    bills > 0 ? ` and ${what} paid ${bills === 1 ? 'a finished session' : `${bills} finished sessions`}` : '';
   if (!wallets) {
     // Keep what was last seen, so the next real comparison still has a baseline.
     Object.entries(prev ?? {}).forEach(([key, entry]) => {
@@ -1087,7 +1090,7 @@ export function evaluateClubAndSessionNotifications(
             dedupKey: `member_pass:${club.id}:${before.passes}+${usedBefore}>${passes}+${passRows.length}:${passRows.join('|')}`,
             category: 'member_pass_received',
             title: `Free Session Pass Received · ${club.name}`,
-            body: `${club.name}: you received ${plural(granted, 'Free Session Pass', 'Free Session Passes')}, so you now have ${passes}. A pass covers your own seat in a session; a guest's share is still due.`,
+            body: `${club.name}: you received ${plural(granted, 'Free Session Pass', 'Free Session Passes')}${alsoUsed(String(passRows.length - usedBefore), passRows.length - usedBefore)}, so you now have ${passes}. A pass covers your own seat in a session; a guest's share is still due.`,
             clubId: club.id,
             sessionId: '',
           });
@@ -1102,7 +1105,10 @@ export function evaluateClubAndSessionNotifications(
             dedupKey: `member_credit:${club.id}:${before.credit.toFixed(2)}>${credit.toFixed(2)}:${nowMs}`,
             category: 'member_credit_received',
             title: `Credit Received · ${club.name}`,
-            body: `${club.name}: ${formatClubCurrency(added, club)} credit was added, so you now have ${formatClubCurrency(credit, club)}. It pays for your next sessions on its own.`,
+            body: `${club.name}: ${formatClubCurrency(added, club)} credit was added${alsoUsed(
+              'part of it',
+              Object.keys(creditRows).length - Object.keys(before.creditRows ?? {}).length
+            )}, so you now have ${formatClubCurrency(credit, club)}. It pays for your next sessions on its own.`,
             clubId: club.id,
             sessionId: '',
           });

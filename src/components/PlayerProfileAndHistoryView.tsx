@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Briefcase } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Briefcase, Building2 } from 'lucide-react';
 import {
   BadmintonMatch,
   Club,
+  OutstandingDebtItem,
   Player,
   PlayerBenefitWallet,
   RankedPlayer,
@@ -25,19 +26,18 @@ import {
   isCoveredRsvp,
   formatClubCurrency,
   formatMixedMoney,
-  getClubCurrencySymbol,
   sortMatchesNewestFirst,
   TapRsvpResult,
 } from '../utils/badmintonLogic';
 import { resolveClubTimeZone } from '../utils/clubTime';
 import { getFeeVisibleClubs } from '../utils/feeVisibility';
 import { isClubMatchHistoryAndStandingsEnabled } from '../utils/sessionFlowHelpers';
-import type { WalletUpdate } from '../utils/walletLedger';
+import { listWalletBills } from '../utils/walletChange';
 import { EditProfileCard } from './profile/EditProfileCard';
 import { FeeHistory } from './profile/FeeHistory';
 import { HeadToHeadCard } from './profile/HeadToHeadCard';
 import { OpponentRows, type PersonRecord } from './profile/OpponentRows';
-import { LeaveSessionDialog, PaidAllDialog, WaiverDialog } from './profile/ProfileDialogs';
+import { LeaveSessionDialog, PaidAllDialog } from './profile/ProfileDialogs';
 import { plural, signed } from './profile/profileFormat';
 import { ProfileHero } from './profile/ProfileHero';
 import {
@@ -50,10 +50,15 @@ import { Stat, StatGrid } from './profile/StatGrid';
 import { UpcomingSessions, type PendingLeave } from './profile/UpcomingSessions';
 import { WalletBalance } from './profile/WalletBalance';
 import { WalletPerks } from './profile/WalletPerks';
+import { MemberWallet } from './users/MemberWallet';
+import { TakeBackDialog } from './wallet/TakeBackDialog';
+import { useWalletChange, type ChangeWallet } from './wallet/WalletChangeDialog';
 import { Button } from './ui/Button';
+import { EmptyState } from './ui/EmptyState';
 import { SegmentedControl } from './ui/FormControls';
 import { PageHeader } from './ui/PageHeader';
 import { TabPanel } from './ui/TabPanel';
+import { Toast } from './ui/Toast';
 
 interface PlayerProfileAndHistoryViewProps {
   activePlayer: Player;
@@ -87,13 +92,13 @@ interface PlayerProfileAndHistoryViewProps {
     method?: string,
     clubId?: string
   ) => Promise<boolean>;
-  onUpdatePlayerWallet?: (
-    playerId: string,
-    updates: WalletUpdate,
-    clubId?: string
-  ) => void;
+  /** Present for whoever may run a club. */
+  onChangeWallet?: ChangeWallet;
+  onTakeBackWalletUse?: (rsvpId: string) => Promise<boolean>;
   onOpenGearLocker?: (playerId: string) => void;
   onOpenSessionDetail?: (sessionId: string, openPayInfo?: boolean) => void;
+  /** Opens the clubs list, offered to someone who is not in a club yet. */
+  onBrowseClubs?: () => void;
   /** Shown as a back arrow when this profile was opened from somewhere else. */
   onBack?: () => void;
 }
@@ -148,9 +153,11 @@ export const PlayerProfileAndHistoryView: React.FC<
   onTapRsvp,
   onNotifyPaymentSentForRsvp,
   onNotifyPaymentSentAllForPlayer,
-  onUpdatePlayerWallet,
+  onChangeWallet,
+  onTakeBackWalletUse,
   onOpenGearLocker,
   onOpenSessionDetail,
+  onBrowseClubs,
   onBack,
 }) => {
   const targetId = inspectedPlayerId || activePlayer.id;
@@ -183,7 +190,6 @@ export const PlayerProfileAndHistoryView: React.FC<
   }, [rankedPlayers, allPlayers, targetId, activePlayer]);
 
   const isSelf = targetRankedPlayer.id === activePlayer.id;
-  const matchHistoryEnabled = isClubMatchHistoryAndStandingsEnabled(activeClub);
 
   const [sectionTab, setSectionTab] = useState<ProfileSectionTab>('overview');
   const [matchFormatFilter, setMatchFormatFilter] = useState<MatchFormatFilter>('all');
@@ -223,7 +229,15 @@ export const PlayerProfileAndHistoryView: React.FC<
   const [rsvpActionError, setRsvpActionError] = useState<string | null>(null);
   const [isSubmittingRsvp, setIsSubmittingRsvp] = useState(false);
   const [confirmMarkAllPaidOpen, setConfirmMarkAllPaidOpen] = useState(false);
-  const [confirmToggleWaiverOpen, setConfirmToggleWaiverOpen] = useState(false);
+  const [takeBackBill, setTakeBackBill] = useState<OutstandingDebtItem | null>(null);
+  const [walletToast, setWalletToast] = useState<string | null>(null);
+  const walletToastTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(walletToastTimer.current), []);
+  const showWalletToast = (message: string) => {
+    window.clearTimeout(walletToastTimer.current);
+    setWalletToast(message);
+    walletToastTimer.current = window.setTimeout(() => setWalletToast(null), 3200);
+  };
 
   const handleSaveOwnProfileInline = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -627,7 +641,7 @@ export const PlayerProfileAndHistoryView: React.FC<
     };
   }, [sessions, rsvps, targetRankedPlayer.id, playerMatches, clubMap, nowMs]);
 
-  const playerJoinedClubs = useMemo(() => {
+  const ownClubs = useMemo(() => {
     const joinedSet = new Set(getPlayerJoinedClubIds(targetRankedPlayer));
     if (walletsMap) {
       const prefix = `${targetRankedPlayer.id}::`;
@@ -644,17 +658,18 @@ export const PlayerProfileAndHistoryView: React.FC<
         if (s?.clubId) joinedSet.add(s.clubId);
       }
     });
-    const list = clubs.filter(
+    return clubs.filter(
       (c) =>
         joinedSet.has(c.id) || c.clubOwnerPlayerId === targetRankedPlayer.id
     );
-    return list.length > 0 ? list : [activeClub];
-  }, [targetRankedPlayer, walletsMap, rsvps, sessionMap, clubs, activeClub]);
+  }, [targetRankedPlayer, walletsMap, rsvps, sessionMap, clubs]);
+  // Without a club there is no rank, wallet or match list to show. `activeClub` is then only a stand-in
+  // for the sums below and must never be named as theirs.
+  const hasClub = ownClubs.length > 0;
+  const playerJoinedClubs = useMemo(() => (hasClub ? ownClubs : [activeClub]), [hasClub, ownClubs, activeClub]);
+  const matchHistoryEnabled = hasClub && isClubMatchHistoryAndStandingsEnabled(activeClub);
 
-  const joinedClubNames = useMemo(
-    () => playerJoinedClubs.map((c) => c.name),
-    [playerJoinedClubs]
-  );
+  const joinedClubNames = useMemo(() => ownClubs.map((c) => c.name), [ownClubs]);
 
   // Wallet grant/adjust follows firestore.rules: owner OR admin of that club may write wallets
   // (isOwnerOfClubById would wrongly lock out a site admin who is not the club owner)
@@ -663,7 +678,7 @@ export const PlayerProfileAndHistoryView: React.FC<
 
   // Every amount, balance and paid/unpaid state on this page is limited to these clubs
   const feeClubs = getFeeVisibleClubs(playerJoinedClubs, { isSelf, managesClub });
-  const canSeeFees = feeClubs.length > 0;
+  const canSeeFees = hasClub && feeClubs.length > 0;
   const canSeeFeesIn = (clubId: string) => feeClubs.some((c) => c.id === clubId);
 
   const selectedWalletClub =
@@ -993,7 +1008,22 @@ export const PlayerProfileAndHistoryView: React.FC<
     }
   };
 
-  const canAdjustWallet = managesClub(selectedWalletClub.id) && Boolean(onUpdatePlayerWallet);
+  const canAdjustWallet = managesClub(selectedWalletClub.id) && Boolean(onChangeWallet);
+  const walletBills = canAdjustWallet
+    ? listWalletBills({ playerId: player.id, clubId: selectedWalletClub.id, sessions, rsvps })
+    : [];
+  const walletChange = useWalletChange(
+    canAdjustWallet && onChangeWallet
+      ? {
+          club: selectedWalletClub,
+          player,
+          wallet: activeClubWallet,
+          bills: walletBills,
+          onChange: onChangeWallet,
+          onDone: showWalletToast,
+        }
+      : null
+  );
 
   return (
     <div className="space-y-6">
@@ -1041,110 +1071,139 @@ export const PlayerProfileAndHistoryView: React.FC<
               <HeadToHeadCard viewer={activePlayer} other={player} record={headToHeadVsActive} />
             )}
 
-            <section aria-label="In figures" className="surface p-4 sm:p-6">
-              <StatGrid
-                label={`${player.name} in figures`}
-                className={hasMatches ? 'sm:grid-cols-3 xl:grid-cols-6' : ''}
+            {!hasClub ? (
+              <EmptyState
+                icon={<Building2 />}
+                title={isSelf ? 'Join a club to get on court' : 'Not in a club yet'}
+                action={
+                  isSelf &&
+                  onBrowseClubs && (
+                    <Button variant="primary" onClick={onBrowseClubs}>
+                      Browse clubs
+                    </Button>
+                  )
+                }
               >
-                {hasMatches && (
-                  <>
+                {isSelf
+                  ? 'Your sessions, matches and fees show up here once you are in one.'
+                  : 'Their sessions and matches show up here once they join one.'}
+              </EmptyState>
+            ) : (
+              <>
+                <section aria-label="In figures" className="surface p-4 sm:p-6">
+                  <StatGrid
+                    label={`${player.name} in figures`}
+                    className={hasMatches ? 'sm:grid-cols-3 xl:grid-cols-6' : ''}
+                  >
+                    {hasMatches && (
+                      <>
+                        <Stat
+                          label="Win rate"
+                          value={player.gamesPlayed > 0 ? `${player.winRate.toFixed(0)}%` : '–'}
+                          detail={
+                            player.gamesPlayed > 0 ? `${player.wins} won, ${player.losses} lost` : 'Not played yet'
+                          }
+                        />
+                        <Stat
+                          label="Points a game"
+                          value={player.gamesPlayed > 0 ? signed(player.avgPointDiff, 1) : '–'}
+                          detail={
+                            player.gamesPlayed > 0
+                              ? `${player.pointsScored} for, ${player.pointsConceded} against`
+                              : 'Not played yet'
+                          }
+                        />
+                        {formatStat(
+                          'Singles',
+                          formatBreakdown.singlesWins,
+                          formatBreakdown.singlesLosses,
+                          formatBreakdown.singlesWinRate,
+                          formatBreakdown.singlesDiff
+                        )}
+                        {formatStat(
+                          'Doubles',
+                          formatBreakdown.doublesWins,
+                          formatBreakdown.doublesLosses,
+                          formatBreakdown.doublesWinRate,
+                          formatBreakdown.doublesDiff
+                        )}
+                      </>
+                    )}
                     <Stat
-                      label="Win rate"
-                      value={player.gamesPlayed > 0 ? `${player.winRate.toFixed(0)}%` : '–'}
+                      label="Sessions"
+                      value={attendanceStats.attendedCount}
                       detail={
-                        player.gamesPlayed > 0 ? `${player.wins} won, ${player.losses} lost` : 'Not played yet'
+                        canSeeFees && hasCommitted ? `Showed up ${attendanceStats.reliabilityRate}%` : 'Played so far'
                       }
                     />
-                    <Stat
-                      label="Points a game"
-                      value={player.gamesPlayed > 0 ? signed(player.avgPointDiff, 1) : '–'}
-                      detail={
-                        player.gamesPlayed > 0
-                          ? `${player.pointsScored} for, ${player.pointsConceded} against`
-                          : 'Not played yet'
-                      }
-                    />
-                    {formatStat(
-                      'Singles',
-                      formatBreakdown.singlesWins,
-                      formatBreakdown.singlesLosses,
-                      formatBreakdown.singlesWinRate,
-                      formatBreakdown.singlesDiff
+                    {canSeeFees ? (
+                      <Stat
+                        label={owed > 0 ? (isSelf ? 'You owe' : 'Owes') : creditBal > 0 ? 'Credit' : 'Fees'}
+                        value={
+                          owed > 0
+                            ? allClubsMoney(owed)
+                            : creditBal > 0
+                            ? walletMoney(creditBal)
+                            : hasCommitted
+                            ? 'All paid'
+                            : 'None yet'
+                        }
+                        tone={owed > 0 ? 'owed' : 'default'}
+                        detail={
+                          freePasses > 0
+                            ? `${plural(freePasses, 'free session')} left`
+                            : isWaived
+                            ? 'Fees waived'
+                            : `${allClubsMoney(sumFeeClubs('totalPaidAmount'))} paid so far`
+                        }
+                      />
+                    ) : (
+                      <Stat
+                        label="Showed up"
+                        value={hasCommitted ? `${attendanceStats.reliabilityRate}%` : '–'}
+                        detail={hasCommitted ? 'Of sessions joined' : 'Not played yet'}
+                      />
                     )}
-                    {formatStat(
-                      'Doubles',
-                      formatBreakdown.doublesWins,
-                      formatBreakdown.doublesLosses,
-                      formatBreakdown.doublesWinRate,
-                      formatBreakdown.doublesDiff
-                    )}
-                  </>
-                )}
-                <Stat
-                  label="Sessions"
-                  value={attendanceStats.attendedCount}
-                  detail={canSeeFees ? `Showed up ${attendanceStats.reliabilityRate}%` : 'Played so far'}
-                />
-                {canSeeFees ? (
-                  <Stat
-                    label={owed > 0 ? (isSelf ? 'You owe' : 'Owes') : creditBal > 0 ? 'Credit' : 'Fees'}
-                    value={
-                      owed > 0 ? allClubsMoney(owed) : creditBal > 0 ? walletMoney(creditBal) : 'All paid'
-                    }
-                    tone={owed > 0 ? 'owed' : 'default'}
-                    detail={
-                      freePasses > 0
-                        ? `${plural(freePasses, 'free session')} left`
-                        : isWaived
-                        ? 'Fees waived'
-                        : `${allClubsMoney(sumFeeClubs('totalPaidAmount'))} paid so far`
-                    }
-                  />
-                ) : (
-                  <Stat
-                    label="Showed up"
-                    value={hasCommitted ? `${attendanceStats.reliabilityRate}%` : '–'}
-                    detail={hasCommitted ? 'Of sessions joined' : 'Not played yet'}
-                  />
-                )}
-              </StatGrid>
-            </section>
+                  </StatGrid>
+                </section>
 
-            <div className={`grid grid-cols-1 gap-5 sm:gap-6 items-start ${matchHistoryEnabled ? 'lg:grid-cols-2' : ''}`}>
-              {matchHistoryEnabled && (
-                <RecentMatches
-                  matches={playerMatches}
-                  playerId={player.id}
-                  playerName={player.name}
-                  sessionById={sessionMap}
-                  onSeeAll={() => setSectionTab('matches')}
-                />
-              )}
-              <RecentSessions
-                records={pastSessionRecords}
-                moneyForClub={moneyForClub}
-                showFeesFor={canSeeFeesIn}
-                onOpenSession={onOpenSessionDetail && ((id) => onOpenSessionDetail(id))}
-              />
-              {hasMatches && (
-                <>
-                  <OpponentRows
-                    title="Doubles partners"
-                    description="Won and lost together"
-                    people={partnerRows}
-                    emptyText={`Partners appear here once ${player.name} plays a doubles match.`}
-                    onSelectPlayer={openPlayer}
+                <div className={`grid grid-cols-1 gap-5 sm:gap-6 items-start ${matchHistoryEnabled ? 'lg:grid-cols-2' : ''}`}>
+                  {matchHistoryEnabled && (
+                    <RecentMatches
+                      matches={playerMatches}
+                      playerId={player.id}
+                      whoPlays={isSelf ? 'you play' : `${player.name} plays`}
+                      sessionById={sessionMap}
+                      onSeeAll={() => setSectionTab('matches')}
+                    />
+                  )}
+                  <RecentSessions
+                    records={pastSessionRecords}
+                    moneyForClub={moneyForClub}
+                    showFeesFor={canSeeFeesIn}
+                    onOpenSession={onOpenSessionDetail && ((id) => onOpenSessionDetail(id))}
                   />
-                  <OpponentRows
-                    title="Head to head"
-                    description="Won and lost against each player"
-                    people={rivalRows}
-                    emptyText={`Opponents appear here once ${player.name} plays a match.`}
-                    onSelectPlayer={openPlayer}
-                  />
-                </>
-              )}
-            </div>
+                  {hasMatches && (
+                    <>
+                      <OpponentRows
+                        title="Doubles partners"
+                        description="Won and lost together"
+                        people={partnerRows}
+                        emptyText={`Partners appear here once ${isSelf ? 'you play' : `${player.name} plays`} a doubles match.`}
+                        onSelectPlayer={openPlayer}
+                      />
+                      <OpponentRows
+                        title="Head to head"
+                        description="Won and lost against each player"
+                        people={rivalRows}
+                        emptyText={`Opponents appear here once ${isSelf ? 'you play' : `${player.name} plays`} a match.`}
+                        onSelectPlayer={openPlayer}
+                      />
+                    </>
+                  )}
+                </div>
+              </>
+            )}
           </>
         )}
 
@@ -1152,6 +1211,7 @@ export const PlayerProfileAndHistoryView: React.FC<
           <ProfileMatches
             playerId={player.id}
             playerName={player.name}
+            isSelf={isSelf}
             totalCount={playerMatches.length}
             matches={filteredPlayerMatches}
             sessionById={sessionMap}
@@ -1226,20 +1286,27 @@ export const PlayerProfileAndHistoryView: React.FC<
                   onLeave={setPendingTapOutSession}
                   onOpenSession={onOpenSessionDetail && ((id) => onOpenSessionDetail(id))}
                 />
-                <WalletPerks
-                  clubName={selectedWalletClub.name}
-                  currencySymbol={getClubCurrencySymbol(selectedWalletClub)}
-                  money={walletMoney}
-                  credit={creditBal}
-                  freePasses={freePasses}
-                  feesWaived={isWaived}
-                  onAdjust={
-                    canAdjustWallet
-                      ? (update) => onUpdatePlayerWallet?.(player.id, update, selectedWalletClub.id)
-                      : undefined
-                  }
-                  onToggleWaiver={canAdjustWallet ? () => setConfirmToggleWaiverOpen(true) : undefined}
-                />
+                {canAdjustWallet ? (
+                  <section aria-label="Credit and perks" className="surface p-4 sm:p-6">
+                    <MemberWallet
+                      // A half-typed amount belongs to the club it was typed for
+                      key={selectedWalletClub.id}
+                      club={selectedWalletClub}
+                      wallet={activeClubWallet}
+                      unpaidCount={walletBills.filter((b) => b.rsvp.paidStatus === 'unpaid').length}
+                      onRequest={walletChange.request}
+                      onClearCredit={walletChange.clearCredit}
+                    />
+                  </section>
+                ) : (
+                  <WalletPerks
+                    clubName={selectedWalletClub.name}
+                    money={walletMoney}
+                    credit={creditBal}
+                    freePasses={freePasses}
+                    feesWaived={isWaived}
+                  />
+                )}
               </div>
               <FeeHistory
                 clubName={selectedWalletClub.name}
@@ -1249,6 +1316,7 @@ export const PlayerProfileAndHistoryView: React.FC<
                 coveredCount={selectedClubFinancialStats.waivedOrPassSessionsCount}
                 isSelf={isSelf}
                 moneyForClub={moneyForClub}
+                onTakeBack={canAdjustWallet && onTakeBackWalletUse ? setTakeBackBill : undefined}
                 onReportPaid={(rsvpId) => onNotifyPaymentSentForRsvp(rsvpId, preferredPaymentMethod)}
                 onOpenSession={onOpenSessionDetail && ((id) => onOpenSessionDetail(id))}
               />
@@ -1293,17 +1361,17 @@ export const PlayerProfileAndHistoryView: React.FC<
           if (sent) setConfirmMarkAllPaidOpen(false);
         }}
       />
-      <WaiverDialog
-        open={confirmToggleWaiverOpen}
-        isWaived={isWaived}
-        playerName={player.name}
-        clubName={selectedWalletClub.name}
-        onCancel={() => setConfirmToggleWaiverOpen(false)}
-        onConfirm={() => {
-          onUpdatePlayerWallet?.(player.id, { waiveAllFees: !isWaived }, selectedWalletClub.id);
-          setConfirmToggleWaiverOpen(false);
-        }}
-      />
+      {walletChange.dialog}
+      {onTakeBackWalletUse && (
+        <TakeBackDialog
+          club={selectedWalletClub}
+          bill={takeBackBill}
+          onCancel={() => setTakeBackBill(null)}
+          onConfirm={onTakeBackWalletUse}
+          onDone={showWalletToast}
+        />
+      )}
+      <Toast message={walletToast} tone="success" onDismiss={() => setWalletToast(null)} />
     </div>
   );
 };

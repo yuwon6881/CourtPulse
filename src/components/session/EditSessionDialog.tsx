@@ -150,9 +150,9 @@ const EditSessionForm: React.FC<EditSessionFormProps & { titleId: string }> = ({
               initial="closed"
               animate="open"
               exit="closed"
-              className="overflow-hidden -mx-1 px-1"
+              className="overflow-hidden -mx-1 px-1 mb-0"
             >
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 pb-4">
                 <span className="block text-xs font-semibold text-slate-800 dark:text-slate-200">
                   Can you add courts later?
                 </span>

@@ -3,7 +3,7 @@
  *
  * Seeded, deterministic randomized property tests for the CourtPulse wallet and fee-split ledger.
  * Simulates 3,000 action sequences (5..25 actions each) against the real production functions
- * in badmintonLogic.ts and walletLedger.ts to verify invariants I1-I9.
+ * in badmintonLogic.ts and walletLedger.ts to verify invariants I1-I10.
  *
  * Shrinks failing sequences to minimal reproducing action traces with seed and diagnostics.
  */
@@ -15,13 +15,14 @@ import type { AttendanceOutcome, Club, PlayerBenefitWallet, RsvpStatus, Session,
 import {
   applyWalletsToFinalizedSessionRsvps, computeSessionSplitDetails, getRsvpAdjustment,
   getRsvpCashPaid, getRsvpGuestCount, isCashOrPendingRsvp, isManualWaiverRsvp, makeClubWalletKey,
-  restoreSessionRsvpsAndWalletsForReopen, settlePlayerExistingUnpaidRsvpsWithWallet,
+  restoreSessionRsvpsAndWalletsForReopen,
   settleRsvpAdjustment, splitPartyShareForPass,
 } from './badmintonLogic.ts';
 import {
   applyWalletUpdate, computeFullWalletRefund, computeManualWaiver, computePartialOrFullCashPayment,
   walletsEqual, WalletUpdate,
 } from './walletLedger.ts';
+import { computeWalletBillUse, computeWalletTakeBack, hasWalletUse, listWalletBills, planWalletChange } from './walletChange.ts';
 
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -40,18 +41,20 @@ const randChoice = <T>(rng: () => number, arr: T[]): T => arr[Math.floor(rng() *
 const MASTER_SEED = 20261023;
 const NUM_SEQUENCES = 3000;
 
-export type InvariantId = 'I1' | 'I2' | 'I3' | 'I4' | 'I5' | 'I6' | 'I7' | 'I8' | 'I9';
+export type InvariantId = 'I1' | 'I2' | 'I3' | 'I4' | 'I5' | 'I6' | 'I7' | 'I8' | 'I9' | 'I10';
 
 export interface Action {
   type:
     | 'join' | 'leave' | 'late_leave' | 'guest_change' | 'mark_no_show' | 'attendance_edit'
     | 'finalize' | 'recalculate' | 'partial_pay' | 'cash_paid' | 'pending_approval' | 'host_received'
-    | 'reject' | 'waive' | 'reopen' | 'wallet_topup' | 'delete_session' | 'settle_adjustment';
+    | 'reject' | 'waive' | 'reopen' | 'wallet_topup' | 'take_back' | 'delete_session' | 'settle_adjustment';
   sessionIdx?: number;
   playerIdx?: number;
   guests?: number;
   outcome?: AttendanceOutcome;
   update?: WalletUpdate;
+  /** Which open bills the host ticks for a wallet change, one bit each. */
+  ticks?: number;
 }
 
 export interface SessionModel {
@@ -72,6 +75,8 @@ export interface ModelState {
   walletsMap: Record<string, PlayerBenefitWallet>;
   passesGrantedTotal: Record<string, number>;
   creditGrantedTotal: Record<string, number>; // integer cents
+  /** Sessions finalized again after the host decided what a wallet pays: reopening forgets that choice. */
+  hostChose?: boolean;
 }
 
 export interface InvariantFailure {
@@ -177,7 +182,7 @@ function generateActionList(rng: () => number, count: number): Action[] {
   const types: Action['type'][] = [
     'join', 'leave', 'late_leave', 'guest_change', 'mark_no_show', 'attendance_edit',
     'finalize', 'recalculate', 'partial_pay', 'cash_paid', 'pending_approval', 'host_received',
-    'reject', 'waive', 'reopen', 'wallet_topup', 'delete_session', 'settle_adjustment',
+    'reject', 'waive', 'reopen', 'wallet_topup', 'take_back', 'delete_session', 'settle_adjustment',
   ];
   return Array.from({ length: count }, () => {
     const type = randChoice(rng, types);
@@ -188,6 +193,7 @@ function generateActionList(rng: () => number, count: number): Action[] {
             { passDelta: randChoice(rng, [1, 2, -1]) },
             { waiveAllFees: rng() < 0.5 },
             { creditDelta: 5, passDelta: 1 },
+            {},
           ])
         : undefined;
     return {
@@ -197,6 +203,7 @@ function generateActionList(rng: () => number, count: number): Action[] {
       guests: randInt(rng, 0, 3),
       outcome: randChoice(rng, ['present', 'excused', 'no_show']),
       update,
+      ticks: type === 'wallet_topup' ? randInt(rng, 0, 7) : undefined,
     };
   });
 }
@@ -204,11 +211,17 @@ function generateActionList(rng: () => number, count: number): Action[] {
 interface PreActionSnapshot {
   cashOrPendingRows?: Map<string, { paidStatus: string; paidMethod: string; feeShare: number; cashPaid: number }>;
   partialCashRows?: Map<string, number>;
+  /** Bills that were out and unpaid, as they stood. */
+  openRows?: Map<string, SessionRsvp>;
+  /** Rows this action was asked to change. */
+  chosen?: Set<string>;
+  /** The session was already finalized, so this finalize was a recalculation. */
+  again?: boolean;
 }
 
 function executeAction(state: ModelState, action: Action): PreActionSnapshot {
   const snapshot: PreActionSnapshot = {};
-  if (['recalculate', 'attendance_edit', 'reopen', 'wallet_topup'].includes(action.type)) {
+  if (['recalculate', 'attendance_edit', 'reopen', 'wallet_topup', 'take_back'].includes(action.type)) {
     const map = new Map<string, { paidStatus: string; paidMethod: string; feeShare: number; cashPaid: number }>();
     const partialMap = new Map<string, number>();
     for (const sess of state.sessions) {
@@ -227,6 +240,14 @@ function executeAction(state: ModelState, action: Action): PreActionSnapshot {
     }
     snapshot.cashOrPendingRows = map;
     snapshot.partialCashRows = partialMap;
+    snapshot.openRows = new Map(
+      state.sessions
+        .filter((s) => s.feeSplitFinalized)
+        .flatMap((s) => s.rsvps)
+        .filter((r) => r.paidStatus === 'unpaid' && r.feeShare > 0.004)
+        .map((r) => [r.id, r])
+    );
+    snapshot.chosen = new Set();
   }
 
   if (state.sessions.length === 0) return snapshot;
@@ -238,6 +259,9 @@ function executeAction(state: ModelState, action: Action): PreActionSnapshot {
     clubOwnerPlayerId: state.club.clubOwnerPlayerId,
     excludeOwnerFromBilling: Boolean(state.club.excludeOwnerFromBilling),
   };
+
+  snapshot.again = session.feeSplitFinalized;
+  if (action.type === 'wallet_topup' || action.type === 'take_back') state.hostChose = true;
 
   const recomputeSplits = () => {
     const splits = computeSessionSplitDetails(
@@ -425,19 +449,44 @@ function executeAction(state: ModelState, action: Action): PreActionSnapshot {
           organizerName: 'H', paymentInfo: '', feeSplitFinalized: s.feeSplitFinalized, ownerId: 'owner_user',
         }));
 
-        const settled = settlePlayerExistingUnpaidRsvpsWithWallet({
+        const bills = listWalletBills({
           playerId: player.id,
           clubId: state.club.id,
-          wallet: updated,
-          rsvps: state.sessions.flatMap((s) => s.rsvps),
           sessions: sessionObjs,
+          rsvps: state.sessions.flatMap((s) => s.rsvps),
         });
+        const picks = bills.filter((_, i) => ((action.ticks ?? 0) >> i) & 1).map((b) => b.rsvp.id);
+        const plan = planWalletChange({ wallet: existing, update: action.update, bills, picks });
+        snapshot.chosen = new Set(plan.uses.map((u) => u.rsvpId));
 
-        state.walletsMap[key] = settled.remainingWallet;
-        const rsvpMap = new Map(settled.updatedRsvps.map((r) => [r.id, r]));
-        for (const s of state.sessions) {
-          s.rsvps = s.rsvps.map((r) => rsvpMap.get(r.id) || r);
+        // What the server does with the plan, one bill at a time
+        let wallet = updated;
+        for (const { rsvpId, expected } of plan.uses) {
+          for (const s of state.sessions) {
+            s.rsvps = s.rsvps.map((r) => {
+              if (r.id !== rsvpId) return r;
+              const pair = computeWalletBillUse({ serverRsvp: r, serverWallet: wallet, choice: plan.choice, expected });
+              wallet = pair.wallet;
+              return pair.rsvp;
+            });
+          }
         }
+        assert.ok(walletsEqual(wallet, plan.walletAfter), 'the saved wallet is the one the host was shown');
+        state.walletsMap[key] = wallet;
+      }
+      break;
+
+    case 'take_back':
+      if (rsvp && session.feeSplitFinalized && hasWalletUse(rsvp)) {
+        const key = makeClubWalletKey(state.club.id, player.id);
+        const w = state.walletsMap[key] || { creditBalance: 0, freeSessionPasses: 0, waiveAllFees: false };
+        const pair = computeWalletTakeBack({ serverRsvp: rsvp, serverWallet: w });
+        state.walletsMap[key] = pair.wallet;
+        session.rsvps[session.rsvps.findIndex((x) => x.id === rsvp.id)] = pair.rsvp;
+        snapshot.chosen = new Set([rsvp.id]);
+        // Taking back credit from a bill part paid in money reopens it, so its status may change
+        snapshot.cashOrPendingRows?.delete(rsvp.id);
+        assert.ok(getRsvpCashPaid(pair.rsvp) >= getRsvpCashPaid(rsvp) - 1e-4, 'money already paid stays on the bill');
       }
       break;
 
@@ -678,6 +727,7 @@ function checkInvariant(
       // Checked straight after a finalize: no wallet grant in between, so reopening and
       // finalizing again must land on the very same wallets.
       if (lastAction?.type !== 'finalize') return { ok: true };
+      if (preSnapshot?.again && state.hostChose) return { ok: true };
       for (const s of state.sessions) {
         if (!s.feeSplitFinalized) continue;
         if (s !== state.sessions[(lastAction.sessionIdx ?? 0) % state.sessions.length]) continue;
@@ -716,12 +766,40 @@ function checkInvariant(
       }
       return { ok: true };
     }
+
+    case 'I10': {
+      // Only the host's own tick spends the wallet on a bill that is already out. A wallet change leaves
+      // the others exactly as they are; a recalculation may move the amount but never adds a benefit.
+      const open = preSnapshot?.openRows;
+      if (!open || lastAction?.type === 'reopen') return { ok: true };
+      for (const s of state.sessions) {
+        for (const r of s.rsvps) {
+          const was = open.get(r.id);
+          if (!was || preSnapshot.chosen?.has(r.id)) continue;
+          const untouched =
+            lastAction?.type === 'wallet_topup' || lastAction?.type === 'take_back'
+              ? JSON.stringify(r) === JSON.stringify(was)
+              : (was.walletPassApplied || !r.walletPassApplied) &&
+                !r.walletWaiverApplied &&
+                (r.walletCreditApplied ?? 0) <= (was.walletCreditApplied ?? 0) + 1e-4;
+          if (!untouched) {
+            return {
+              ok: false,
+              observed: JSON.stringify(r),
+              expected: JSON.stringify(was),
+              reason: `${lastAction?.type} spent the wallet on ${r.id}, which nobody ticked`,
+            };
+          }
+        }
+      }
+      return { ok: true };
+    }
   }
 
   return { ok: true };
 }
 
-const ALL_INVARIANTS: InvariantId[] = ['I1', 'I2', 'I3', 'I4', 'I5', 'I6', 'I7', 'I8', 'I9'];
+const ALL_INVARIANTS: InvariantId[] = ['I1', 'I2', 'I3', 'I4', 'I5', 'I6', 'I7', 'I8', 'I9', 'I10'];
 
 /** Runs one seeded sequence, checking every requested invariant after each step. */
 function runSequence(seed: number, ids: InvariantId[], actions?: Action[]): InvariantFailure[] {
@@ -858,5 +936,10 @@ test('I8: reopen then re-finalize returns wallet to same state', () => {
 
 test('I9: settleRsvpAdjustment yields kind null', () => {
   const fail = runInvariantSuite('I9');
+  if (fail) assert.fail(formatFailureReport(fail));
+});
+
+test('I10: only a ticked bill ever draws on the wallet once it is out', () => {
+  const fail = runInvariantSuite('I10');
   if (fail) assert.fail(formatFailureReport(fail));
 });

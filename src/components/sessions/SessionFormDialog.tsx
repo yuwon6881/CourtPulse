@@ -358,9 +358,9 @@ const SessionForm: React.FC<SessionFormProps & { titleId: string }> = ({
                 initial="closed"
                 animate="open"
                 exit="closed"
-                className="overflow-hidden -mx-1 px-1"
+                className="overflow-hidden -mx-1 px-1 -mt-4"
               >
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 pt-4">
                   <span className="block text-xs font-semibold text-slate-800 dark:text-slate-200">
                     Can you add courts later?
                   </span>

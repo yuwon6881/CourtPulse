@@ -601,13 +601,14 @@ test('partial payment survives reopen, recalculation, refund adjustment, and cre
   assert.equal(refunded.feeShare, 8);
   assert.equal(refunded.cashPaidAmount, 8);
 
-  // Wallet top-up RM5 while unpaid remainder is RM2 -> uses ONLY RM2 credit, leaves RM3
+  // The host uses RM5 credit on it while the unpaid remainder is RM2 -> uses ONLY RM2, leaves RM3
   const toppedUp = applyWalletToSingleRsvp({
     rsvp: partRow,
     grossFeeShare: 12,
     penaltyPercentApplied: 100,
     wallet: { creditBalance: 5, freeSessionPasses: 0, waiveAllFees: false },
     finalizeSplit: true,
+    use: { pass: false, credit: true, waiver: false },
   });
   assert.equal(toppedUp.updatedWallet.creditBalance, 3);
   assert.equal(toppedUp.updatedRsvp.walletCreditApplied, 2);

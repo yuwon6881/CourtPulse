@@ -17,6 +17,7 @@ import {
   computeRsvpWalletPair, rowNeedsLedgerWork, rsvpFromDocData, walletDocIdFor,
 } from '../../src/utils/walletLedger.ts';
 import { runRsvpWalletPairsOn, updateClubWalletOn } from '../../src/utils/walletTransactionsCore.ts';
+import { computeWalletBillUse, computeWalletTakeBack, listWalletBills, planWalletChange } from '../../src/utils/walletChange.ts';
 import { reconcileSessionLedger } from '../../src/utils/sessionLedgerReconcile.ts';
 
 const REPS = Number(process.env.CONCURRENCY_REPS || 25);
@@ -320,6 +321,80 @@ await t('reconcile leaves a consistent session untouched (finalized and open)', 
   const done = await reconcileLedger(hostB, 's1');
   if (!done.ok || done.repaired) throw new Error(`finalized session should need no repair: ${JSON.stringify(done)}`);
   if (stable(await readRsvp('s1', 'p1')) !== before) throw new Error('a consistent row was changed');
+});
+
+// ---------------------------------------------------------------- 8. a wallet change on bills that are already out
+/** Mirror of handleChangePlayerWallet: the wallet edit first, then each ticked bill on server data. */
+async function changeWallet(db, playerId, update, sessionIds) {
+  const wallet = await readWallet(playerId);
+  const rsvps = await Promise.all(sessionIds.map((s) => readRsvp(s, playerId)));
+  const sessions = await Promise.all(sessionIds.map(async (id) => ({ id, sessionDate: id, startTime: '', ...(await readSession(id)) })));
+  const bills = listWalletBills({ playerId, clubId: CLUB, sessions, rsvps });
+  const plan = planWalletChange({ wallet, update, bills, picks: bills.map((b) => b.rsvp.id) });
+  return async () => {
+    if (Object.keys(update).length > 0) await updateClubWalletOn(db, { clubId: CLUB, playerId, uid: 'host', update });
+    const tasks = plan.uses.map(({ rsvpId, expected }) => ({
+      rsvpId, clubId: CLUB, playerId, requireFinalizedSessionId: rsvps.find((r) => r.id === rsvpId).sessionId,
+      compute: (serverRsvp, serverWallet) => computeWalletBillUse({ serverRsvp, serverWallet, choice: plan.choice, expected }),
+    }));
+    return runRsvpWalletPairsOn(db, tasks, 'host', 1);
+  };
+}
+const seedBilled = async (sessions) => {
+  for (const s of sessions) { await seedSession(s); await seedRsvp(s, 'p1'); await seedRsvp(s, 'p2'); }
+  await seedWallet('p1', {});
+  for (const s of sessions) await finalizeSession(hostA, s);
+};
+
+await t('two hosts use the same kept pass on two different bills at once: it pays exactly one of them', async () => {
+  await seedBilled(['s1', 's2']);
+  await updateClubWalletOn(hostA, { clubId: CLUB, playerId: 'p1', uid: 'host', update: { passDelta: 1 } });
+  const [a, b] = await Promise.all([changeWallet(hostA, 'p1', {}, ['s1']), changeWallet(hostB, 'p1', {}, ['s2'])]);
+  const [x, y] = await Promise.all([a(), b()]);
+  if (x.failed.length + y.failed.length !== 1) throw new Error(`expected one refusal, got ${x.failed.length + y.failed.length}`);
+  await assertConserved('p1', ['s1', 's2'], { passes: 1, credit: 0 }, 'p1');
+});
+
+await t('two hosts each give a pass for the same bill at once: it is used once and the other is kept', async () => {
+  await seedBilled(['s1']);
+  const [a, b] = await Promise.all([changeWallet(hostA, 'p1', { passDelta: 1 }, ['s1']), changeWallet(hostB, 'p1', { passDelta: 1 }, ['s1'])]);
+  await Promise.all([a(), b()]);
+  await assertConserved('p1', ['s1'], { passes: 2, credit: 0 }, 'p1');
+  const w = await readWallet('p1');
+  if (w.freeSessionPasses !== 1) throw new Error(`expected 1 pass kept, got ${w.freeSessionPasses}`);
+});
+
+await t('a pass is used on a bill while a recalculation runs: never both spent and still owed', async () => {
+  await seedBilled(['s1']);
+  const use = await changeWallet(hostB, 'p1', { passDelta: 1 }, ['s1']);
+  const [rec] = await Promise.all([recalculate(hostA, 's1'), use()]);
+  if (!rec.ok) throw new Error(`recalculate failed: ${rec.reason}`);
+  await assertConserved('p1', ['s1'], { passes: 1, credit: 0 }, 'p1');
+  const row = await readRsvp('s1', 'p1');
+  if (row.walletPassApplied !== (row.paidStatus === 'paid')) throw new Error(`half state ${stable(row)}`);
+});
+
+await t('a pass kept in the wallet is not spent when the split is recalculated or repaired', async () => {
+  await seedBilled(['s1']);
+  await updateClubWalletOn(hostA, { clubId: CLUB, playerId: 'p1', uid: 'host', update: { passDelta: 1, creditDelta: 50 } });
+  await recalculate(hostB, 's1', { courtFee: 80 });
+  await reconcileLedger(hostA, 's1');
+  const row = await readRsvp('s1', 'p1');
+  if (row.paidStatus !== 'unpaid' || cents(row.feeShare) !== cents(40)) throw new Error(`the bill was paid by itself: ${stable(row)}`);
+  await assertConserved('p1', ['s1'], { passes: 1, credit: 50 }, 'p1');
+});
+
+await t('taking a pass back twice at once returns it once', async () => {
+  await seedBilled(['s1']);
+  await (await changeWallet(hostA, 'p1', { passDelta: 1 }, ['s1']))();
+  const back = (db) => runRsvpWalletPairsOn(db, [{
+    rsvpId: 'rsvp_s1_p1', clubId: CLUB, playerId: 'p1', requireFinalizedSessionId: 's1',
+    compute: (serverRsvp, serverWallet) => computeWalletTakeBack({ serverRsvp, serverWallet }),
+  }], 'host');
+  await Promise.all([back(hostA), back(hostB)]);
+  const [row, w] = [await readRsvp('s1', 'p1'), await readWallet('p1')];
+  if (row.paidStatus !== 'unpaid' || cents(row.feeShare) !== cents(30)) throw new Error(`not owed again: ${stable(row)}`);
+  if (w.freeSessionPasses !== 1) throw new Error(`expected 1 pass, got ${w.freeSessionPasses}`);
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);

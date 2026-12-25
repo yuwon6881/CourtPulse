@@ -1,4 +1,4 @@
-import React, { useId, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import type { Club, ClubPaymentDetails, ClubVisibility, Player } from '../../types';
 import {
   CLUB_CURRENCY_OPTIONS,
@@ -9,6 +9,7 @@ import { COMMON_CLUB_TIMEZONES, DEFAULT_CLUB_TIMEZONE } from '../../utils/clubTi
 import { Button } from '../ui/Button';
 import { FormAlertBanner, StyledInput, StyledSelect } from '../ui/FormControls';
 import { Modal } from '../ui/Modal';
+import { numberOr } from '../ui/numberText';
 import { VisibilityChoice } from './VisibilityChoice';
 
 export interface NewClubData {
@@ -55,7 +56,7 @@ export const CreateClubModal: React.FC<CreateClubModalProps> = ({
   const id = useId();
   const [form, setForm] = useState({
     name: '',
-    description: 'Weekly badminton courts & automated shuttle splits.',
+    description: '',
     recipient: '',
     phone: '',
     bankName: '',
@@ -71,6 +72,10 @@ export const CreateClubModal: React.FC<CreateClubModalProps> = ({
   });
   const [errors, setErrors] = useState<{ name?: string; owner?: string; payment?: string }>({});
   const [saving, setSaving] = useState(false);
+  // A mistake left behind last time is not shown again on reopening
+  useEffect(() => {
+    if (open) setErrors({});
+  }, [open]);
   const change = (updates: Partial<typeof form>) => setForm((prev) => ({ ...prev, ...updates }));
 
   const submit = async (e: React.FormEvent) => {
@@ -117,10 +122,10 @@ export const CreateClubModal: React.FC<CreateClubModalProps> = ({
         description: form.description.trim(),
         paymentInfo: hasAnyPayment ? formatClubPaymentInfo(payment) : 'Payment details not set',
         ...(hasAnyPayment ? { paymentDetails: payment } : {}),
-        freeCancelHours: Number(form.freeHours) || 24,
-        lockCancelHours: Number(form.lockHours) || 4,
-        lateCancelFeePercent: Number(form.latePct) || 50,
-        noShowFeePercent: Number(form.noShowPct) || 100,
+        freeCancelHours: numberOr(form.freeHours, 24),
+        lockCancelHours: numberOr(form.lockHours, 4),
+        lateCancelFeePercent: numberOr(form.latePct, 50),
+        noShowFeePercent: numberOr(form.noShowPct, 100),
         visibility: form.visibility,
         ownerPlayerId: form.ownerId,
         timezone: form.timezone,
@@ -139,13 +144,19 @@ export const CreateClubModal: React.FC<CreateClubModalProps> = ({
     }
   };
 
-  const text = (key: 'description' | 'recipient' | 'phone' | 'bankName' | 'bankAccount', label: string, mono = false) => (
+  const text = (
+    key: 'description' | 'recipient' | 'phone' | 'bankName' | 'bankAccount',
+    label: string,
+    placeholder?: string,
+    mono = false
+  ) => (
     <StyledInput
       id={`${id}-${key}`}
       label={label}
       type="text"
       value={form[key]}
       onChange={(e) => change({ [key]: e.target.value })}
+      placeholder={placeholder}
       className={mono ? 'font-mono' : ''}
     />
   );
@@ -171,7 +182,9 @@ export const CreateClubModal: React.FC<CreateClubModalProps> = ({
       onSubmit={submit}
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button disabled={saving} onClick={onClose}>
+            Cancel
+          </Button>
           <Button type="submit" variant="primary" loading={saving}>
             Create club
           </Button>
@@ -228,13 +241,13 @@ export const CreateClubModal: React.FC<CreateClubModalProps> = ({
           </span>
         </summary>
         <div className="space-y-4 pt-3">
-          {text('description', 'When and where they play')}
+          {text('description', 'When and where they play', 'Thursday evenings at East Coast Hall')}
           <FormAlertBanner variant="error" message={errors.payment} />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {text('recipient', 'Pay to')}
-            {text('phone', 'PayNow number', true)}
-            {text('bankName', 'Bank')}
-            {text('bankAccount', 'Bank account number', true)}
+            {text('recipient', 'Pay to', 'Alex Tan')}
+            {text('phone', 'PayNow number', '+65 9123 4567', true)}
+            {text('bankName', 'Bank', 'DBS Bank')}
+            {text('bankAccount', 'Bank account number', '018-902341-2', true)}
           </div>
           <div className="grid grid-cols-2 gap-3">
             {number('freeHours', 'Free to cancel until', 'h')}

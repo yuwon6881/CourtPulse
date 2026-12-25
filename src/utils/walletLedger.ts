@@ -11,6 +11,7 @@ import {
   getRsvpWalletLedger,
   MAX_STORED_FEE_AMOUNT,
   splitPartyShareForPass,
+  type WalletBenefitChoice,
 } from './badmintonLogic';
 
 export const EMPTY_WALLET: PlayerBenefitWallet = {
@@ -196,6 +197,8 @@ export function computeRsvpWalletPair(input: {
   finalizeSplit: boolean;
   clubOwnerPlayerId?: string;
   excludeOwnerFromBilling?: boolean;
+  /** What the organiser chose to spend on a bill that is already out (see applyWalletToSingleRsvp). */
+  use?: WalletBenefitChoice;
 }): PairComputation {
   const baseRsvp = input.mutate ? input.mutate(input.serverRsvp) : input.serverRsvp;
   const wallet = normalizeWallet(input.serverWallet);
@@ -213,6 +216,7 @@ export function computeRsvpWalletPair(input: {
     finalizeSplit: input.finalizeSplit,
     clubOwnerPlayerId: input.clubOwnerPlayerId,
     excludeOwnerFromBilling: input.excludeOwnerFromBilling,
+    use: input.use,
   });
   const nextWallet = normalizeWallet(updatedWallet);
   return {

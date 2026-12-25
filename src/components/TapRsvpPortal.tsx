@@ -31,6 +31,7 @@ import {
   getRsvpGuestCount,
   getRsvpPartySize,
   getRsvpWalletLedger,
+  isManualWaiverRsvp,
   getSessionDateDisplay,
   getSessionGoingHeadcount,
   isPlayerInMatch,
@@ -94,7 +95,7 @@ import {
 import { SessionHero } from './session/SessionHero';
 import { SessionMatches, SessionStandings } from './session/SessionMatches';
 import { CoverageNote, MySettlement, Notice } from './session/SessionNotices';
-import { type PaymentFilter, type RosterActions, SessionRoster } from './session/SessionRoster';
+import { type RosterActions, SessionRoster } from './session/SessionRoster';
 import { SessionToolbar } from './session/SessionToolbar';
 import { ShareSessionDialog } from './session/ShareSessionDialog';
 import type { ActionMenuItem } from './ui/ActionMenu';
@@ -350,11 +351,9 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
   );
   const [editOweTarget, setEditOweTarget] = useState<SessionRsvp | null>(null);
   const [rosterSearch, setRosterSearch] = useState('');
-  const [rosterPaymentFilter, setRosterPaymentFilter] = useState<PaymentFilter>('all');
   const [selectedMatchPlayerFilterId, setSelectedMatchPlayerFilterId] = useState<
     string | null
   >(null);
-  const [isBatchApproving, setIsBatchApproving] = useState(false);
   const [activeMatchSlot, setActiveMatchSlot] = useState<MatchSlotKey>('teamA1Id');
   const [confirmFinalizeOpen, setConfirmFinalizeOpen] = useState(false);
   const [confirmReopenSplitOpen, setConfirmReopenSplitOpen] = useState(false);
@@ -400,7 +399,6 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
   );
   useEffect(() => {
     setEstimateNotice(null);
-    setRosterPaymentFilter('all');
     setRosterSearch('');
     setSelectedMatchPlayerFilterId(null);
   }, [selectedSessionId, selectedSessionFinalized]);
@@ -879,17 +877,8 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
           .toFixed(2)
       )
     : 0;
-  const sessionUnpaidTotal = isCompleted
-    ? Number(
-        chargeableRsvps
-          .filter((r) => r.paidStatus !== 'paid')
-          .reduce((sum, r) => sum + r.feeShare, 0)
-          .toFixed(2)
-      )
-    : 0;
-  const sessionPaidCount = isCompleted
-    ? chargeableRsvps.filter((r) => r.paidStatus === 'paid').length
-    : 0;
+  const sumOf = (list: SessionRsvp[], amount: (r: SessionRsvp) => number) =>
+    Number(list.reduce((sum, r) => sum + amount(r), 0).toFixed(2));
 
   const spotsOpen = Math.max(0, session.maxPlayers - goingHeadcount);
   const targetRsvpForPayment = payingTargetRsvpId
@@ -981,22 +970,6 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
   const handleOpenPaymentModalForRsvp = (rsvpId: string) => {
     setPayingTargetRsvpId(rsvpId);
     setShowPaymentInfoModal(true);
-  };
-
-  const handleBatchApproveAllPending = async () => {
-    if (
-      !canApproveClubPayments ||
-      !onAcceptRsvps ||
-      isBatchApproving ||
-      collectionSummary.pendingRsvpIds.length === 0
-    )
-      return;
-    setIsBatchApproving(true);
-    try {
-      await onAcceptRsvps(collectionSummary.pendingRsvpIds, 'Received');
-    } finally {
-      setIsBatchApproving(false);
-    }
   };
 
   // Session-scoped matches and player pools (sorted newest-first)
@@ -1344,11 +1317,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
     });
   });
   const foundIds = new Set(filterSessionRosterRows(rosterParticipantRows, rosterSearch).map((r) => r.id));
-  const visibleRosterViews = rosterViews.filter((view) => {
-    if (!foundIds.has(view.rsvp.id)) return false;
-    if (!canShareSplit || rosterPaymentFilter === 'all') return true;
-    return (view.rsvp.feeShare <= 0 ? 'paid' : view.paidStatus) === rosterPaymentFilter;
-  });
+  const visibleRosterViews = rosterViews.filter((view) => foundIds.has(view.rsvp.id));
 
   const setGuestsFor = async (rsvp: SessionRsvp, player: Player, guests: number) => {
     const result = await runTapRsvp(session.id, player, 'going', 100, guests, undefined, true);
@@ -1381,11 +1350,7 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
     }
 
     if (canApproveClubPayments && onAcceptOrClearSingleRsvp && !isOwner && paidStatus !== 'paid') {
-      actions.onReceived = (target) =>
-        void onAcceptOrClearSingleRsvp(
-          target.id,
-          target.paidStatus === 'pending_approval' ? target.paidMethod || 'Received' : 'Received'
-        );
+      actions.canReceive = rsvp.feeShare > 0;
       actions.onWaive = (target) => setRosterConfirm({ kind: 'waive', rsvp: target });
       if (onRejectPaymentForRsvp) {
         actions.onNotReceived = (target) => setRosterConfirm({ kind: 'not_received', rsvp: target });
@@ -1406,6 +1371,17 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
     return actions;
   };
 
+  /** One bill keeps the way the player says they paid it; several are simply received. */
+  const receiveBills =
+    canApproveClubPayments && isCompleted && onAcceptOrClearSingleRsvp && onAcceptRsvps
+      ? async (targets: SessionRsvp[]): Promise<boolean> => {
+          if (targets.length !== 1) return onAcceptRsvps(targets.map((r) => r.id), 'Received');
+          const [target] = targets;
+          const reported = target.paidStatus === 'pending_approval' && target.paidMethod;
+          return onAcceptOrClearSingleRsvp(target.id, reported || 'Received');
+        }
+      : undefined;
+
   const handleRosterConfirm = async ({ kind, rsvp }: RosterConfirm) => {
     setRosterConfirm(null);
     if (kind === 'no_show') await onMarkAttendanceOutcome(rsvp.id, 'no_show');
@@ -1424,8 +1400,11 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
 
   // My own bill, with its pay button, above everything else.
   const showsSettlement =
+    // The club's owner is paid by the others: their own line in the list says enough.
+    !(canManageClub && currentRsvp && (isMyOwnerExcludedRow || currentRsvp.paidMethod === 'Club Owner')) &&
     isCompleted && activePlayer !== null && (currentRsvp?.status === 'going' || currentRsvp?.status === 'late_out');
-  const costFirst = !canManageClub || hasStarted || isPastOrCompleted;
+  // Once billed, who has paid comes before what it cost.
+  const costFirst = !canManageClub || (!isCompleted && (hasStarted || isPastOrCompleted));
   const moneyRail =
     canManageClub && onFinalizeSessionShuttleAndSplit ? (
       <CostPanel
@@ -1446,10 +1425,17 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
           isCompleted
             ? {
                 collected: sessionCollectedTotal,
-                paidCount: sessionPaidCount,
-                billedCount: chargeableRsvps.length,
                 covered: sessionCoveredByBenefitsTotal,
-                stillDue: sessionUnpaidTotal,
+                waived: sumOf(chargeableRsvps.filter(isManualWaiverRsvp), (r) => getRsvpWalletLedger(r).grossFeeShare),
+                ownShare: sumOf(
+                  chargeableRsvps.filter((r) => r.paidMethod === 'Club Owner' || r.paidMethod === 'Owner Excluded'),
+                  (r) => r.feeShare
+                ),
+                reported: sumOf(
+                  chargeableRsvps.filter((r) => r.paidStatus === 'pending_approval'),
+                  (r) => r.feeShare
+                ),
+                unpaid: sumOf(chargeableRsvps.filter((r) => r.paidStatus === 'unpaid'), (r) => r.feeShare),
                 extraDue: adjustmentDueTotal,
                 toRefund: adjustmentRefundTotal,
               }
@@ -1672,25 +1658,11 @@ const TapRsvpSessionContent: React.FC<TapRsvpSessionContentProps> = ({
                 notComing={outRsvps.map((r) => r.playerName)}
                 search={rosterSearch}
                 onSearch={setRosterSearch}
-                paymentFilter={rosterPaymentFilter}
-                paymentCounts={
-                  canShareSplit
-                    ? {
-                        pending: collectionSummary.pendingCount,
-                        unpaid: collectionSummary.unpaidCount,
-                        paid: collectionSummary.paidCount,
-                      }
-                    : null
-                }
-                onPaymentFilter={setRosterPaymentFilter}
+                isFinal={isCompleted}
+                sorted={canShareSplit}
+                money={money}
+                onReceive={receiveBills}
                 onAddPlayer={canManageClub && !isCompleted ? () => setShowAddPlayerModal(true) : undefined}
-                onConfirmAll={
-                  canApproveClubPayments && isCompleted && onAcceptRsvps
-                    ? () => void handleBatchApproveAllPending()
-                    : undefined
-                }
-                confirmAllCount={collectionSummary.pendingRsvpIds.length}
-                confirmingAll={isBatchApproving}
               />
             </div>
           </div>

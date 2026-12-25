@@ -19,11 +19,15 @@ import { collapse } from '../ui/motion';
 import { NumberTicker } from '../ui/NumberTicker';
 
 export interface CostTotals {
+  /** Money received, part payments included. */
   collected: number;
-  paidCount: number;
-  billedCount: number;
+  /** Met by passes, credit and VIP. */
   covered: number;
-  stillDue: number;
+  waived: number;
+  /** The club owner's own share, which nobody collects. */
+  ownShare: number;
+  reported: number;
+  unpaid: number;
   extraDue: number;
   toRefund: number;
 }
@@ -102,11 +106,14 @@ export const CostPanel: React.FC<CostPanelProps> = ({
       ? evaluateCourtBookingAdvice(withDraftCourts, rsvps, club, { history })
       : null;
 
+  // A billed session is for reading. Changing it is one step away, unless a change is already waiting.
+  const settledView = totals !== null && !editing && !estimateDirty;
+
   return (
     <section aria-labelledby="session-costs" className="surface p-4 sm:p-5 space-y-4">
       <div className="flex items-center justify-between gap-3">
         <h2 id="session-costs" className="text-base font-bold font-display text-slate-900 dark:text-white">
-          Costs
+          {totals ? 'Money' : 'Costs'}
         </h2>
         <Button
           variant="ghost"
@@ -115,15 +122,17 @@ export const CostPanel: React.FC<CostPanelProps> = ({
           onClick={() => setEditing((prev) => !prev)}
           className="-mr-2"
         >
-          {editing ? 'Done' : 'Edit costs'}
+          {editing ? 'Done' : totals ? 'Change the split' : 'Edit costs'}
           <ChevronDown aria-hidden="true" className={`transition-transform ${editing ? 'rotate-180' : ''}`} />
         </Button>
       </div>
 
+      {totals && <Collected totals={totals} money={money} />}
+
       <AnimatePresence initial={false}>
         {editing && (
-          <motion.div variants={collapse} initial="closed" animate="open" exit="closed" className="overflow-hidden -mx-1">
-            <div className="grid grid-cols-2 gap-3 px-1 pb-1">
+          <motion.div variants={collapse} initial="closed" animate="open" exit="closed" className="overflow-hidden -mx-1 mb-0">
+            <div className="grid grid-cols-2 gap-3 px-1 pb-4">
               <NumberInput
                 label="Court fee"
                 prefixText={symbol}
@@ -161,35 +170,39 @@ export const CostPanel: React.FC<CostPanelProps> = ({
         )}
       </AnimatePresence>
 
-      <dl className="space-y-0.5">
+      <dl className={totals ? 'pt-3 border-t border-slate-200/70 dark:border-white/6 mb-0' : 'space-y-0.5'}>
         <Row label="Court">{money(courtFee)}</Row>
-        <div className="flex items-center justify-between gap-3 min-h-11 sm:min-h-9">
-          <dt className="flex items-center gap-1 text-xs text-slate-600 dark:text-slate-400 min-w-0">
-            <span className="mr-1">Shuttles</span>
-            <IconButton
-              label="One shuttle fewer"
-              size="sm"
-              disabled={draft.shuttlesUsed <= 0}
-              onClick={() => onDraft({ shuttlesUsed: Math.max(0, draft.shuttlesUsed - 1) })}
-              className="max-sm:size-10!"
-            >
-              <Minus />
-            </IconButton>
-            <span className="min-w-5 text-center font-mono text-sm font-semibold text-slate-900 dark:text-white" aria-live="polite">
-              {draft.shuttlesUsed}
-            </span>
-            <IconButton
-              label="One shuttle more"
-              size="sm"
-              onClick={() => onDraft({ shuttlesUsed: draft.shuttlesUsed + 1 })}
-              className="max-sm:size-10!"
-            >
-              <Plus />
-            </IconButton>
-            <span className="font-mono whitespace-nowrap">at {money(draft.shuttleUnitCost)}</span>
-          </dt>
-          <dd className="font-mono text-sm font-semibold text-slate-900 dark:text-white">{money(shuttleFee)}</dd>
-        </div>
+        {settledView ? (
+          <Row label={`Shuttles, ${draft.shuttlesUsed} at ${money(draft.shuttleUnitCost)}`}>{money(shuttleFee)}</Row>
+        ) : (
+          <div className="flex items-center justify-between gap-3 min-h-11 sm:min-h-9">
+            <dt className="flex items-center gap-1 text-xs text-slate-600 dark:text-slate-400 min-w-0">
+              <span className="mr-1">Shuttles</span>
+              <IconButton
+                label="One shuttle fewer"
+                size="sm"
+                disabled={draft.shuttlesUsed <= 0}
+                onClick={() => onDraft({ shuttlesUsed: Math.max(0, draft.shuttlesUsed - 1) })}
+                className="max-sm:size-10!"
+              >
+                <Minus />
+              </IconButton>
+              <span className="min-w-5 text-center font-mono text-sm font-semibold text-slate-900 dark:text-white" aria-live="polite">
+                {draft.shuttlesUsed}
+              </span>
+              <IconButton
+                label="One shuttle more"
+                size="sm"
+                onClick={() => onDraft({ shuttlesUsed: draft.shuttlesUsed + 1 })}
+                className="max-sm:size-10!"
+              >
+                <Plus />
+              </IconButton>
+              <span className="font-mono whitespace-nowrap">at {money(draft.shuttleUnitCost)}</span>
+            </dt>
+            <dd className="font-mono text-sm font-semibold text-slate-900 dark:text-white">{money(shuttleFee)}</dd>
+          </div>
+        )}
         {shuttlesAreEstimate && (
           <p className="text-2xs text-slate-600 dark:text-slate-400 pb-1">
             Shuttle count guessed from your recent sessions. Set the real one before you finalize.
@@ -204,30 +217,6 @@ export const CostPanel: React.FC<CostPanelProps> = ({
           </p>
         </div>
       </dl>
-
-      {totals && (
-        <dl className="inset-panel px-3.5 py-2">
-          <Row label={`Received from ${totals.paidCount} of ${totals.billedCount}`} tone="text-emerald-700 dark:text-emerald-400">
-            {money(totals.collected)}
-          </Row>
-          {totals.covered > 0 && <Row label="Covered by passes and credit">{money(totals.covered)}</Row>}
-          {totals.stillDue > 0 && (
-            <Row label="Still due" tone="text-amber-700 dark:text-amber-400">
-              {money(totals.stillDue)}
-            </Row>
-          )}
-          {totals.extraDue > 0 && (
-            <Row label="Extra to collect" tone="text-amber-700 dark:text-amber-400">
-              {money(totals.extraDue)}
-            </Row>
-          )}
-          {totals.toRefund > 0 && (
-            <Row label="To refund" tone="text-rose-700 dark:text-rose-400">
-              {money(totals.toRefund)}
-            </Row>
-          )}
-        </dl>
-      )}
 
       {advice && (
         <CourtSuggestion
@@ -249,41 +238,110 @@ export const CostPanel: React.FC<CostPanelProps> = ({
         <MoreCourts session={withDraftCourts} club={club} history={history} rsvps={rsvps} onBook={onBookCourts} />
       )}
 
-      <div className="space-y-2.5">
-        <Button
-          variant={isCompleted && !estimateDirty ? 'secondary' : 'primary'}
-          size="lg"
-          fullWidth
-          disabled={!finalize.canFinalize}
-          onClick={onFinalize}
-        >
-          {isCompleted ? 'Recalculate split' : 'Finalize split'}
-        </Button>
-        {!isCompleted && estimateDirty && (
-          <Button size="lg" fullWidth loading={savingEstimate} onClick={onSaveEstimate}>
-            Save as estimate
-          </Button>
-        )}
-        {isCompleted && onReopen && (
-          <Button size="lg" fullWidth icon={<RotateCcw />} onClick={onReopen}>
-            Reopen split
-          </Button>
-        )}
-        {!finalize.canFinalize && finalize.reason && (
-          <p className="text-2xs text-slate-600 dark:text-slate-400">{finalize.reason}</p>
-        )}
-        {notice && (
-          <p
-            role={notice.kind === 'error' ? 'alert' : 'status'}
-            className={`text-xs font-semibold ${
-              notice.kind === 'ok' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'
-            }`}
+      {!settledView && (
+        <div className="space-y-2.5">
+          <Button
+            variant={isCompleted && !estimateDirty ? 'secondary' : 'primary'}
+            size="lg"
+            fullWidth
+            disabled={!finalize.canFinalize}
+            onClick={onFinalize}
           >
-            {notice.text}
-          </p>
-        )}
-      </div>
+            {isCompleted ? 'Recalculate split' : 'Finalize split'}
+          </Button>
+          {!isCompleted && estimateDirty && (
+            <Button size="lg" fullWidth loading={savingEstimate} onClick={onSaveEstimate}>
+              Save as estimate
+            </Button>
+          )}
+          {isCompleted && onReopen && (
+            <Button size="lg" fullWidth icon={<RotateCcw />} onClick={onReopen}>
+              Reopen split
+            </Button>
+          )}
+          {!finalize.canFinalize && finalize.reason && (
+            <p className="text-2xs text-slate-600 dark:text-slate-400">{finalize.reason}</p>
+          )}
+          {notice && (
+            <p
+              role={notice.kind === 'error' ? 'alert' : 'status'}
+              className={`text-xs font-semibold ${
+                notice.kind === 'ok' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'
+              }`}
+            >
+              {notice.text}
+            </p>
+          )}
+        </div>
+      )}
     </section>
+  );
+};
+
+/** Where a billed session's money stands: what came in, then every other part of the bill. */
+const Collected: React.FC<{ totals: CostTotals; money: (amount: number) => string }> = ({ totals, money }) => {
+  const covered = Number((totals.covered + totals.waived).toFixed(2));
+  const parts = [
+    { label: 'Received', amount: totals.collected, color: 'bg-emerald-600 dark:bg-emerald-500' },
+    {
+      label: totals.waived > 0 ? 'Passes, credit and waived' : 'Passes and credit',
+      amount: covered,
+      color: 'bg-emerald-300 dark:bg-emerald-700',
+    },
+    { label: 'Owner’s own share', amount: totals.ownShare, color: 'bg-slate-300 dark:bg-slate-600' },
+    { label: 'Reported, to confirm', amount: totals.reported, color: 'bg-blue-500 dark:bg-blue-400' },
+    { label: 'Unpaid', amount: totals.unpaid, color: 'bg-amber-500 dark:bg-amber-400' },
+  ].filter((part) => part.amount > 0);
+  const open = Number((totals.reported + totals.unpaid).toFixed(2));
+  return (
+    <div className="space-y-3.5">
+      <div>
+        <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">Still to collect</p>
+        <NumberTicker
+          value={open}
+          format={money}
+          className={`block mt-1.5 font-score text-4xl leading-none ${
+            open > 0 ? 'text-amber-700 dark:text-amber-300' : 'text-slate-900 dark:text-white'
+          }`}
+        />
+      </div>
+      {parts.length > 0 && (
+        <div aria-hidden="true" className="h-2.5 flex gap-0.5 rounded-full overflow-hidden">
+          {parts.map((part) => (
+            <span
+              key={part.label}
+              style={{ flexGrow: part.amount }}
+              className={`basis-0 min-w-1.5 rounded-xs transition-[flex-grow] duration-500 ${part.color}`}
+            />
+          ))}
+        </div>
+      )}
+      <dl>
+        {parts.map((part) => (
+          <Row
+            key={part.label}
+            label={
+              <span className="flex items-center gap-2">
+                <span aria-hidden="true" className={`size-2 rounded-full shrink-0 ${part.color}`} />
+                {part.label}
+              </span>
+            }
+          >
+            {money(part.amount)}
+          </Row>
+        ))}
+        {totals.extraDue > 0 && (
+          <Row label="Extra to collect" tone="text-amber-700 dark:text-amber-400">
+            {money(totals.extraDue)}
+          </Row>
+        )}
+        {totals.toRefund > 0 && (
+          <Row label="To refund" tone="text-rose-700 dark:text-rose-400">
+            {money(totals.toRefund)}
+          </Row>
+        )}
+      </dl>
+    </div>
   );
 };
 
@@ -416,27 +474,31 @@ export const MyShareCard: React.FC<MyShareCardProps> = ({
   after,
   money,
   onPaymentDetails,
-}) => (
-  <section aria-labelledby="session-share" className="surface p-4 sm:p-5">
-    <h2 id="session-share" className="text-base font-bold font-display text-slate-900 dark:text-white">
-      {joined ? 'Your share' : 'Cost'}
-    </h2>
-    <p className="mt-2 font-score text-4xl leading-none text-slate-900 dark:text-white">
-      <NumberTicker value={joined ? share : total} format={money} className="font-score" />
-    </p>
-    <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
-      {joined
-        ? `${after ? `${after}. ` : ''}The session costs ${money(total)} in total${
-            isCompleted ? '.' : ' so far; shares are set after the game.'
-          }`
-        : isCompleted
-        ? 'Total for the session.'
-        : 'Split between everyone who plays.'}
-    </p>
-    {onPaymentDetails && (
-      <Button className="mt-4" fullWidth onClick={onPaymentDetails}>
-        How to pay
-      </Button>
-    )}
-  </section>
-);
+}) => {
+  // Once the settlement card above names the share, this card adds the whole bill instead of repeating it
+  const showsShare = joined && !(isCompleted && !onPaymentDetails);
+  return (
+    <section aria-labelledby="session-share" className="surface p-4 sm:p-5">
+      <h2 id="session-share" className="text-base font-bold font-display text-slate-900 dark:text-white">
+        {showsShare ? 'Your share' : isCompleted ? 'Session cost' : 'Cost'}
+      </h2>
+      <p className="mt-2 font-score text-4xl leading-none text-slate-900 dark:text-white">
+        <NumberTicker value={showsShare ? share : total} format={money} className="font-score" />
+      </p>
+      <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
+        {showsShare
+          ? `${after ? `${after}. ` : ''}The session costs ${money(total)} in total${
+              isCompleted ? '.' : ' so far; shares are set after the game.'
+            }`
+          : isCompleted
+          ? 'Split between everyone who was billed.'
+          : 'Split between everyone who plays.'}
+      </p>
+      {onPaymentDetails && (
+        <Button className="mt-4" fullWidth onClick={onPaymentDetails}>
+          How to pay
+        </Button>
+      )}
+    </section>
+  );
+};

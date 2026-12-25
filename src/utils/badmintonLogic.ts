@@ -3350,7 +3350,14 @@ export function getRsvpWalletLedger(rsvp: SessionRsvp): {
   const grossFeeShare =
     typeof rsvp.grossFeeShare === 'number'
       ? Math.max(0, Number(rsvp.grossFeeShare.toFixed(2)))
-      : Number((Math.max(0, rsvp.feeShare) + walletCreditApplied).toFixed(2));
+      : Number(
+          (
+            Math.max(0, rsvp.feeShare) +
+            walletCreditApplied +
+            // On an unpaid row feeShare is only what is left after the money already received
+            (rsvp.paidStatus === 'unpaid' ? Math.max(0, rsvp.cashPaidAmount ?? 0) : 0)
+          ).toFixed(2)
+        );
 
   return {
     grossFeeShare,
@@ -3412,6 +3419,18 @@ export function isManualWaiverRsvp(
     (rsvp.paidMethod || '').startsWith('Fee Waived') &&
     !isWalletOrOwnerSettledRsvp(rsvp)
   );
+}
+
+/** Billed and still owed: finalized, not reported as paid, with something left to pay. */
+export function isOpenBillRsvp(rsvp: Pick<SessionRsvp, 'paidStatus' | 'feeShare'>): boolean {
+  return rsvp.paidStatus === 'unpaid' && (Number(rsvp.feeShare) || 0) > 0.004;
+}
+
+/** Which wallet benefits the organiser lets a bill draw on. */
+export interface WalletBenefitChoice {
+  pass: boolean;
+  credit: boolean;
+  waiver: boolean;
 }
 
 /** Settled without money changing hands: wallet benefit, owner rules, or a manual waiver. */
@@ -3592,6 +3611,11 @@ export function applyWalletToSingleRsvp(params: {
   finalizeSplit: boolean;
   clubOwnerPlayerId?: string;
   excludeOwnerFromBilling?: boolean;
+  /**
+   * What the organiser chose to spend on this bill. Left out for a finalize or a recalculation: a new
+   * bill then uses whatever the wallet holds, and one that exists already keeps the choice made for it.
+   */
+  use?: WalletBenefitChoice;
 }): {
   updatedRsvp: SessionRsvp;
   updatedWallet: PlayerBenefitWallet;
@@ -3604,6 +3628,7 @@ export function applyWalletToSingleRsvp(params: {
     finalizeSplit,
     clubOwnerPlayerId,
     excludeOwnerFromBilling,
+    use,
   } = params;
 
   const gross = Math.max(0, Number((Number(grossFeeShare) || 0).toFixed(2)));
@@ -3611,6 +3636,28 @@ export function applyWalletToSingleRsvp(params: {
   const targetGross = finalizeSplit ? gross : 0;
   const prevLedger = getRsvpWalletLedger(rsvp);
   const isOwnerRow = Boolean(clubOwnerPlayerId && rsvp.playerId === clubOwnerPlayerId);
+
+  // A pass, credit or a waiver only ever reaches a bill that is already out because the organiser said
+  // so. Without this, topping up a wallet or recalculating would quietly spend it on old sessions.
+  const alreadyBilled = !use && finalizeSplit && prevLedger.grossFeeShare > 0;
+  const openBill = alreadyBilled && isOpenBillRsvp(rsvp);
+  const settledByWallet =
+    alreadyBilled &&
+    rsvp.paidStatus === 'paid' &&
+    (prevLedger.walletPassApplied ||
+      prevLedger.walletWaiverApplied ||
+      prevLedger.walletCreditApplied > 0);
+  const held = openBill || settledByWallet;
+  const mayUsePass = use ? use.pass || prevLedger.walletPassApplied : !held || prevLedger.walletPassApplied;
+  const waived = use
+    ? use.waiver && Boolean(wallet.waiveAllFees)
+    : held
+    ? prevLedger.walletWaiverApplied
+    : Boolean(wallet.waiveAllFees);
+  // Credit that already met part of an open bill stays on it; more is only added on request.
+  const creditLimit = (use ? !use.credit : openBill)
+    ? prevLedger.walletCreditApplied
+    : Number.POSITIVE_INFINITY;
 
   // A manual organiser waiver is final: no money, no wallet effect, nothing to reverse.
   if (!isOwnerRow && isManualWaiverRsvp(rsvp)) {
@@ -3687,16 +3734,17 @@ export function applyWalletToSingleRsvp(params: {
     let passUsed = false;
     let payable = gross;
     let appliedCredit = 0;
-    if (nextWallet.waiveAllFees) {
+    if (waived) {
       payable = 0;
-    } else if (nextWallet.freeSessionPasses > 0 && gross > 0) {
+    } else if (mayUsePass && nextWallet.freeSessionPasses > 0 && gross > 0) {
       nextWallet.freeSessionPasses = Math.max(0, nextWallet.freeSessionPasses - 1);
       passUsed = true;
       payable = splitPartyShareForPass(gross, getRsvpGuestCount(rsvp)).guestShare;
     }
     const neededAfterCash = Number((payable - confirmedPartialCash).toFixed(2));
-    if (!nextWallet.waiveAllFees && neededAfterCash > 0.004 && nextWallet.creditBalance > 0) {
-      appliedCredit = Math.min(nextWallet.creditBalance, neededAfterCash);
+    const spendable = Math.min(nextWallet.creditBalance, creditLimit);
+    if (!waived && neededAfterCash > 0.004 && spendable > 0) {
+      appliedCredit = Math.min(spendable, neededAfterCash);
       appliedCredit = Number(appliedCredit.toFixed(2));
       nextWallet.creditBalance = Number((nextWallet.creditBalance - appliedCredit).toFixed(2));
     }
@@ -3738,9 +3786,9 @@ export function applyWalletToSingleRsvp(params: {
         penaltyPercentApplied,
         walletCreditApplied: appliedCredit,
         walletPassApplied: passUsed,
-        walletWaiverApplied: Boolean(nextWallet.waiveAllFees),
+        walletWaiverApplied: waived,
         paidStatus: 'paid',
-        paidMethod: nextWallet.waiveAllFees
+        paidMethod: waived
           ? 'Fee Waived (VIP)'
           : passUsed
           ? 'Free Session Pass'
@@ -3822,7 +3870,7 @@ export function applyWalletToSingleRsvp(params: {
   }
 
   // Step 2: Re-apply wallet benefits in priority order: Waiver -> Free Pass -> Credit
-  if (workingWallet.waiveAllFees) {
+  if (waived) {
     return {
       updatedRsvp: {
         ...rsvp,
@@ -3842,7 +3890,7 @@ export function applyWalletToSingleRsvp(params: {
   // A pass covers the player's own seat; any guests' share is still payable (credit may meet it).
   let payable = gross;
   let passUsed = false;
-  if (workingWallet.freeSessionPasses > 0) {
+  if (mayUsePass && workingWallet.freeSessionPasses > 0) {
     workingWallet.freeSessionPasses = Math.max(0, workingWallet.freeSessionPasses - 1);
     passUsed = true;
     payable = splitPartyShareForPass(gross, getRsvpGuestCount(rsvp)).guestShare;
@@ -3864,8 +3912,9 @@ export function applyWalletToSingleRsvp(params: {
     }
   }
 
-  if (workingWallet.creditBalance > 0) {
-    if (workingWallet.creditBalance >= payable) {
+  const spendable = Math.min(workingWallet.creditBalance, creditLimit);
+  if (spendable > 0) {
+    if (spendable >= payable) {
       workingWallet.creditBalance = Number(
         (workingWallet.creditBalance - payable).toFixed(2)
       );
@@ -3885,9 +3934,9 @@ export function applyWalletToSingleRsvp(params: {
       };
     }
 
-    const applied = Number(workingWallet.creditBalance.toFixed(2));
+    const applied = Number(spendable.toFixed(2));
     const remaining = Number((payable - applied).toFixed(2));
-    workingWallet.creditBalance = 0;
+    workingWallet.creditBalance = Number((workingWallet.creditBalance - applied).toFixed(2));
     return {
       updatedRsvp: {
         ...rsvp,
@@ -4058,96 +4107,6 @@ export function applyWalletsToFinalizedSessionRsvps(params: {
   return {
     updatedSessionRsvps,
     updatedWalletsMap: nextWallets,
-  };
-}
-
-/**
- * Immediately applies a player's newly updated club wallet (Waiver, Free Session Passes, or Credit Balance)
- * against any existing finalized RSVPs in that specific club (oldest session first) using idempotent
- * reversal + re-application so top-ups after partial credit or revoking a VIP waiver settle accurately.
- */
-export function settlePlayerExistingUnpaidRsvpsWithWallet(params: {
-  playerId: string;
-  clubId?: string;
-  wallet: PlayerBenefitWallet;
-  rsvps: SessionRsvp[];
-  sessions: Session[];
-}): {
-  updatedRsvps: SessionRsvp[];
-  remainingWallet: PlayerBenefitWallet;
-  modifiedRsvps: SessionRsvp[];
-} {
-  const { playerId, clubId, wallet, rsvps, sessions } = params;
-  let workingWallet: PlayerBenefitWallet = {
-    creditBalance: Math.max(0, Number((wallet.creditBalance || 0).toFixed(2))),
-    freeSessionPasses: Math.max(0, Math.floor(wallet.freeSessionPasses || 0)),
-    waiveAllFees: Boolean(wallet.waiveAllFees),
-  };
-
-  const sessionMap = new Map<string, Session>();
-  sessions.forEach((s) => sessionMap.set(s.id, s));
-
-  // Find all finalized RSVPs for this player in this club that are unpaid OR were settled by a
-  // VIP waiver that has now been revoked, sorted oldest session first.
-  const candidateRsvps = rsvps
-    .filter((r) => {
-      if (r.playerId !== playerId || (clubId && r.clubId !== clubId)) {
-        return false;
-      }
-      const sess = sessionMap.get(r.sessionId);
-      if (
-        !sess ||
-        sess.bookingStatus !== 'completed' ||
-        !sess.feeSplitFinalized ||
-        (clubId && sess.clubId !== clubId)
-      ) {
-        return false;
-      }
-      const ledger = getRsvpWalletLedger(r);
-      // 'pending_approval' rows are real money the player says they sent: never touched here
-      const isUnpaidWithDebt = r.paidStatus === 'unpaid' && r.feeShare > 0;
-      const isRevokedWaiver =
-        ledger.walletWaiverApplied && !workingWallet.waiveAllFees && ledger.grossFeeShare > 0;
-      return isUnpaidWithDebt || isRevokedWaiver;
-    })
-    .sort((a, b) => {
-      const sA = sessionMap.get(a.sessionId)?.sessionDate || '';
-      const sB = sessionMap.get(b.sessionId)?.sessionDate || '';
-      return sA.localeCompare(sB);
-    });
-
-  const modifiedMap = new Map<string, SessionRsvp>();
-
-  candidateRsvps.forEach((r) => {
-    const ledger = getRsvpWalletLedger(r);
-    const { updatedRsvp, updatedWallet } = applyWalletToSingleRsvp({
-      rsvp: r,
-      grossFeeShare: ledger.grossFeeShare,
-      penaltyPercentApplied: r.penaltyPercentApplied,
-      wallet: workingWallet,
-      finalizeSplit: true,
-    });
-    workingWallet = updatedWallet;
-    if (
-      updatedRsvp.feeShare !== r.feeShare ||
-      updatedRsvp.cashPaidAmount !== r.cashPaidAmount ||
-      updatedRsvp.paidStatus !== r.paidStatus ||
-      updatedRsvp.paidMethod !== r.paidMethod ||
-      updatedRsvp.grossFeeShare !== r.grossFeeShare ||
-      updatedRsvp.walletCreditApplied !== r.walletCreditApplied ||
-      updatedRsvp.walletPassApplied !== r.walletPassApplied ||
-      updatedRsvp.walletWaiverApplied !== r.walletWaiverApplied
-    ) {
-      modifiedMap.set(r.id, updatedRsvp);
-    }
-  });
-
-  const updatedRsvps = rsvps.map((r) => modifiedMap.get(r.id) || r);
-
-  return {
-    updatedRsvps,
-    remainingWallet: workingWallet,
-    modifiedRsvps: Array.from(modifiedMap.values()),
   };
 }
 

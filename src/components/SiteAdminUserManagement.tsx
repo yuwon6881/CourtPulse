@@ -28,6 +28,7 @@ import {
   type LedgerFilters,
 } from './users/types';
 import { useClubLedger } from './users/useClubLedger';
+import type { ChangeWallet } from './wallet/WalletChangeDialog';
 
 interface SiteAdminUserManagementProps {
   players: Player[];
@@ -80,11 +81,8 @@ interface SiteAdminUserManagementProps {
   ) => Promise<ActionResult>;
   onOpenPlayerProfile?: (playerId: string) => void;
   onOpenSessionLedger?: (sessionId: string) => void;
-  onUpdatePlayerWallet?: (
-    playerId: string,
-    updates: Partial<PlayerBenefitWallet>,
-    clubId?: string
-  ) => void;
+  onChangeWallet?: ChangeWallet;
+  onTakeBackWalletUse?: (rsvpId: string) => Promise<boolean>;
 }
 
 type Workspace = 'platform' | 'owned_club';
@@ -113,7 +111,8 @@ export const SiteAdminUserManagement: React.FC<SiteAdminUserManagementProps> = (
   onUpdateRsvpOweAmount,
   onOpenPlayerProfile,
   onOpenSessionLedger,
-  onUpdatePlayerWallet,
+  onChangeWallet,
+  onTakeBackWalletUse,
 }) => {
   const isSiteAdmin = permissionTier === 'admin';
 
@@ -282,7 +281,8 @@ export const SiteAdminUserManagement: React.FC<SiteAdminUserManagementProps> = (
         onChangeAmount={onUpdateRsvpOweAmount}
         onOpenProfile={onOpenPlayerProfile}
         onOpenSession={onOpenSessionLedger}
-        onUpdateWallet={onUpdatePlayerWallet}
+        onChangeWallet={onChangeWallet}
+        onTakeBackWalletUse={onTakeBackWalletUse}
       />
     </div>
   );

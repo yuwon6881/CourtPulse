@@ -287,7 +287,7 @@ export const RosterConfirmDialog: React.FC<RosterConfirmDialogProps> = ({
       body: (
         <>
           <strong>{name}</strong>
-          {guests > 0 ? ` and their ${guests === 1 ? 'guest' : `${guests} guests`}` : ''} come off{' '}
+          {guests > 0 ? ` and their ${guests === 1 ? 'guest' : `${guests} guests`}` : ''} {guests > 0 ? 'come' : 'comes'} off{' '}
           <strong>{session.title}</strong> without any charge, and the spot opens up. They can sign up again while it
           is still open.
         </>

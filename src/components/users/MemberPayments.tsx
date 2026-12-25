@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowUpRight, Check, Pencil, SplitSquareHorizontal, Undo2 } from 'lucide-react';
+import { ArrowUpRight, Pencil, SplitSquareHorizontal, Undo2 } from 'lucide-react';
 import type { Club, OutstandingDebtItem, Session, SessionRsvp } from '../../types';
 import {
   formatClubCurrency,
@@ -13,9 +13,12 @@ import { describeWalletPaidMethod } from '../../utils/walletPreview';
 import { plural } from '../clubs/clubFormat';
 import { ActionMenu, type ActionMenuItem } from '../ui/ActionMenu';
 import { Button } from '../ui/Button';
-import { collapse, SPRING } from '../ui/motion';
+import { collapse } from '../ui/motion';
 import { NumberTicker } from '../ui/NumberTicker';
 import { SectionHeader } from '../ui/PageHeader';
+import { Tick } from '../ui/Tick';
+import { hasWalletUse } from '../../utils/walletChange';
+import { takeBackLabel } from '../wallet/walletWords';
 import type { ClubMemberSummary } from './useClubLedger';
 
 /** What sits behind a bill's "more" button. Handlers left out hide their action. */
@@ -23,6 +26,8 @@ export interface BillActions {
   onPartPayment?: (rsvp: SessionRsvp, session: Session) => void;
   onChangeAmount?: (rsvp: SessionRsvp, session: Session) => void;
   onReject?: (rsvp: SessionRsvp) => void;
+  /** Takes a pass, credit or a waiver back off the bill. */
+  onTakeBack?: (rsvp: SessionRsvp, session: Session) => void;
   onOpenSession?: (sessionId: string) => void;
 }
 
@@ -41,27 +46,6 @@ const SETTLED_PREVIEW = 3;
 /** Stored labels that only repeat what the heading above the bill says. */
 const PLAIN_REPORTS = ['Submitted', 'Reported Paid', 'pending'];
 const DIVIDER = 'border-t border-slate-200/70 dark:border-white/6';
-
-/** The ring in front of a bill: empty while it is open, ticked once it is picked or paid. */
-const Tick: React.FC<{ state: 'open' | 'picked' | 'paid' }> = ({ state }) => (
-  <span
-    aria-hidden="true"
-    className={`size-6 shrink-0 rounded-full inline-flex items-center justify-center transition-colors duration-150 ${
-      state === 'picked'
-        ? 'bg-emerald-600 text-white'
-        : state === 'paid'
-          ? 'bg-emerald-100 dark:bg-emerald-400/14 text-emerald-700 dark:text-emerald-300'
-          : 'border-2 border-slate-300 dark:border-slate-600'
-    }`}
-  >
-    {state === 'paid' && <Check className="size-3.5" strokeWidth={3} />}
-    {state === 'picked' && (
-      <motion.span initial={{ scale: 0.4 }} animate={{ scale: 1 }} transition={SPRING.pop} className="inline-flex">
-        <Check className="size-3.5" strokeWidth={3} />
-      </motion.span>
-    )}
-  </span>
-);
 
 const BillText: React.FC<{ title: string; note: string; amount: string; quiet?: boolean }> = ({
   title,
@@ -94,6 +78,7 @@ export const MemberPayments: React.FC<MemberPaymentsProps> = ({
   onPartPayment,
   onChangeAmount,
   onReject,
+  onTakeBack,
   onOpenSession,
 }) => {
   const [showAllSettled, setShowAllSettled] = useState(false);
@@ -110,6 +95,18 @@ export const MemberPayments: React.FC<MemberPaymentsProps> = ({
 
   // One open bill needs no picking: the button below is already about it.
   const canPick = Boolean(onPick) && debts.length > 1;
+
+  const takeBackItem = (rsvp: SessionRsvp, session: Session): ActionMenuItem[] =>
+    onTakeBack && hasWalletUse(rsvp)
+      ? [
+          {
+            label: takeBackLabel(rsvp),
+            description: 'They owe this one again',
+            icon: <Undo2 />,
+            onSelect: () => onTakeBack(rsvp, session),
+          },
+        ]
+      : [];
 
   const billRow = ({ rsvp, session }: OutstandingDebtItem) => {
     const reported = rsvp.paidStatus === 'pending_approval';
@@ -147,6 +144,7 @@ export const MemberPayments: React.FC<MemberPaymentsProps> = ({
     if (onChangeAmount) {
       items.push({ label: 'Change amount owed', icon: <Pencil />, onSelect: () => onChangeAmount(rsvp, session) });
     }
+    items.push(...takeBackItem(rsvp, session));
     if (onOpenSession) {
       items.push({ label: 'Open session', icon: <ArrowUpRight />, onSelect: () => onOpenSession(session.id) });
     }
@@ -279,6 +277,7 @@ export const MemberPayments: React.FC<MemberPaymentsProps> = ({
               const covered = isCoveredRsvp(rsvp);
               const items: ActionMenuItem[] = [
                 { label: 'Change amount', icon: <Pencil />, onSelect: () => onChangeAmount(rsvp, session) },
+                ...takeBackItem(rsvp, session),
               ];
               if (onOpenSession) {
                 items.push({ label: 'Open session', icon: <ArrowUpRight />, onSelect: () => onOpenSession(session.id) });

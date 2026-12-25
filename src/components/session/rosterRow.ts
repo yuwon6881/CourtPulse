@@ -4,7 +4,9 @@ import {
   getRsvpCashPaid,
   getRsvpGuestCount,
   getRsvpPartySize,
+  getRsvpWalletLedger,
   isCoveredRsvp,
+  isManualWaiverRsvp,
   parseReportedPartialAmount,
   PASS_GUEST_DUE_METHOD,
 } from '../../utils/badmintonLogic';
@@ -13,6 +15,9 @@ import { describeWalletPaidMethod, type WalletCoverage } from '../../utils/walle
 type Money = (amount: number) => string;
 
 export type RowTone = 'neutral' | 'brand' | 'warning' | 'info' | 'danger';
+
+/** What the host still has to do about a row, in the order the list shows it. */
+export type RosterGroup = 'changed' | 'reported' | 'unpaid' | 'settled';
 
 interface DescribeRowInput {
   rsvp: SessionRsvp;
@@ -69,7 +74,10 @@ export function describeRosterRow({
   }
 
   let status: { label: string; tone: RowTone } | null = null;
+  /** Said under the name on a finished session: how it was paid, or what is still open. */
   let detail: { label: string; tone: RowTone } | null = null;
+  let group: RosterGroup = 'settled';
+  let shownAmount = shownShare;
 
   if (!isCompleted) {
     if (covered) {
@@ -88,38 +96,55 @@ export function describeRosterRow({
       };
     }
   } else if (canSeeMoney) {
-    const shareChanged =
-      adjustment?.kind === 'due'
-        ? `Share changed: ${money(adjustment.amount)} more to collect`
-        : adjustment?.kind === 'refund'
-        ? `Share changed: ${money(adjustment.amount)} to refund`
-        : null;
-    if (shareChanged) detail = { label: shareChanged, tone: adjustment?.kind === 'due' ? 'warning' : 'danger' };
+    const method = rsvp.paidMethod ?? '';
+    const gross = getRsvpWalletLedger(rsvp).grossFeeShare;
+    const received = cashPaid > 0 ? `${money(cashPaid)} already received` : '';
 
-    if (paidStatus === 'paid') {
-      const byBenefit = notBilled || isCoveredRsvp(rsvp);
-      const method = rsvp.paidMethod ?? '';
-      status = { label: byBenefit ? 'Covered' : 'Received', tone: 'brand' };
-      if (!detail && !notBilled && /^(Fee Waived|Free Session|Credit)/.test(method)) {
+    if (adjustment?.kind) {
+      const due = adjustment.kind === 'due';
+      group = 'changed';
+      shownAmount = adjustment.amount;
+      status = due ? { label: 'To collect', tone: 'warning' } : { label: 'To refund', tone: 'danger' };
+      detail = {
+        label: `Paid ${money(adjustment.collected)}, share is now ${money(adjustment.expectedCash)}`,
+        tone: 'neutral',
+      };
+    } else if (notBilled) {
+      status = { label: 'Not billed', tone: 'neutral' };
+    } else if (paidStatus === 'paid') {
+      if (isManualWaiverRsvp(rsvp)) {
+        status = { label: 'Waived', tone: 'neutral' };
+        shownAmount = gross;
+      } else if (isCoveredRsvp(rsvp) && !isOwner) {
+        status = { label: 'Covered', tone: 'brand' };
+        // What was covered: a column of zeros would hide what each share was
+        shownAmount = gross;
         detail = { label: describeWalletPaidMethod(method, money), tone: 'neutral' };
+      } else {
+        status = { label: 'Paid', tone: 'brand' };
       }
     } else if (paidStatus === 'pending_approval') {
-      const partial = parseReportedPartialAmount(rsvp.paidMethod);
-      status = { label: partial !== null ? `Says ${money(partial)} sent` : 'Says it is sent', tone: 'info' };
-      if (!detail && cashPaid > 0) detail = { label: `${money(cashPaid)} already received`, tone: 'neutral' };
-    } else if (rsvp.paidMethod === 'Rejected') {
-      status = { label: 'Not received', tone: 'danger' };
-      if (!detail && cashPaid > 0) detail = { label: `${money(cashPaid)} already received`, tone: 'neutral' };
+      group = 'reported';
+      status = { label: 'Reported', tone: 'info' };
+      const partial = parseReportedPartialAmount(method);
+      const label = [partial !== null ? `Says they sent ${money(partial)}` : '', received].filter(Boolean).join(', ');
+      if (label) detail = { label, tone: 'neutral' };
+    } else if (share <= 0) {
+      status = { label: 'No charge', tone: 'neutral' };
     } else {
-      status = { label: cashPaid > 0 ? 'Part paid' : 'Unpaid', tone: 'warning' };
-      if (!detail) {
-        if (cashPaid > 0) detail = { label: `${money(cashPaid)} already received`, tone: 'neutral' };
-        else if (rsvp.paidMethod === PASS_GUEST_DUE_METHOD) {
-          detail = { label: 'A pass covered the player; the guest share is due', tone: 'neutral' };
-        } else if (rsvp.paidMethod?.startsWith('Credit -')) {
-          detail = { label: describeWalletPaidMethod(rsvp.paidMethod, money), tone: 'neutral' };
-        }
-      }
+      group = 'unpaid';
+      status =
+        method === 'Rejected'
+          ? { label: 'Not received', tone: 'danger' }
+          : { label: cashPaid > 0 ? 'Part paid' : 'Unpaid', tone: 'warning' };
+      const why =
+        received ||
+        (method === PASS_GUEST_DUE_METHOD
+          ? 'A pass covered the player; the guest share is due'
+          : method.startsWith('Credit -')
+          ? describeWalletPaidMethod(method, money)
+          : '');
+      if (why) detail = { label: why, tone: 'neutral' };
     }
   }
 
@@ -128,7 +153,9 @@ export function describeRosterRow({
     guests,
     isSelf,
     isOwner,
-    shareLabel: money(shownShare),
+    shareLabel: money(shownAmount),
+    /** Which part of a finished session's list it belongs to, for whoever collects. */
+    group,
     paidStatus,
     adjustment,
     about: about.join(', '),
@@ -136,7 +163,7 @@ export function describeRosterRow({
     detail,
     outcome:
       rsvp.attendanceOutcome === 'no_show'
-        ? `No-show, ${club.noShowFeePercent}%`
+        ? `No-show, ${isCompleted && rsvp.penaltyPercentApplied > 0 ? rsvp.penaltyPercentApplied : club.noShowFeePercent}%`
         : rsvp.status === 'late_out'
         ? `Late out, ${rsvp.penaltyPercentApplied}%`
         : null,

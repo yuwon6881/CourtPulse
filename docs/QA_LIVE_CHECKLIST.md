@@ -28,6 +28,17 @@ Tick each box only when the expected value was seen exactly.
 - [ ] 1.2 **[A/br2]** Reload. Expected: A's wallet shows 1 pass and 10.00 credit. **[B/br3]** Reload: 0 passes, 5.00 credit.
 - [ ] 1.3 **[Owner/br1]** Try to remove 20.00 credit from B. Expected: balance never goes below **0.00** (floors at 0.00, no negative).
 
+### Wallet changes while a bill is unpaid
+
+Run these with B holding two unpaid bills of 18.00 and an empty wallet, once from B's profile (Wallet) and once from
+Users, Club ledger, B (Credit).
+
+- [ ] 1.4 **[Owner/br1]** Add 1 pass. Expected: a pop-up lists both bills with **nothing ticked**. Press **Add and keep for later**: B has **1 pass**, both bills still **18.00 unpaid**.
+- [ ] 1.5 **[Owner/br1]** Press **Use the wallet**, tick one bill and save. Expected: that bill is **paid / Free Session Pass**, the other still **18.00**, B has **0 passes**.
+- [ ] 1.6 **[Owner/br1]** Take the pass back off the bill. Expected: **18.00 unpaid** again and B has **1 pass**.
+- [ ] 1.7 **[Owner/br1]** Recalculate that session. Expected: the bill stays **unpaid** and B keeps **1 pass**.
+- [ ] 1.8 **[Owner/br1]** Leave the pop-up open with a bill ticked, and confirm that bill as paid on **[Owner/br1b]**. Then save. Expected: the bill keeps its cash payment and no pass is spent on it.
+
 ## 2. Join with and without a guest
 
 - [ ] 2.1 **[Owner/br1]** Create session S1 (court fee 60.00, 4 shuttles x 3.00 can be entered later). Expected: A and B (and Owner) get a "New Session" alert only if they have not joined: title `New Session · QA Club`.
@@ -53,7 +64,7 @@ Tick each box only when the expected value was seen exactly.
 
 ## 4. Pay in cash, then recalculate
 
-- [ ] 4.1 **[Owner/br1]** On A's row press **Mark received** (cash). Expected: A shows paid / cash, payable 8.00 collected.
+- [ ] 4.1 **[Owner/br1]** Tick A and press **Mark as paid** (cash). Expected: A shows paid / cash, payable 8.00 collected.
 - [ ] 4.2 **[A/br2]** Expected alert: `Payment Confirmed · <session title>` mentioning cash.
 - [ ] 4.3 **[Owner/br1]** Change shuttles to **5** (pool **75.00**, **18.75 per head**) and Recalculate.
   Expected: Owner **18.75**; A gross **37.50**, still pass + 10.00 credit; B gross **18.75**.
@@ -111,7 +122,7 @@ Create a second session S2 for these (same court/shuttle numbers, same members a
 - [ ] 10.1 **[Owner/br1]** and **[Owner/br1b, second tab/profile logged in as the same owner]** press Finalize on S1 at the same moment. Expected: wallets spent **once** (A 0 / 0.00, B 0 / 5.00 less 5.00 = 0.00); shares as in 3.2; no negative balances.
 - [ ] 10.2 **[Owner/br1]** adds +25.00 credit to B while **[Owner/br1b]** finalizes. Expected: B ends with the 25.00 intact (credit never lost).
 - [ ] 10.3 **[A/br2]** (A leaves S1 before the deadline) while **[Owner/br1]** finalizes. Expected: either finalize reports "changed their RSVP just now", or the split is consistent. Never an "out" row that still carries a pass or fee.
-- [ ] 10.4 **[Owner/br1]** presses **Mark received** on A while **[Owner/br1b]** recalculates. Expected: A still shows paid / cash.
+- [ ] 10.4 **[Owner/br1]** ticks A and presses **Mark as paid** while **[Owner/br1b]** recalculates. Expected: A still shows paid / cash.
 - [ ] 10.5 **[Owner/br1]** reopens while **[Owner/br1b]** finalizes. Expected: ends either fully finalized (shares as 3.2, wallets 0 / 0.00) or fully open (wallets A 1 / 10.00, B 0 / 5.00), never half.
 
 ## 11. Notifications: one alert per event, none for your own action

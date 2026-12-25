@@ -15,7 +15,6 @@ import {
   makeClubWalletKey,
   recalculatePlayerStatsFromMatches,
   restoreSessionRsvpsAndWalletsForReopen,
-  settlePlayerExistingUnpaidRsvpsWithWallet,
   sortMatchesChronologically,
   validateBadmintonMatchScores,
 } from './badmintonLogic.ts';
@@ -252,40 +251,6 @@ test('P1-1e 12-case wallet / fee-split / re-finalize / reopen / top-up matrix', 
   assert.equal(c9.restoredSessionRsvps[0].feeShare, 0);
   assert.equal(c9.restoredSessionRsvps[0].walletCreditApplied, 0);
   assert.equal(c9.restoredSessionRsvps[0].paidStatus, 'unpaid');
-
-  // Case 10: Post-session wallet top-up after partial credit (Case 4 then owner sets credit to $10)
-  // $10 prior credit refunded -> $20 available -> $15 applied -> feeShare 0, paid, walletCreditApplied 15, creditBalance 5
-  const completedSession: Session = {
-    id: 'sess_1',
-    clubId: 'club_1',
-    title: 'Night Smash',
-    venue: 'Hall A',
-    courtNumbers: 'Court 1',
-    sessionDate: '2026-10-10',
-    startTime: '20:00',
-    endTime: '22:00',
-    bookingStatus: 'completed',
-    courtFee: 15,
-    shuttlesUsed: 0,
-    shuttleUnitCost: 3,
-    shuttleFee: 0,
-    maxPlayers: 8,
-    organizerName: 'Host',
-    paymentInfo: 'PayNow',
-    feeSplitFinalized: true,
-    ownerId: 'owner_1',
-  };
-  const c10 = settlePlayerExistingUnpaidRsvpsWithWallet({
-    playerId: 'p1',
-    clubId: 'club_1',
-    wallet: { creditBalance: 10, freeSessionPasses: 0, waiveAllFees: false },
-    rsvps: [c4.updatedRsvp],
-    sessions: [completedSession],
-  });
-  assert.equal(c10.updatedRsvps[0].feeShare, 0);
-  assert.equal(c10.updatedRsvps[0].paidStatus, 'paid');
-  assert.equal(c10.updatedRsvps[0].walletCreditApplied, 15);
-  assert.equal(c10.remainingWallet.creditBalance, 5);
 
   // Case 11: Cash-paid row untouched on re-finalize when share unchanged
   const cashPaidRsvp = makeRsvp({

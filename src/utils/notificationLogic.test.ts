@@ -645,6 +645,20 @@ test('using a pass at finalize, or having it handed back on reopen, is not a gif
   assert.deepEqual(gifts(step([rsvpAt('going', 3000)], 1, open)), []);
 });
 
+test('a pass given and used on an unpaid session in one go says where it went', () => {
+  const finalized = { ...upcomingSession, bookingStatus: 'completed' as const, feeSplitFinalized: true };
+  const unpaid = { feeShare: 12, grossFeeShare: 12, paidStatus: 'unpaid' as const, paidMethod: 'pending' };
+  const step = makeWalletReplay(finalized);
+  step([rsvpAt('going', 1000, unpaid)], 0);
+  const covered = { feeShare: 0, grossFeeShare: 12, walletPassApplied: true, paidStatus: 'paid' as const, paidMethod: 'Free Session Pass' };
+  const out = step([rsvpAt('going', 2000, covered)], 0);
+  assert.match(out.join(' | '), /received 1 Free Session Pass and 1 paid a finished session, so you now have 0/);
+  // Taken back off the bill: it is owed again, and the returned pass is not a second gift
+  const back = step([rsvpAt('going', 3000, unpaid)], 1);
+  assert.match(back.join(' | '), /You now have .*12\.00 to pay/);
+  assert.equal(back.some((m) => m.startsWith('member_pass_received')), false, back.join(' | '));
+});
+
 test('a pass given on the same day one was spent still counts as given', () => {
   const finalized = { ...upcomingSession, bookingStatus: 'completed' as const, feeSplitFinalized: true };
   const step = makeWalletReplay();

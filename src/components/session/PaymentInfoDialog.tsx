@@ -304,9 +304,10 @@ const PaymentInfo: React.FC<PaymentInfoProps & { titleId: string }> = ({
                   initial="closed"
                   animate="open"
                   exit="closed"
-                  className="overflow-hidden -mx-1 px-1"
+                  className="overflow-hidden -mx-1 px-1 -mt-3"
                 >
                   <StyledInput
+                    containerClassName="pt-3"
                     label="Amount you sent"
                     type="number"
                     inputMode="decimal"

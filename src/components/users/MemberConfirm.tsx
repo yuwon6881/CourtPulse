@@ -6,7 +6,6 @@ import { ConfirmModal } from '../ui/FormControls';
 export type PendingConfirm =
   | { kind: 'delete' }
   | { kind: 'rejectAll' }
-  | { kind: 'resetCredit' }
   | { kind: 'rejectBill'; rsvp: SessionRsvp }
   | { kind: 'removeFromClub'; club: Club };
 
@@ -15,7 +14,6 @@ interface MemberConfirmProps {
   player?: Player;
   /** The club whose ledger is open. */
   ledgerClub?: Club;
-  creditBalance: number;
   money: (amount: number) => string;
   onCancel: () => void;
   onConfirm: (pending: PendingConfirm) => void | Promise<void>;
@@ -30,7 +28,6 @@ export const MemberConfirm: React.FC<MemberConfirmProps> = ({
   pending,
   player,
   ledgerClub,
-  creditBalance,
   money,
   onCancel,
   onConfirm,
@@ -40,7 +37,7 @@ export const MemberConfirm: React.FC<MemberConfirmProps> = ({
     title: string;
     body: React.ReactNode;
     action: string;
-    variant: 'danger' | 'warning';
+    variant: 'danger';
   } => {
     switch (pending?.kind) {
       case 'delete':
@@ -78,28 +75,17 @@ export const MemberConfirm: React.FC<MemberConfirmProps> = ({
           action: 'Mark as unpaid',
           variant: 'danger',
         };
-      case 'removeFromClub':
+      // Nothing waiting: the closing dialog still needs words
+      default:
         return {
           title: `Remove ${name}?`,
           body: (
             <>
-              They leave <Strong>{pending.club.name}</Strong> and come off its upcoming sessions.
+              They leave <Strong>{pending?.club.name}</Strong> and come off its upcoming sessions.
             </>
           ),
           action: 'Remove member',
           variant: 'danger',
-        };
-      default:
-        return {
-          title: 'Clear their credit?',
-          body: (
-            <>
-              <Strong>{name}</Strong> has <Strong>{money(creditBalance)}</Strong> in <Strong>{ledgerClub?.name}</Strong>.
-              It goes to {money(0)}.
-            </>
-          ),
-          action: `Set to ${money(0)}`,
-          variant: 'warning',
         };
     }
   };

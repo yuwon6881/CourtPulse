@@ -54,7 +54,13 @@ Sentence case everywhere: "Add player", not "Add Player". No all-caps labels, no
   form) and its content goes in a `TabPanel`. `ChoiceChips` narrow the list below them. Never stack two segmented
   controls.
 - A list that is settled bill by bill has one button at the foot, not one in every row: ticked rows are what it
-  settles, and with none ticked it settles them all. Its label says how many and how much.
+  settles, and with none ticked it settles them all. Its label says how many and how much. The club ledger and a
+  final split (`session/SettlementList`) both work this way.
+- Rows that show money share one set of columns: tick or picture, who, state, amount, menu. The state is a `Badge` of
+  one width, and a row without a menu keeps its room, so the amounts stay in one line. What was covered or waived shows
+  its amount muted, never as a zero.
+- A change that could settle or reopen a bill shows it first: which bill, what it takes from the wallet and what is
+  left to pay. Nothing is ticked for the organiser, and the main button says what happens as it stands.
 - A dialog with tabs has one height for all of them (`className` on `Dialog`, `scrollKey` on `DialogBody`).
 - Numbers held as a number use `NumberInput`, which can be emptied while typing.
 - Every dialog uses `Dialog`/`Modal`: it brings the phone sheet, drag to dismiss, focus and scroll handling. Do not

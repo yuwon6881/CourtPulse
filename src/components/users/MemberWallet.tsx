@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Minus, Plus } from 'lucide-react';
 import type { Club, PlayerBenefitWallet } from '../../types';
 import { formatClubCurrency, getClubCurrencySymbol } from '../../utils/badmintonLogic';
+import type { WalletUpdate } from '../../utils/walletLedger';
+import { plural } from '../clubs/clubFormat';
 import { SwitchRow } from '../clubs/SwitchRow';
 import { Button, IconButton } from '../ui/Button';
 import { ChoiceChips } from '../ui/ChoiceChips';
@@ -10,19 +12,29 @@ import { NumberTicker } from '../ui/NumberTicker';
 
 interface MemberWalletProps {
   club: Club;
-  playerName: string;
   wallet: PlayerBenefitWallet;
-  /** Applies at once; `done` is what to tell the owner. */
-  onChange: (updates: Partial<PlayerBenefitWallet>, done: string) => void;
-  onResetCredit: () => void;
+  /** Finalized bills with something left to pay that are not waiting to be confirmed. */
+  unpaidCount: number;
+  /** Goes through `useWalletChange`, which asks first when old bills could be paid with it. */
+  onRequest: (update: WalletUpdate) => void;
+  onClearCredit: () => void;
 }
 
 const CREDIT_PRESETS = [10, 20, 50];
 const FIGURE = 'text-4xl leading-none font-score text-slate-900 dark:text-white';
 const HINT = 'text-xs text-slate-600 dark:text-slate-400 mt-0.5';
 
-/** Credit, free passes and VIP for one member. Every change saves straight away. */
-export const MemberWallet: React.FC<MemberWalletProps> = ({ club, playerName, wallet, onChange, onResetCredit }) => {
+/**
+ * Credit, free passes and VIP for one member, for whoever runs the club. The same controls on the member's
+ * profile and in the ledger. Changes are sent as differences, so two people editing at once both count.
+ */
+export const MemberWallet: React.FC<MemberWalletProps> = ({
+  club,
+  wallet,
+  unpaidCount,
+  onRequest,
+  onClearCredit,
+}) => {
   const { creditBalance, freeSessionPasses, waiveAllFees } = wallet;
   const money = (n: number) => formatClubCurrency(n, club);
   const symbol = getClubCurrencySymbol(club);
@@ -39,26 +51,34 @@ export const MemberWallet: React.FC<MemberWalletProps> = ({ club, playerName, wa
       return;
     }
     setAmountError(undefined);
-    onChange(
-      { creditBalance: Math.round((creditBalance + parsed) * 100) / 100 },
-      `Added ${money(parsed)} credit`
-    );
+    onRequest({ creditDelta: Math.round(parsed * 100) / 100 });
   };
-  const setPasses = (next: number) => {
-    const delta = next - freeSessionPasses;
-    onChange(
-      { freeSessionPasses: next },
-      delta < 0 ? `Removed 1 pass, ${next} left` : `Added ${delta} ${delta === 1 ? 'pass' : 'passes'}, ${next} in all`
-    );
-  };
+
+  const canUseNow = unpaidCount > 0 && (waiveAllFees || creditBalance > 0 || freeSessionPasses > 0);
 
   return (
     <div className="divide-y divide-slate-200/70 dark:divide-white/6 [&>section]:py-5 [&>section:first-child]:pt-0 [&>section:last-child]:pb-0">
+      {canUseNow && (
+        <section aria-label="Unpaid sessions" className="flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+              {plural(unpaidCount, 'unpaid session')}
+            </h3>
+            <p className={HINT}>
+              {waiveAllFees ? 'Still owed from before VIP.' : 'Their wallet isn’t used on these by itself.'}
+            </p>
+          </div>
+          <Button size="sm" variant="tonal" className="shrink-0" onClick={() => onRequest({})}>
+            {waiveAllFees ? 'Choose what to waive' : 'Use the wallet'}
+          </Button>
+        </section>
+      )}
+
       <section aria-label="Credit" className="space-y-4">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Credit</h3>
-            <p className={HINT}>Pays open bills first, then their share of each new session.</p>
+            <p className={HINT}>Pays their share when a session is split.</p>
           </div>
           <div className="shrink-0 text-right">
             <NumberTicker value={creditBalance} format={money} className={FIGURE} />
@@ -97,8 +117,8 @@ export const MemberWallet: React.FC<MemberWalletProps> = ({ club, playerName, wa
           />
         </form>
         {creditBalance > 0 && (
-          <Button size="sm" variant="ghost" onClick={onResetCredit} className="-ml-2.5 -mb-2">
-            Set credit to {money(0)}
+          <Button size="sm" variant="ghost" onClick={onClearCredit} className="-ml-2.5 -mb-2">
+            Clear credit
           </Button>
         )}
       </section>
@@ -107,7 +127,7 @@ export const MemberWallet: React.FC<MemberWalletProps> = ({ club, playerName, wa
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Free passes</h3>
-            <p className={HINT}>One pass covers their own seat in one session.</p>
+            <p className={HINT}>Each covers their own seat when a session is split. Guests still pay.</p>
           </div>
           <NumberTicker value={freeSessionPasses} className={`shrink-0 ${FIGURE}`} />
         </div>
@@ -116,15 +136,15 @@ export const MemberWallet: React.FC<MemberWalletProps> = ({ club, playerName, wa
             variant="secondary"
             label="Remove one pass"
             disabled={freeSessionPasses <= 0}
-            onClick={() => setPasses(Math.max(0, freeSessionPasses - 1))}
+            onClick={() => onRequest({ passDelta: -1 })}
           >
             <Minus />
           </IconButton>
-          <IconButton variant="secondary" label="Add one pass" onClick={() => setPasses(freeSessionPasses + 1)}>
+          <IconButton variant="secondary" label="Add one pass" onClick={() => onRequest({ passDelta: 1 })}>
             <Plus />
           </IconButton>
           {[3, 5].map((count) => (
-            <Button key={count} onClick={() => setPasses(freeSessionPasses + count)} className="font-mono">
+            <Button key={count} onClick={() => onRequest({ passDelta: count })} className="font-mono">
               +{count}
             </Button>
           ))}
@@ -134,11 +154,9 @@ export const MemberWallet: React.FC<MemberWalletProps> = ({ club, playerName, wa
       <section aria-label="VIP">
         <SwitchRow
           label="Never charge (VIP)"
-          description="They owe nothing in this club, now or later."
+          description="Every new split in this club costs them nothing."
           checked={waiveAllFees}
-          onChange={(next) =>
-            onChange({ waiveAllFees: next }, next ? `${playerName} now plays free` : `${playerName} pays a share again`)
-          }
+          onChange={(next) => onRequest({ waiveAllFees: next })}
         />
       </section>
     </div>

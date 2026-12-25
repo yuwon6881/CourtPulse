@@ -1,19 +1,26 @@
-import type { OutstandingDebtItem } from '../../types';
+import type { SessionRsvp } from '../../types';
 
-export interface PaymentTargets {
+interface OpenBill {
+  rsvp: SessionRsvp;
+}
+
+export interface PaymentTargets<T extends OpenBill = OpenBill> {
   /** The bills the footer's button settles. */
-  bills: OutstandingDebtItem[];
+  bills: T[];
   total: number;
   /** Nothing was picked, so the button stands for every open bill. */
   everything: boolean;
-  /** Every one of these was reported by the member, so the owner confirms rather than marks. */
+  /** Every one of these was reported by the player, so the owner confirms rather than marks. */
   allReported: boolean;
   /** These can also be turned down in one go: one report, or all of them. */
   canReject: boolean;
 }
 
-/** What the button under a member's bills applies to: the picked ones, or all of them when none is picked. */
-export function resolvePaymentTargets(debts: OutstandingDebtItem[], picked: ReadonlySet<string>): PaymentTargets {
+/** What the button under a list of open bills applies to: the picked ones, or all of them when none is picked. */
+export function resolvePaymentTargets<T extends OpenBill>(
+  debts: T[],
+  picked: ReadonlySet<string>
+): PaymentTargets<T> {
   const chosen = debts.filter((d) => picked.has(d.rsvp.id));
   const bills = chosen.length > 0 ? chosen : debts;
   const reported = debts.filter((d) => d.rsvp.paidStatus === 'pending_approval').length;
